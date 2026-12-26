@@ -62,6 +62,7 @@ pub enum Kind {
     Block,
     Bool,
     Changes(Change),
+    Collation,
     Collection,
     Component,
     Components,
@@ -98,6 +99,7 @@ pub enum Kind {
     Map(&'static Kind),
     Maybe(&'static Kind),
     Milliseconds,
+    MongodbClient,
     Not,
     Or(&'static Kind, &'static Kind),
     Path,
@@ -1741,6 +1743,97 @@ pub static REDIS_KV: Shape = Shape {
         prop("redisURL", "url", Text),
     ],
 };
+
+pub static MONGODB: &[Prop] = &[
+    prop("allowAdditionalKeys", "allow_additional_keys", Bool),
+    prop("allowIDOnCreate", "allow_id_on_create", Bool),
+    prop("autoPluralization", "auto_pluralization", Bool),
+    prop(
+        "bulkOperationsSingleTransaction",
+        "bulk_operations_single_transaction",
+        Bool,
+    ),
+    prop("collation", "collation", Kind::Collation),
+    prop("connectOptions", "client_options", Kind::MongodbClient),
+    prop("disableFallbackSort", "fallback_sort", Kind::Not),
+    prop("disableIndexHints", "index_hints", Kind::Not),
+    prop("ensureIndexes", "ensure_indexes", Bool),
+    prop("useAlternativeDropDatabase", "clear_instead_of_drop", Bool),
+    prop("useBigIntForNumberIDs", "big_int_ids", Bool),
+    prop("useJoinAggregations", "join_aggregations", Bool),
+];
+
+pub static MONGODB_CLIENT: &[Prop] = &[
+    prop("appName", "app_name", Text),
+    prop("autoCreate", "", Skip),
+    prop("autoIndex", "", Skip),
+    prop("bufferCommands", "", Skip),
+    prop("connectTimeoutMS", "connect_timeout", Kind::Milliseconds),
+    prop("dbName", "default_database", Text),
+    prop("directConnection", "direct_connection", Bool),
+    prop("heartbeatFrequencyMS", "heartbeat_freq", Kind::Milliseconds),
+    prop("localThresholdMS", "local_threshold", Kind::Milliseconds),
+    prop("maxConnecting", "max_connecting", Kind::Count),
+    prop("maxIdleTimeMS", "max_idle_time", Kind::Milliseconds),
+    prop("maxPoolSize", "max_pool_size", Kind::Count),
+    prop("minPoolSize", "min_pool_size", Kind::Count),
+    prop("monitorCommands", "", Skip),
+    prop("replicaSet", "repl_set_name", Text),
+    prop("retryReads", "retry_reads", Bool),
+    prop("retryWrites", "retry_writes", Bool),
+    prop(
+        "serverSelectionTimeoutMS",
+        "server_selection_timeout",
+        Kind::Milliseconds,
+    ),
+    prop("useNewUrlParser", "", Skip),
+    prop("useUnifiedTopology", "", Skip),
+];
+
+pub static COLLATION: &[Prop] = &[
+    prop(
+        "alternate",
+        "alternate",
+        Kind::Enumeration(
+            "CollationAlternate",
+            &[("non-ignorable", "NonIgnorable"), ("shifted", "Shifted")],
+        ),
+    ),
+    prop("backwards", "backwards", Bool),
+    prop(
+        "caseFirst",
+        "case_first",
+        Kind::Enumeration(
+            "CollationCaseFirst",
+            &[("lower", "Lower"), ("off", "Off"), ("upper", "Upper")],
+        ),
+    ),
+    prop("caseLevel", "case_level", Bool),
+    prop(
+        "maxVariable",
+        "max_variable",
+        Kind::Enumeration(
+            "CollationMaxVariable",
+            &[("punct", "Punct"), ("space", "Space")],
+        ),
+    ),
+    prop("normalization", "normalization", Bool),
+    prop("numericOrdering", "numeric_ordering", Bool),
+    prop(
+        "strength",
+        "strength",
+        Kind::Enumeration(
+            "CollationStrength",
+            &[
+                ("1", "Primary"),
+                ("2", "Secondary"),
+                ("3", "Tertiary"),
+                ("4", "Quaternary"),
+                ("5", "Identical"),
+            ],
+        ),
+    ),
+];
 
 pub static SQLITE: &[Prop] = &[
     prop("allowIDOnCreate", "allow_id_on_create", Bool),

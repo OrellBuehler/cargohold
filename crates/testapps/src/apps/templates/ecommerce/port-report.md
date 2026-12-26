@@ -16,19 +16,17 @@ Written by `cargohold-port`, do not edit.
 
 ## Left to do
 
-- 1 times: has no counterpart yet
 - 1 times: is not ported
 
 ### payload_config
 
-- `db (mongooseAdapter)` has no counterpart yet, `src/payload.config.ts:60`
 - `plugins (ecommercePlugin)` is not ported, `src/plugins/index.ts:71`
 
 ## Packages
 
 | Package | What to do | Used in |
 | --- | --- | --- |
-| `@payloadcms/db-mongodb` | choose a database in the config, such as `cargohold::postgres` | `src/payload.config.ts` |
+| `@payloadcms/db-mongodb` | done, the config uses `cargohold::mongodb` | `src/payload.config.ts` |
 | `@payloadcms/plugin-ecommerce` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
 | `@payloadcms/plugin-form-builder` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
 | `@payloadcms/plugin-seo` | use Cargohold's version of the plugin | `src/collections/Pages/index.ts`, `src/collections/Products/index.ts`, `src/plugins/index.ts` |
@@ -57,6 +55,7 @@ Payload runs these on the server. Here they run in the browser, where anyone can
 
 The Rust code reads the same variables as the app:
 
+- `DATABASE_URL`
 - `NEXT_PUBLIC_SERVER_URL`
 - `PAYLOAD_SECRET`
 - `PREVIEW_SECRET`
@@ -64,7 +63,6 @@ The Rust code reads the same variables as the app:
 
 The app reads these variables too, but the Rust code does not:
 
-- `DATABASE_URL`, `src/payload.config.ts:61`
 - `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `src/plugins/index.ts:114`
 - `STRIPE_SECRET_KEY`, `src/plugins/index.ts:113`
 - `STRIPE_WEBHOOKS_SIGNING_SECRET`, `src/plugins/index.ts:115`

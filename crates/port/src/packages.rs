@@ -70,6 +70,10 @@ fn name(specifier: &str) -> String {
 
 const ADAPTERS: &[(&str, &str)] = &[
     (
+        "@payloadcms/db-mongodb",
+        "done, the config uses `cargohold::mongodb`",
+    ),
+    (
         "@payloadcms/db-postgres",
         "done, the config uses `cargohold::postgres`",
     ),

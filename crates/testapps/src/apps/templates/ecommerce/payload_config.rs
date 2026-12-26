@@ -4,6 +4,7 @@ use cargohold::{
     AdminConfig, ConditionArgs, Config, Cors, Dashboard, DashboardLayout, FieldAdmin, I18n, Label,
     Origins, TypescriptConfig, Widget, WidgetInstance, WidgetWidth, document,
     js::{Js, Prop},
+    mongodb,
     plugins::{
         form_builder::{FormBuilderOptions, form_builder_plugin},
         seo::{SeoOptions, seo_plugin},
@@ -22,7 +23,6 @@ use crate::apps::templates::ecommerce::{
     utilities::get_url,
 };
 
-// Not ported yet: db (mongooseAdapter), src/payload.config.ts:60
 // Not ported yet: plugins (ecommercePlugin), src/plugins/index.ts:71
 pub fn config(config: Config) -> Config {
     config
@@ -76,6 +76,7 @@ pub fn config(config: Config) -> Config {
             ),
             headers: Vec::new(),
         })
+        .db(mongodb(env::var("DATABASE_URL").unwrap_or_default()))
         .editor(
             lexical()
                 .feature(underline_feature())

@@ -16,17 +16,13 @@ Written by `cargohold-port`, do not edit.
 
 ## Left to do
 
-- 1 times: has no counterpart yet
-
-### payload_config
-
-- `db (mongooseAdapter)` has no counterpart yet, `src/payload.config.ts:76`
+Nothing.
 
 ## Packages
 
 | Package | What to do | Used in |
 | --- | --- | --- |
-| `@payloadcms/db-mongodb` | choose a database in the config, such as `cargohold::postgres` | `src/payload.config.ts` |
+| `@payloadcms/db-mongodb` | done, the config uses `cargohold::mongodb` | `src/payload.config.ts` |
 | `@payloadcms/plugin-form-builder` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
 | `@payloadcms/plugin-nested-docs` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
 | `@payloadcms/plugin-redirects` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
@@ -58,11 +54,8 @@ Payload runs these on the server. Here they run in the browser, where anyone can
 The Rust code reads the same variables as the app:
 
 - `CRON_SECRET`
+- `DATABASE_URL`
 - `NEXT_PUBLIC_SERVER_URL`
 - `PAYLOAD_SECRET`
 - `PREVIEW_SECRET`
 - `VERCEL_PROJECT_PRODUCTION_URL`
-
-The app reads these variables too, but the Rust code does not:
-
-- `DATABASE_URL`, `src/payload.config.ts:77`

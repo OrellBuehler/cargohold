@@ -10,7 +10,10 @@ use super::{
 use crate::{
     closure, migrations,
     rust::quote,
-    shapes::{POOL, POSTGRES, REDIS_KV, RESEND, SMTP, SMTP_EMAIL, SQLITE},
+    shapes::{
+        COLLATION, MONGODB, MONGODB_CLIENT, POOL, POSTGRES, REDIS_KV, RESEND, SMTP, SMTP_EMAIL,
+        SQLITE,
+    },
     translate::Output,
 };
 
@@ -223,6 +226,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
     ) {
         let (adapter, options) = self.adapter(item);
         let environment = match adapter.as_str() {
+            "mongooseAdapter" => return self.mongodb(scope, options, path, out),
             "postgresAdapter" => "DATABASE_URL",
             "sqliteAdapter" => return self.sqlite(scope, options, path, out),
             "vercelPostgresAdapter" => "POSTGRES_URL",
@@ -264,6 +268,92 @@ impl<'e, 'a> Emitter<'e, 'a> {
         self.leave_drizzle(scope, options, path);
         self.migrate(scope, options, path, &mut database);
         out.push_str(&format!("\n.db({database})"));
+    }
+
+    fn mongodb(&mut self, scope: &Scope, options: &'e Value, path: &str, out: &mut String) {
+        let url = self.positional(scope, &Kind::Text, options, "url", path);
+        let url = url.unwrap_or_else(|| "\"\"".into());
+        let mut database = format!("mongodb({url})");
+        let skip = [
+            "afterCreateConnection",
+            "afterOpenConnection",
+            "collectionsSchemaOptions",
+            "migrationDir",
+            "mongoMemoryServer",
+            "prodMigrations",
+            "transactionOptions",
+            "url",
+            "usePipelineInSortLookup",
+        ];
+        self.setters(scope, MONGODB, options, path, &skip, &mut database);
+        let own = [
+            "afterCreateConnection",
+            "afterOpenConnection",
+            "collectionsSchemaOptions",
+        ];
+        for name in own {
+            if self
+                .graph
+                .get(options, name)
+                .is_some_and(|own| !own.is_null())
+            {
+                let reason = "belongs to Mongoose, `client_options` changes the connection";
+                self.leave(scope, options, path, name, reason);
+            }
+        }
+        match self.graph.get(options, "transactionOptions") {
+            Some(Value::Bool(false)) => database.push_str("\n.transactions(false)"),
+            Some(own)
+                if self
+                    .graph
+                    .object(own)
+                    .is_some_and(|options| !options.is_empty()) =>
+            {
+                let reason = "is `transaction_options` now";
+                self.leave(scope, options, path, "transactionOptions", reason);
+            }
+            _ => {}
+        }
+        self.migrate(scope, options, path, &mut database);
+        out.push_str(&format!("\n.db({database})"));
+    }
+
+    pub(super) fn mongodb_client(
+        &mut self,
+        scope: &Scope,
+        options: &'e Value,
+        path: &str,
+    ) -> Option<String> {
+        let mut lines = String::new();
+        for (name, _) in self.graph.object(options)? {
+            let Some(prop) = MONGODB_CLIENT.iter().find(|prop| prop.key == name) else {
+                let reason = "belongs into the address of the database";
+                self.leave(scope, options, &join(path, name), name, reason);
+                continue;
+            };
+            if matches!(prop.kind, Kind::Skip) {
+                continue;
+            }
+            if let Some(value) = self.positional(scope, &prop.kind, options, name, path) {
+                let value = match value.starts_with('"') {
+                    true => format!("{value}.into()"),
+                    false => value,
+                };
+                lines.push_str(&format!("options.{} = Some({value});\n", prop.setter));
+            }
+        }
+        (!lines.is_empty()).then(|| format!("|options| {{\n{lines}}}"))
+    }
+
+    pub(super) fn collation(
+        &mut self,
+        scope: &Scope,
+        options: &'e Value,
+        path: &str,
+    ) -> Option<String> {
+        let mut out = String::from("Collation::builder()\n.locale(\"en\")");
+        self.setters(scope, COLLATION, options, path, &["locale"], &mut out);
+        Some(format!("{out}\n.build()"))
     }
 
     fn sqlite(&mut self, scope: &Scope, options: &'e Value, path: &str, out: &mut String) {

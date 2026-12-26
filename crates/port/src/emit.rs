@@ -1416,9 +1416,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Kind::Toggle(kind) => value.is_boolean() || self.fits(kind, value),
             Kind::Maybe(kind) | Kind::Variant(_, kind) => self.fits(kind, value),
             Kind::Or(first, second) => self.fits(first, value) || self.fits(second, value),
-            Kind::Enumeration(_, options) => value
-                .as_str()
-                .is_some_and(|text| options.iter().any(|(option, _)| *option == text)),
+            Kind::Enumeration(_, options) => {
+                let text = option_text(value);
+                options.iter().any(|(option, _)| *option == text)
+            }
             Kind::Label => {
                 value.is_string()
                     || value == &Value::Bool(false)
@@ -1462,7 +1463,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Kind::ProcessingOrder => {
                 is_function() || is_object() || value.is_string() || is_array()
             }
-            Kind::JsonSchema => is_object(),
+            Kind::Collation | Kind::JsonSchema | Kind::MongodbClient => is_object(),
             Kind::Json
             | Kind::DefaultValue
             | Kind::Block
@@ -1510,6 +1511,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Kind::Milliseconds => format!("Duration::from_millis({})", integer(value)),
             Kind::Not => (!value.as_bool()?).to_string(),
             Kind::Present => value.is_object().to_string(),
+            Kind::Collation => self.collation(scope, value, path)?,
+            Kind::MongodbClient => self.mongodb_client(scope, value, path)?,
             Kind::Float => value.to_string(),
             Kind::Json => self.plain(scope, value),
             Kind::Label => match value {
@@ -1749,7 +1752,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 format!("{variant}({})", self.exact(scope, kind, value, name, path)?)
             }
             Kind::Enumeration(name, options) => {
-                let text = value.as_str()?;
+                let text = option_text(value);
                 let (_, variant) = options.iter().find(|(option, _)| *option == text)?;
                 format!("{name}::{variant}")
             }
@@ -2702,6 +2705,10 @@ fn join(owner: &str, name: &str) -> String {
         "" => name.into(),
         _ => format!("{owner}.{name}"),
     }
+}
+
+fn option_text(value: &Value) -> String {
+    value.as_str().map_or(value.to_string(), String::from)
 }
 
 fn integer(value: &Value) -> String {

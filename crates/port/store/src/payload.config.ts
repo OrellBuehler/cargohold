@@ -1,4 +1,4 @@
-import { postgresAdapter } from '@payloadcms/db-postgres'
+import { mongooseAdapter } from '@payloadcms/db-mongodb'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { buildConfig } from 'payload'
 import { Memberships, Orders, Products, Users, others } from './collections'
@@ -9,7 +9,15 @@ export default buildConfig({
   admin: { user: Users.slug },
   collections: [Users, Products, Orders, Memberships, ...others],
   cors: [process.env.WEBSITE_URL || ''].filter(Boolean),
-  db: postgresAdapter({ pool: { connectionString: process.env.DATABASE_URL } }),
+  db: mongooseAdapter({
+    autoPluralization: false,
+    collation: { numericOrdering: true, strength: 2 },
+    connectOptions: { dbName: 'store', maxPoolSize: 20, serverSelectionTimeoutMS: 5000 },
+    disableFallbackSort: true,
+    transactionOptions: false,
+    url: process.env.DATABASE_URL || '',
+    useJoinAggregations: true,
+  }),
   editor: lexicalEditor(),
   endpoints: [contact],
   jobs: { tasks: [remind], autoRun: [{ cron: '0 * * * *', queue: 'daily' }] },

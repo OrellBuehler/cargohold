@@ -41,6 +41,7 @@ const FUNCTIONS: &[&str] = &[
     "console_email",
     "database_kv",
     "json_response",
+    "mongodb",
     "now_iso",
     "postgres",
     "read_data",
@@ -469,6 +470,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
     let mut traits = BTreeSet::new();
     let mut http = BTreeSet::new();
     let mut richtext = BTreeSet::new();
+    let mut mongodb = BTreeSet::new();
     let mut plugins: BTreeMap<String, BTreeSet<&str>> = BTreeMap::new();
     let mut uses_env = false;
     let mut uses_duration = false;
@@ -546,6 +548,9 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             {
                 traits.insert(name);
             }
+            Some(':') if name.starts_with("Collation") => {
+                mongodb.insert(name);
+            }
             _ if matches!(name, "HeaderMap" | "HeaderValue" | "StatusCode") => {
                 http.insert(name);
             }
@@ -587,6 +592,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
     }
     let unaccent = uses_unaccent.then_some("postgres_unaccent");
     let packages = [
+        ("cargohold::mongodb_options", mongodb),
         ("cargohold::richtext", richtext),
         ("cargohold::sql", unaccent.into_iter().collect()),
         ("http", http),

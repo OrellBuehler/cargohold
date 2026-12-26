@@ -1,10 +1,12 @@
-use std::env;
+use std::{env, time::Duration};
 
 use cargohold::{
     AdminConfig, AutoRun, AutoRunCron, Cms, Collection, Config, Cors, Count, Create, Jobs,
     LocalApi, Origins, Result, Schedule, Task, document,
     js::{Js, log},
-    number, postgres,
+    mongodb,
+    mongodb_options::{Collation, CollationStrength},
+    number,
     richtext::lexical,
     text,
 };
@@ -55,7 +57,23 @@ pub fn config(config: Config) -> Config {
             ),
             headers: Vec::new(),
         })
-        .db(postgres(env::var("DATABASE_URL").unwrap_or_default()))
+        .db(mongodb(env::var("DATABASE_URL").unwrap_or_default())
+            .auto_pluralization(false)
+            .collation(
+                Collation::builder()
+                    .locale("en")
+                    .numeric_ordering(true)
+                    .strength(CollationStrength::Secondary)
+                    .build(),
+            )
+            .client_options(|options| {
+                options.default_database = Some("store".into());
+                options.max_pool_size = Some(20);
+                options.server_selection_timeout = Some(Duration::from_millis(5000));
+            })
+            .fallback_sort(false)
+            .join_aggregations(true)
+            .transactions(false))
         .editor(lexical())
         .endpoint(endpoints::contact())
         .jobs(

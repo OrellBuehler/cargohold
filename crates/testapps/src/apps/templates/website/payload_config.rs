@@ -5,7 +5,7 @@ use cargohold::{
     ImageSize, JobAccess, Jobs, LivePreview, Origins, Req, SharpCollection, TypescriptConfig,
     UploadConfig, Widget, WidgetInstance, WidgetWidth, document,
     js::{Header, Js},
-    json,
+    json, mongodb,
     plugins::{
         form_builder::{FormBuilderOptions, form_builder_plugin},
         nested_docs::{NestedDocsOptions, nested_docs_plugin},
@@ -45,7 +45,6 @@ fn run_2(req: Req) -> bool {
     auth_header.is(format!("Bearer {}", secret.to_text()))
 }
 
-// Not ported yet: db (mongooseAdapter), src/payload.config.ts:76
 pub fn config(config: Config) -> Config {
     config
         .admin(
@@ -104,6 +103,7 @@ pub fn config(config: Config) -> Config {
                 ])),
         )
         .editor(default_lexical::default_lexical())
+        .db(mongodb(env::var("DATABASE_URL").unwrap_or_default()))
         .collection(folders())
         .collection(pages::pages())
         .collection(posts::posts())
