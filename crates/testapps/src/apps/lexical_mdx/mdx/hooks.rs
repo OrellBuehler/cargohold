@@ -35,10 +35,21 @@ pub fn editor_json_to_mdx(
     state: &Value,
     front_matter: Option<&Value>,
 ) -> Result<String> {
-    let markdown = editor.0.write_markdown(state).unwrap_or_else(|error| {
-        log::error(format!("Error parsing editor state {error}"));
-        String::new()
-    });
+    let mut state = state.clone();
+    let markdown = loop {
+        match editor.0.write_markdown(&state) {
+            Ok(markdown) => break markdown,
+            Err(error) => log::error(format!("Error parsing editor state {error}")),
+        }
+        let children = state.pointer_mut("/root/children");
+        if children
+            .and_then(Value::as_array_mut)
+            .and_then(Vec::pop)
+            .is_none()
+        {
+            break String::new();
+        }
+    };
     let entries = front_matter.and_then(Value::as_array).into_iter().flatten();
     let front_matter = entries
         .map(|entry| {
