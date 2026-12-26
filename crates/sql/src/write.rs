@@ -329,12 +329,13 @@ impl<'a> Writer<'a, '_> {
         target: &mut Target<'a>,
     ) -> Result<()> {
         if node.is_localized {
-            let Some(Value::Object(mut values)) = value else {
+            let Some(Value::Object(values)) = value else {
                 return Ok(());
             };
             if values.is_empty() {
-                let locales = self.mode.blank_locales.iter().cloned();
-                values.extend(locales.map(|locale| (locale, Value::Null)));
+                for locale in self.mode.blank_locales {
+                    target.locales.entry(locale.clone()).or_default();
+                }
             }
             for (locale, value) in values {
                 let row = target.locales.entry(locale).or_default();
