@@ -387,7 +387,7 @@ const random = async (compare: typeof compareRandomRequests | typeof compareRand
     const result = await compare({
       app,
       database,
-      purposes,
+      purposes: purposes.filter(({ apps }) => apps?.includes(app) ?? true),
       seconds: Number(options.seconds),
       seed: Number(options.seed),
     })

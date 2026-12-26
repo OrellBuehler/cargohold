@@ -64,7 +64,7 @@ for (const name of Object.keys(String.prototype)) {
 
 const errorToWire = (error: any) => ({
   name: error?.name ?? 'Error',
-  data: toWire(error?.data),
+  data: toWire(error?.data, 'data', true),
   isPublic: error?.isPublic,
   message: error?.message ?? String(error),
   status: error?.status,

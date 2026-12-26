@@ -48,22 +48,26 @@ apps = ["templates/blank", "templates/ecommerce", "templates/website", "template
 reason = "Our own examples for the port tool, Payload has no test apps of these names"
 apps = ["port-booking", "port-example", "port-samples", "port-settings", "port-store"]
 
+[[excluded]]
+reason = "Its jobs add documents while the requests run"
+apps = ["queues/config.schedules-autocron"]
+
 # Differences that an area has decided on and written down on its page. The area adds them here.
 # `request` is matched against the decoded request, followed by one line for each part of it, such as
 # "point exists" or "sort text many". `difference` is matched against the line of the report.
 # A status 5xx or no answer needs a `difference` that names it.
-# With `databases` an entry counts only for those.
+# With `databases` or `apps` an entry counts only for those.
 
 [[on_purpose]]
 area = "web-and-rest"
 reason = "A limit that is no number is answered as 0 and not repeated"
-request = '[?&]limit=(?!-?[\d.]+(&|$))'
+request = '[?&]limit(=(?!-?[\d.]+(&|$))|&|$)'
 difference = '^body\.(limit|pagingCounter|hasNextPage|nextPage|hasPrevPage|prevPage): '
 
 [[on_purpose]]
 area = "web-and-rest"
 reason = "A page that is no number is page 1"
-request = '[?&]page=(?!-?[\d.]+(&|$))'
+request = '[?&]page(=(?!-?[\d.]+(&|$))|&|$)'
 difference = '^body\.(page|pagingCounter|hasNextPage|nextPage): '
 
 [[on_purpose]]
@@ -81,8 +85,8 @@ difference = ': Payload nothing, Cargohold '
 [[on_purpose]]
 area = "read-path"
 reason = "All paths that a condition may not use are listed, Payload answers before its last checks inside `and` and `or` are done"
-request = 'where\S*\[(and|or)\]|\b(AND|OR): |\bwhere: \{\w+: \{[^{}]*\}, '
-difference = '^body\.errors\.0\.(data: Payload \d+ items, Cargohold \d+ items$|message: Payload "(The following paths? cannot be queried: |.* is not allowed as a JSON query value))'
+request = 'where\S*\[(and|or)\]|\.nope\]\[(near|within|intersects)\]|\b(AND|OR): |\bwhere: \{\w+: \{[^{}]*\}, '
+difference = '^body\.errors\.0\.(data: Payload \d+ items, Cargohold \d+ items$|data\.\d+\.path: |data: Payload nothing, Cargohold \[|name: Payload nothing, Cargohold "QueryError"$|message: Payload "(The following paths? cannot be queried: |.* is not allowed as a JSON query value))'
 
 [[on_purpose]]
 area = "read-path"
@@ -157,8 +161,8 @@ difference = '^(versions: )?body\.limit: Payload nothing, Cargohold 0$'
 [[on_purpose]]
 area = "postgres"
 databases = ["postgres", "sqlite"]
-reason = "The `_` in the name of a list is no placeholder for any character"
-request = '\[\S*related_sections\S*\]\['
+reason = "The `_` or `%` in the name of a list is no placeholder for any character"
+request = '\[\S*(related_sections|topics%archived)\S*\]\['
 difference = '^body\.'
 
 [[on_purpose]]
@@ -202,6 +206,12 @@ area = "versions-and-globals"
 reason = "The ID 0 in a field for several folders or tags is not found, Payload ignores it"
 request = '"\w+":(0|\[.*\b0\b.*\])'
 difference = 'Hierarchy item with ID 0 not found'
+
+[[on_purpose]]
+area = "official-plugins"
+apps = ["plugin-mcp"]
+reason = "A helper of this app gives access rules to Payload's own fields after the start, Cargohold's config does not change then"
+difference = '\.(createdBy|updatedBy)\.validate: Payload true, Cargohold nothing$'
 
 [[on_purpose]]
 area = "files"
@@ -358,7 +368,7 @@ difference = '^body\.'
 area = "mongodb"
 databases = ["mongodb"]
 reason = "A page that is no number is page 1, as on the other databases"
-request = '[?&]page=(?!-?[\d.]+(&|$))'
+request = '[?&]page(=(?!-?[\d.]+(&|$))|&|$)'
 difference = '^body\.'
 
 [[on_purpose]]

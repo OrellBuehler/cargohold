@@ -39,7 +39,7 @@ export type Pair = { key: string; shape: string; value: string }
 
 export type Asked = { graphql?: Part[]; kind: string; mangled?: number; pairs: Pair[]; path: string }
 
-export type Purpose = { area: string; databases?: string[]; difference?: string; reason: string; request?: string }
+export type Purpose = { apps?: string[]; area: string; databases?: string[]; difference?: string; reason: string; request?: string }
 
 type Request = RequestInit & { path: string }
 
@@ -434,6 +434,7 @@ export const withServers = async <T>(
   }
   const create = async (prefix: string) => ({
     ...(await createDatabase(database, `${prefix}_${name.replace(/\W/g, '_')}`, folder)),
+    NODE_ENV: 'test',
     PAYLOAD_DATABASE: database,
   })
   const basePath = app === 'base-path' ? '/cms' : ''
