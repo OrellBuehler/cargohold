@@ -1,5 +1,6 @@
 import path from 'node:path'
 
+import { mcpTools } from './mcp.ts'
 import { stripeMethods } from './stripe.ts'
 
 const payloadDir = path.resolve(process.env.PAYLOAD_CHECKOUT ?? `${import.meta.dir}/../../compat/.payload`)
@@ -29,6 +30,7 @@ for (const [name, source] of Object.entries(pluginsWithLanguages)) {
   files[`${name}.json`] = `${JSON.stringify(Object.fromEntries(texts), null, 2)}\n`
 }
 
+files['../src/mcp/tools.json'] = `${JSON.stringify(await mcpTools(payloadDir), null, 2)}\n`
 files['../src/stripe/methods.json'] = `${JSON.stringify(await stripeMethods(payloadDir), null, 2)}\n`
 
 const outdated: string[] = []

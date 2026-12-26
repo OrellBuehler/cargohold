@@ -20,6 +20,22 @@ macro_rules! options {
         }
     };
     (@field [$($meta:tt)*] $name:ident [$($fields:tt)*] [$($setters:tt)*]
+        $field:ident: [async fn($args:ty) -> $out:ty], $($rest:tt)*
+    ) => {
+        $crate::options::options! { @field [$($meta)*] $name
+            [$($fields)* pub $field: Vec<::cargohold_contracts::Function<$args, $out>>,]
+            [$($setters)*
+                pub fn $field<M>(
+                    mut self,
+                    $field: impl ::cargohold_contracts::IntoFunction<$args, $out, M>,
+                ) -> Self {
+                    self.$field.push($field.into_function());
+                    self
+                }]
+            $($rest)*
+        }
+    };
+    (@field [$($meta:tt)*] $name:ident [$($fields:tt)*] [$($setters:tt)*]
         $field:ident: fn($args:ty) -> $out:ty, $($rest:tt)*
     ) => {
         $crate::options::options! { @field [$($meta)*] $name

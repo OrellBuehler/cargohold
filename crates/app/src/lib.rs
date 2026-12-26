@@ -1,4 +1,5 @@
 mod base_fields;
+mod data;
 mod editors;
 mod entity;
 mod fields;
@@ -38,6 +39,7 @@ pub use cargohold_fields::{created_by, slugify, updated_by};
 
 pub use crate::{
     base_fields::object_id,
+    data::{DataCall, check_args, only_writable, validation_errors},
     hierarchy::{folder_field, tag_field},
     inflect::{is_plural, plural, singular},
     input::{check_input, input_schema},

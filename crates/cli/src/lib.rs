@@ -12,12 +12,12 @@ mod tool;
 use std::{io::Write, sync::Arc};
 
 use async_trait::async_trait;
+use cargohold_app::check_args;
 use cargohold_contracts::{
     Command, CommandArgs, CommandOutput, CommandRuntime, Document, Error, Function, Result, Value,
     db::{DatabaseAdapter, Migrate, MigrationResult, MigrationStatus},
     json,
 };
-use cargohold_fields::check_schema;
 use indexmap::IndexMap;
 
 pub use crate::{
@@ -135,74 +135,14 @@ fn check_names(entries: &[Entry]) -> Result<()> {
     Ok(())
 }
 
-fn refine(name: &str, args: &Value) -> Vec<(String, String)> {
-    let has = |field: &str| args.get(field).is_some_and(|value| !value.is_null());
-    let mut issues = Vec::new();
-    if ["deleteDocuments", "updateDocument"].contains(&name) && !has("id") && !has("where") {
-        let message = "Either id or where must be provided.";
-        issues.push(("id".into(), message.into()));
-    }
-    if ["createDocuments", "updateDocument"].contains(&name)
-        && has("select")
-        && args.get("returning") != Some(&Value::Bool(true))
-    {
-        let message = "select requires returning to be true.";
-        issues.push(("select".into(), message.into()));
-    }
-    issues
-}
-
-fn with_zod_types(schema: &Value) -> Value {
-    let object = match schema {
-        Value::Array(items) => return items.iter().map(with_zod_types).collect(),
-        Value::Object(object) => object,
-        schema => return schema.clone(),
-    };
-    let mut typed: Document = object
-        .iter()
-        .filter(|(key, _)| *key != "type" || !object.contains_key("anyOf"))
-        .map(|(key, value)| (key.clone(), with_zod_types(value)))
-        .collect();
-    let names = match typed.shift_remove("propertyNames") {
-        Some(names) => names,
-        None => return typed.into(),
-    };
-    if let Some(names) = names["enum"].as_array() {
-        let value = typed.get("additionalProperties").cloned();
-        let names = names.iter().filter_map(Value::as_str);
-        let properties: Document = names
-            .map(|name| (name.into(), value.clone().unwrap_or_default()))
-            .collect();
-        typed.insert("properties".into(), properties.into());
-        typed.insert("additionalProperties".into(), false.into());
-    } else {
-        typed.insert("type".into(), "record".into());
-    }
-    typed.into()
-}
-
 fn validate(entry: &Entry, input: Value) -> Result<Document, Box<Failure>> {
     let is_builtin = entry.command.handler.is_none();
-    let schema = with_zod_types(&entry.command.schema);
-    let checked = check_schema(&schema, Some(&input))?;
-    let args = if checked.is_aborted() {
-        Value::Null
-    } else {
-        checked.value.unwrap_or_default()
+    let builtin = is_builtin.then_some(entry.name.as_str());
+    let issues = match check_args(builtin, &entry.command.schema, &input)? {
+        Ok(Value::Object(args)) => return Ok(args),
+        Ok(_) => Vec::new(),
+        Err(issues) => issues,
     };
-    let issues = checked.issues.into_iter().map(|issue| {
-        let path: Vec<_> = issue.path.iter().map(ToString::to_string).collect();
-        (path.join("."), issue.message)
-    });
-    let mut issues: Vec<_> = issues.collect();
-    if is_builtin && args.is_object() {
-        issues.extend(refine(&entry.name, &args));
-    }
-    if issues.is_empty()
-        && let Value::Object(args) = args
-    {
-        return Ok(args);
-    }
     let lines: Vec<_> = issues
         .iter()
         .map(|(path, message)| match path.is_empty() {

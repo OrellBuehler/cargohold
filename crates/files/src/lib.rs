@@ -34,6 +34,7 @@ pub use data::{merge_stored_data, take_upload_data};
 pub use from_url::file_from_url;
 pub use generate::{FileOperation, Generate, Generated, generate};
 pub use local::file_at;
+pub use names::base_name;
 pub use output::FileToSave;
 pub use plan::is_built_at_request;
 pub use rename::{RenamedFiles, rename_files};

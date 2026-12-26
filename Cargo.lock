@@ -393,6 +393,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -741,9 +742,13 @@ name = "cargohold-plugins"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "base64",
+ "bytes",
  "cargohold",
+ "cargohold-app",
  "cargohold-auth",
  "cargohold-contracts",
+ "cargohold-files",
  "cargohold-http",
  "cargohold-js",
  "cargohold-local-api",
@@ -751,6 +756,7 @@ dependencies = [
  "indexmap",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
  "tracing",
  "url",

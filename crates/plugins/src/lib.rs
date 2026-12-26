@@ -1,5 +1,6 @@
 pub mod ecommerce;
 pub mod form_builder;
+pub mod mcp;
 pub mod multi_tenant;
 pub mod nested_docs;
 mod options;
