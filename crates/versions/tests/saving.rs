@@ -11,7 +11,7 @@ use cargohold::{
     FieldHookArgs, FindGlobal, FindGlobalVersions, FindVersionById, FindVersions, Global,
     GlobalAfterChangeArgs, GlobalBeforeValidateArgs, GlobalVersions, Id, LocalApi, Memory,
     RestoreGlobalVersion, RestoreVersion, UpdateById, UpdateGlobal, Validate, ValidateGlobal,
-    document, field, start, text,
+    document, field, slug, start, text,
 };
 use common::watch;
 
@@ -352,5 +352,24 @@ fn a_global_that_may_not_be_read_has_no_status() {
             .unwrap();
         let found = cms.find_global(FindGlobal::new("menu")).await.unwrap();
         assert_eq!(found, Some(Document::new()));
+    });
+}
+
+#[test]
+fn a_new_document_gets_a_slug_that_no_stored_document_has() {
+    run(async {
+        let versions = CollectionVersions::new().drafts(true);
+        let posts = posts(versions).field(slug("slug"));
+        let cms = cms(posts, menu(GlobalVersions::new())).await;
+        let draft = || {
+            let create = Create::new("posts", Document::new()).draft(true);
+            cms.create(create.override_access(true))
+        };
+        let first = draft().await.unwrap();
+        let renamed = update(&first.id().unwrap(), document! { "slug": "renamed" });
+        cms.update_by_id(renamed.draft(true)).await.unwrap();
+        let second = draft().await.unwrap();
+        assert_eq!(first["slug"], "post-1");
+        assert_eq!(second["slug"], "post-2");
     });
 }

@@ -7,7 +7,7 @@ use cargohold_contracts::{
 };
 use cargohold_fields::fill_empty_slugs;
 use cargohold_files::{
-    Downloads, FileOperation, Generate, generate, store_files, take_upload_data,
+    Downloads, FileOperation, Generate, Managed, generate, store_files, take_upload_data,
 };
 use cargohold_hooks::{after_operation, before_operation};
 use cargohold_query::select_for;
@@ -168,9 +168,10 @@ pub(crate) async fn create(req: Req, collection: Collection, mut args: Create) -
         };
         req.cms.db.create(&db_context(&req), create).await?
     };
-    stored_files.keep();
+    let managed = stored_files.keep();
+    let depth = managed.as_ref().and_then(Managed::depth);
     let options = ReadOptions {
-        depth: args.depth,
+        depth: depth.or(args.depth),
         draft: args.draft,
         override_access,
         populate: args.populate.map(Arc::new),

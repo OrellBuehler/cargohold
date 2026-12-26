@@ -913,24 +913,43 @@ async fn an_edit_has_to_be_a_number() {
         .mime_types(["image/png"])
         .can_transform(|_: CanTransformArgs| claims(&["crop"]))
         .transform_file(|_| TransformedFile::default());
-    let media = Media::new("numbers", [editor]).await;
+    let change = |media: Collection| media.drafts(true);
+    let media = Media::with("numbers", change, [editor]).await;
     let crop = document! { "uploadEdits": {
-        "crop": { "height": "10", "unit": "%", "width": "10", "x": "0", "y": "x" },
+        "crop": { "height": "10", "unit": "%", "width": "10", "x": "-5", "y": "x" },
     } };
-    let data = document! { "details": { "caption": "A note" } };
     let req = media.cms.request(RequestOptions::default());
+    let req = req.with(|parts| parts.query = Arc::new(crop));
+    let message = "crop.height: Invalid input: expected number, received NaN, \
+                   crop.x: Too small: expected number to be >=0, \
+                   crop.y: Invalid input: expected number, received NaN";
+    let check = |error: Error, id: Value| {
+        assert_eq!(error.message, "The following field is invalid: Transforms");
+        assert_eq!(error_paths(&error), ["_transforms"]);
+        let data = error.data.as_ref().unwrap();
+        assert_eq!(data["errors"][0]["message"], message);
+        assert_eq!(data.get("id").cloned().unwrap_or_default(), id);
+    };
+
+    let data = document! { "details": { "caption": "A note" } };
     let mut args = Create::new("media", data).file(png("a.png", 100, ""));
     args.override_access = true;
-    args.request.req = Some(req.with(|parts| parts.query = Arc::new(crop)));
-    let error = media.cms.create(args).await.unwrap_err();
-    assert_eq!(error.message, "The following field is invalid: Transforms");
-    let message = "crop.height: Invalid input: expected number, received NaN, \
-                   crop.y: Invalid input: expected number, received NaN";
-    assert_eq!(error_paths(&error), ["_transforms"]);
-    assert_eq!(
-        error.data.as_ref().unwrap()["errors"][0]["message"],
-        message
-    );
+    args.request.req = Some(req.clone());
+    check(media.cms.create(args).await.unwrap_err(), Value::Null);
+
+    let doc = media.create(Document::new(), png("a.png", 100, ""));
+    let id = doc.await.unwrap().id().unwrap();
+    let mut args = UpdateById::new("media", id.clone(), Document::new());
+    args.override_access = true;
+    args.request.req = Some(req);
+    let update = || media.cms.update_by_id(args.clone());
+    check(update().await.unwrap_err(), id.clone().into());
+
+    let mut draft = args.clone();
+    draft.draft = true;
+    let draft = media.cms.update_by_id(draft).await.unwrap();
+    assert_eq!(draft.at("_transforms.crop.y"), Some(&Value::Null));
+    check(update().await.unwrap_err(), id.into());
 }
 
 #[tokio::test]

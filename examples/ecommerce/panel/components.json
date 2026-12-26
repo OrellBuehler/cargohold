@@ -1,0 +1,18 @@
+{
+  "@/components/BeforeLogin#BeforeLogin": {
+    "component": "./BeforeLogin.tsx#BeforeLogin",
+    "browserSafe": true
+  },
+  "@/components/GettingStarted#GettingStarted": {
+    "component": "./GettingStarted.tsx#GettingStarted",
+    "browserSafe": true
+  },
+  "@payloadcms/plugin-ecommerce/client#PriceCell": "@payloadcms/plugin-ecommerce/client#PriceCell",
+  "@payloadcms/plugin-ecommerce/rsc#PriceInput": "@payloadcms/plugin-ecommerce/rsc#PriceInput",
+  "@payloadcms/plugin-ecommerce/rsc#VariantOptionsSelector": "@payloadcms/plugin-ecommerce/rsc#VariantOptionsSelector",
+  "@payloadcms/plugin-seo/client#MetaDescriptionComponent": "@payloadcms/plugin-seo/client#MetaDescriptionComponent",
+  "@payloadcms/plugin-seo/client#MetaImageComponent": "@payloadcms/plugin-seo/client#MetaImageComponent",
+  "@payloadcms/plugin-seo/client#MetaTitleComponent": "@payloadcms/plugin-seo/client#MetaTitleComponent",
+  "@payloadcms/plugin-seo/client#OverviewComponent": "@payloadcms/plugin-seo/client#OverviewComponent",
+  "@payloadcms/plugin-seo/client#PreviewComponent": "@payloadcms/plugin-seo/client#PreviewComponent"
+}

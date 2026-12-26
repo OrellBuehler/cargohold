@@ -209,14 +209,22 @@ async fn accept(
     }
 
     let session = NewSession {
-        kind: "login".into(),
+        kind: Some("login".into()),
         label: header(&req.headers, USER_AGENT.as_str()).and_then(user_agent_label),
         metadata: None,
     };
-    let email = credentials.email.as_deref();
+    let email = args.data.text("email");
+    let email = email.map(|email| email.to_lowercase().trim().to_owned());
     let with_refresh_token = auth.refresh_tokens.is_enabled();
-    let token =
-        create_auth_token(req, collection, user, email, session, with_refresh_token).await?;
+    let token = create_auth_token(
+        req,
+        collection,
+        user,
+        Some(email.into()),
+        session,
+        with_refresh_token,
+    )
+    .await?;
     sid.clone_from(&token.sid);
 
     let iterations = req.cms.config.auth.password_hash_iterations;

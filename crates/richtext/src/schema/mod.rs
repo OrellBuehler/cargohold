@@ -198,7 +198,6 @@ pub(crate) fn json_schema(
     interface_name: Option<&str>,
     schemas: &mut dyn JsonSchemas,
     field: &Field,
-    is_required: bool,
 ) -> Result<Value> {
     schemas.add_types(types::CORE);
     let mut args = NodeSchemaArgs {
@@ -217,7 +216,7 @@ pub(crate) fn json_schema(
         hashed.push(key.unwrap_or_else(|| schema.clone()));
         nodes.push(schema);
     }
-    let root = nodes::root(&mut args, is_required);
+    let root = nodes::root(&mut args);
 
     let definitions = schemas.definitions().iter();
     let pending = definitions.filter(|(key, _)| key.contains(HASH));

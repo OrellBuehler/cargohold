@@ -14,7 +14,7 @@ const REFRESH_EXPIRATION: i64 = 30 * 24 * 60 * 60;
 
 #[derive(Clone, Debug, Default)]
 pub struct NewSession {
-    pub kind: String,
+    pub kind: Option<String>,
     pub label: Option<String>,
     pub metadata: Option<Value>,
 }
@@ -135,7 +135,7 @@ pub async fn create_auth_token(
     req: &Req,
     collection: &Collection,
     user: &mut Document,
-    email: Option<&str>,
+    email: Option<Value>,
     session: NewSession,
     with_refresh_token: bool,
 ) -> Result<AuthToken> {
@@ -167,7 +167,7 @@ pub(crate) fn sign_token(
     req: &Req,
     collection: &Collection,
     user: &Document,
-    email: Option<&str>,
+    email: Option<Value>,
     sid: Option<&str>,
 ) -> Result<Token> {
     token::sign(

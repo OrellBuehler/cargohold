@@ -8,12 +8,14 @@ mod email;
 mod environment;
 mod error;
 mod fetch;
+mod fields;
 mod form;
 mod header;
 mod intl;
 mod listed;
 pub mod lodash;
 pub mod log;
+mod login;
 mod next;
 mod number;
 mod object;
@@ -25,8 +27,10 @@ mod request;
 mod response;
 mod run;
 mod set;
+mod shared;
 mod slug;
 mod sort;
+mod timers;
 mod transaction;
 mod uri;
 mod view;
@@ -36,14 +40,15 @@ pub use address::Url;
 pub use assign::{Append, Assign, AssignShared, Take};
 pub use collator::Collator;
 pub use crypto::{
-    Content, hmac_sha256, hmac_sha256_hex, hmac_sha512, is_same_secret, random_bytes, random_hex,
-    sha256, sha256_hex, sha512,
+    Content, hmac_sha1, hmac_sha256, hmac_sha256_hex, hmac_sha512, is_same_secret, md5,
+    random_bytes, random_hex, sha1, sha256, sha256_hex, sha512,
 };
 pub use date::*;
-pub use email::addresses;
+pub use email::{addresses, emails_of};
 pub use environment::node_env;
 pub use error::{field_error, field_errors, status_code};
 pub use fetch::{Fetch, Fetched, fetch};
+pub use fields::{OfKind, change_field};
 pub use form::{FormData, FormEntry, read_form};
 pub use header::{
     Header, add_response_header, add_response_headers, generate_cookie, headers,
@@ -53,7 +58,11 @@ pub use intl::{
     DateFormat, NumberFormat, has_known_dates, is_known_currency, is_known_locale,
     is_known_time_zone,
 };
-pub use listed::{Entities, Listed, list_of};
+pub use listed::{Entities, Listed, access_value, list_of, locales_of};
+pub use login::{
+    create_auth_token, expired_payload_cookie, extract_jwt, fields_to_sign, jwt_sign,
+    payload_cookie, payload_secret,
+};
 pub use next::{revalidate_path, revalidate_path_as, revalidate_tag, revalidate_tag_as};
 pub use number::{
     hypot, in_radix, largest, letters_of, nanoid, numbers, parse_float, parse_int, random,
@@ -71,7 +80,9 @@ pub use request::{read_json, read_text};
 pub use response::{WithHeader, bytes_response, empty_response, text_response};
 pub use run::{in_background, now_ms, run, run_async, settled, sleep};
 pub use set::{Map, Set, from_entries};
+pub use shared::{Held, Shared};
 pub use slug::Slug;
+pub use timers::{clear_timer, every, set_interval, set_timeout};
 pub use transaction::{commit_transaction, init_transaction, kill_transaction};
 pub use uri::{Query, SearchParams, encode_uri_component, escaped_html, search_params};
 pub use view::{Js, View, is_space};

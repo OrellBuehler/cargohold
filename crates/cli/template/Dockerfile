@@ -1,7 +1,7 @@
 FROM rust:1.101-slim-trixie AS builder
 WORKDIR /app
 COPY . .
-RUN cargo build --release --locked && mkdir media
+RUN CARGOHOLD_PANEL_DIR=/app/target/cargohold-panel/dist cargo build --release --locked && mkdir media
 
 FROM gcr.io/distroless/cc-debian13:nonroot
 WORKDIR /app

@@ -1,5 +1,11 @@
 import type { CollectionConfig, Field } from 'payload'
 import {
+  BlocksFeature,
+  CodeBlock,
+  lexicalEditor,
+  lexicalHTMLField,
+} from '@payloadcms/richtext-lexical'
+import {
   byOrganization,
   isAdmin,
   isAdminField,
@@ -63,6 +69,17 @@ export const Products: CollectionConfig = {
   fields: [
     { name: 'title', type: 'text', required: true },
     slugField(),
+    {
+      name: 'manual',
+      type: 'richText',
+      editor: lexicalEditor({
+        features: ({ defaultFeatures }) => [
+          ...defaultFeatures,
+          BlocksFeature({ blocks: [CodeBlock({ defaultLanguage: 'sh', languages: { sh: 'Shell' } })] }),
+        ],
+      }),
+    },
+    lexicalHTMLField({ htmlFieldName: 'manualHtml', lexicalFieldName: 'manual', storeInDB: true }),
     {
       name: 'price',
       type: 'number',
@@ -151,4 +168,17 @@ export const Memberships: CollectionConfig = {
     { name: 'organization', type: 'relationship', relationTo: 'organizations' },
     { name: 'status', type: 'select', options: ['active', 'invited'] },
   ],
+}
+
+export const Images: CollectionConfig = {
+  slug: 'images',
+  access: { read: () => true },
+  fields: [{ name: 'alt', type: 'text' }],
+  upload: true,
+}
+
+export const Downloads: CollectionConfig = {
+  slug: 'downloads',
+  fields: [],
+  upload: { mimeTypes: ['application/pdf'] },
 }

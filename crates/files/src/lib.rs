@@ -43,7 +43,7 @@ pub use cleanup::delete_files;
 pub use client::{Client, Outbound, Payload};
 pub use cloud::{
     AdminHandler, CloudAdapter, CloudCollection, CloudFile, CloudFolder, CloudStorage, CloudUpload,
-    ObjectSource, Reserved, StoredObject, serve_object,
+    ObjectSource, Reserved, StoredObject, header_value, serve_object,
 };
 pub use data::{merge_stored_data, take_upload_data};
 pub use from_url::file_from_url;
@@ -55,7 +55,7 @@ pub use plan::is_built_at_request;
 pub use provider::Downloads;
 pub use receipt::Receipt;
 pub use rename::{RenamedFiles, rename_files};
-pub use replace::{change_files, replace_files, store_files};
+pub use replace::{FileChange, Managed, change_files, replace_files, store_files};
 pub use serve::{endpoints, with_filename};
 pub use sessions::session_endpoints;
 pub use state::{transform_schema, validate_transforms};

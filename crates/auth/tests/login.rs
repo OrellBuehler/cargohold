@@ -1,8 +1,10 @@
 mod common;
 
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use cargohold::{
-    Auth, Create, DocumentExt, Error, ForgotPassword, LocalApi, Login, LoginHookArgs, Operation,
-    RefreshTokens, Result, Value, document, json,
+    Auth, Create, DocumentExt, Error, ForgotPassword, LocalApi, Login, LoginHookArgs,
+    LoginWithUsername, Operation, RefreshTokens, Result, UpdateById, Value, VerifyOptions,
+    document, json,
 };
 use cargohold_auth::hash_password;
 use http::StatusCode;
@@ -210,5 +212,59 @@ fn a_password_changed_during_login_stays() {
         let stored = stored_user(&client).await;
         assert_eq!(stored["hash"], changed.hash.as_str());
         assert_eq!(stored["salt"], changed.salt.as_str());
+    });
+}
+
+fn claims(token: &Value) -> Value {
+    let payload = token.as_str().unwrap().split('.').nth(1).unwrap();
+    serde_json::from_slice(&URL_SAFE_NO_PAD.decode(payload).unwrap()).unwrap()
+}
+
+#[test]
+fn a_token_names_the_email_of_the_login() {
+    let auth = Auth {
+        login_with_username: LoginWithUsername::default().into(),
+        ..Auth::default()
+    };
+    run(users(auth), async |client| {
+        let data = document! { "username": "dev", "password": PASSWORD };
+        let create = Create::new("users", data.clone()).override_access(true);
+        client.cms.create(create).await.unwrap();
+
+        let local = client.cms.login(Login::new("users", data)).await.unwrap();
+        assert_eq!(claims(&local.token.into())["email"], json!(null));
+        let data = json!({ "username": "dev", "password": PASSWORD });
+        let login = client.post("/api/users/login", data).await;
+        assert_eq!(claims(&login.body["token"])["email"], "");
+    });
+}
+
+#[test]
+fn fields_for_login_take_every_value() {
+    let auth = Auth {
+        verify: VerifyOptions::default().into(),
+        ..Auth::default()
+    };
+    run(users(auth), async |client| {
+        let data = document! {
+            "email": "dev@example.com",
+            "password": PASSWORD,
+            "_verified": "0",
+            "sessions": [{ "id": "a" }],
+        };
+        let create = Create::new("users", data).override_access(true);
+        client.cms.create(create).await.unwrap();
+        let user = stored_user(&client).await;
+        assert_eq!(user["_verified"], true);
+        assert_eq!(user["sessions"][0]["id"], "a");
+
+        let data = document! { "_verified": 1 };
+        let update = UpdateById::new("users", user.id().unwrap(), data);
+        client
+            .cms
+            .update_by_id(update.override_access(true))
+            .await
+            .unwrap();
+        assert_eq!(stored_user(&client).await["_verified"], 1);
     });
 }

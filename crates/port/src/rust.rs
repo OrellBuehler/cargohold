@@ -173,7 +173,10 @@ fn compact(value: &Value) -> String {
     match value {
         Value::Null => "null".into(),
         Value::Bool(boolean) => boolean.to_string(),
-        Value::Number(number) => number.to_string(),
+        Value::Number(number) => match number.as_i64() {
+            Some(whole) if i32::try_from(whole).is_err() => format!("{number}_i64"),
+            _ => number.to_string(),
+        },
         Value::String(text) => quote(text),
         Value::Array(items) => {
             let items: Vec<String> = items.iter().map(compact).collect();
@@ -302,14 +305,41 @@ pub fn format(root: &Path) -> Result<()> {
     Ok(())
 }
 
+const MAX_WIDTH: usize = 100;
+
+fn break_wide_objects(code: &str) -> String {
+    let lines = code.lines().map(|line| {
+        let broken = || {
+            let (before, object) = line.split_once("document! { ")?;
+            let (entries, after) = object.split_once(" }")?;
+            let entries: Vec<&str> = entries.split(", \"").collect();
+            let is_flat = !entries.iter().any(|entry| entry.contains(['{', '[']));
+            is_flat.then(|| {
+                format!(
+                    "{before}document! {{\n{},\n}}{after}\n",
+                    entries.join(",\n\"")
+                )
+            })
+        };
+        let is_wide = line.len() > MAX_WIDTH && !line.trim_start().starts_with("//");
+        let broken = is_wide.then(broken).flatten();
+        broken.unwrap_or_else(|| format!("{line}\n"))
+    });
+    lines.collect()
+}
+
 const WIDE: &str = "max_width=200,array_width=60,attr_fn_like_width=70,chain_width=60,\
     fn_call_width=60,single_line_if_else_max_width=50,single_line_let_else_max_width=50,\
     struct_lit_width=18,struct_variant_width=35";
 
 pub fn format_wide_lines(path: &Path) -> Result<bool> {
-    let code = fs::read_to_string(path)?;
+    let text = fs::read_to_string(path)?;
+    let code = break_wide_objects(&text);
     if !code.lines().any(|line| line.starts_with('.')) {
-        return Ok(false);
+        if code != text {
+            fs::write(path, &code)?;
+        }
+        return Ok(code != text);
     }
     let output = formatted_by(&["--config", WIDE], &code)?;
     if let Some(code) = &output {

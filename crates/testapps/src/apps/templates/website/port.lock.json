@@ -50,8 +50,7 @@
     "revalidate_page": "b5bf94dd"
   },
   "collections/pages/mod.rs": {
-    "meta": "1dcdd7bb",
-    "pages": "6084aed3",
+    "pages": "54981eb3",
     "pages_frontend_url": "104f2e42"
   },
   "collections/posts/hooks/mod.rs": {},
@@ -63,8 +62,7 @@
     "revalidate_post": "9ad8c82f"
   },
   "collections/posts/mod.rs": {
-    "meta": "1dcdd7bb",
-    "posts": "c9b790d5",
+    "posts": "d558b3bb",
     "published_at_before_change": "59aef90c"
   },
   "collections/users.rs": {
@@ -99,11 +97,30 @@
   "hooks/populate_published_at.rs": {
     "populate_published_at": "4f66346e"
   },
+  "hooks/revalidate_redirects.rs": {
+    "revalidate_redirects": "4d9d7591"
+  },
   "payload_config.rs": {
-    "config": "60c01ddc",
+    "config": "f872eefc",
     "folders": "5201a7e7",
     "run_2": "64f8cdfd"
   },
+  "plugins.rs": {
+    "forms_overrides": "8741cbd5",
+    "generate_title": "c8f8a893",
+    "generate_url": "8eeaf5d6",
+    "redirects_overrides": "cc01ec0d",
+    "search_overrides": "d5f09944"
+  },
+  "search/before_sync.rs": {
+    "before_sync_with_search": "45a7dd58"
+  },
+  "search/field_overrides.rs": {
+    "categories": "6c901ca7",
+    "meta": "8ae5a828",
+    "slug_field": "9d144b63"
+  },
+  "search/mod.rs": {},
   "utilities/generate_preview_path.rs": {
     "collection_prefix_map": "f39bdf47",
     "generate_preview_path": "f0486ba5"

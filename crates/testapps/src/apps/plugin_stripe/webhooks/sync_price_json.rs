@@ -1,33 +1,75 @@
 use cargohold::{
-    DocumentExt, Find, LocalApi, Result, UpdateById, document, field,
-    js::{Js, Prop, log, stringify},
+    Document, Find, LocalApi, Result, UpdateById, Value, field,
+    js::{Assign, Js, Prop, log, run_async, stringify},
     plugins::stripe::StripeWebhookArgs,
 };
 
 pub async fn sync_price_json(args: StripeWebhookArgs) -> Result<()> {
-    let cms = &args.req.cms;
-    let product = args.event.prop("data").prop("object");
-    let stripe_id = product.prop("id").to_text();
+    let customer_stripe_id = args.event.prop("data").prop("object").prop("customer");
     log::info(format!(
-        "🪝 A price was created or updated in Stripe on product ID: {stripe_id}, \
-         syncing price JSON to Payload..."
+        "🪝 A price was created or updated in Stripe on customer ID: {}, \
+        syncing price JSON to Payload...",
+        customer_stripe_id.to_text()
     ));
-
-    let find = Find::new("products")
-        .filter(field("stripeID").equals(stripe_id.as_str()))
-        .override_access(true);
-    let Some(id) = cms.find_one(find).await?.and_then(|product| product.id()) else {
-        return Ok(());
-    };
-
-    let price = product.prop("default_price").to_text();
-    let price = args.stripe.call("prices.retrieve", [price.into()]).await?;
-    let data = document! {
-        "price": { "stripeJSON": stringify(price) },
-        "skipSync": true,
-    };
-    let update = UpdateById::new("products", id, data).override_access(true);
-    cms.update_by_id(update).await?;
-    log::info("✅ Successfully updated product price.");
+    let source = args.event.prop("data").prop("object");
+    let mut payload_product_id: Option<Value> = None;
+    if let Err(error) = run_async(async {
+        log::info(format!(
+            "- Looking up existing Payload product with Stripe ID: {}...",
+            source.prop("id").to_text()
+        ));
+        let product_query = args
+            .req
+            .cms
+            .find(
+                Find::new("products")
+                    .filter(field("stripeID").equals(source.prop("id").cloned()))
+                    .override_access(true),
+            )
+            .await?;
+        payload_product_id = product_query.docs.first().prop("id").cloned();
+        if payload_product_id.is_truthy() {
+            log::info(format!(
+                "- Found existing product with Stripe ID: {}, saving price JSON...",
+                source.prop("id").to_text()
+            ));
+        }
+        Ok(())
+    })
+    .await
+    {
+        log::error(format!("Error finding product {}", error.message));
+    }
+    if let Err(error_2) = run_async(async {
+        let stripe_price = args
+            .stripe
+            .call(
+                "prices.retrieve",
+                [source.prop("default_price").cloned().unwrap_or_default()],
+            )
+            .await?;
+        args.req
+            .cms
+            .update_by_id(
+                UpdateById::new(
+                    "products",
+                    payload_product_id.to_id(),
+                    Document::new()
+                        .with(
+                            "price",
+                            Document::new().with("stripeJSON", stringify(&stripe_price)),
+                        )
+                        .with("skipSync", true),
+                )
+                .override_access(true),
+            )
+            .await?;
+        log::info("✅ Successfully updated product price.");
+        Ok(())
+    })
+    .await
+    {
+        log::error(format!("- Error updating product price: {}", error_2));
+    }
     Ok(())
 }

@@ -1,11 +1,11 @@
 use cargohold_contracts::{
-    BeforeChangeArgs, Document, DocumentExt, Function, Hook, ReadHookArgs, Select, SelectArgs,
-    SelectMode, SyncFunction, Value,
+    AfterChangeArgs, BeforeChangeArgs, Document, DocumentExt, FileRole, Function, Hook,
+    ReadHookArgs, Select, SelectArgs, SelectMode, SyncFunction, Value,
 };
 use std::sync::Arc;
 
-use super::{CloudFolder, Location, folder::object_folder};
-use crate::prefix::is_supplied;
+use super::{CloudFolder, Location, fields::with_prefix, folder::object_folder};
+use crate::{prefix::is_supplied, replace::MANAGED, stored::entry};
 
 pub(super) fn normalize_prefix(folder: CloudFolder) -> Hook<BeforeChangeArgs> {
     Function::new(move |args: BeforeChangeArgs| {
@@ -43,6 +43,26 @@ pub(super) fn public_original_url(location: Location) -> Hook<ReadHookArgs> {
             }
             Ok::<_, cargohold_contracts::Error>(doc)
         }
+    })
+}
+
+pub(super) fn prefixed_urls() -> Hook<AfterChangeArgs> {
+    Function::new(move |args: AfterChangeArgs| {
+        let mut doc = args.doc;
+        let prefix = doc.text("prefix").unwrap_or_default().to_owned();
+        if prefix.is_empty() || args.req.context.get(MANAGED).is_none() {
+            return doc;
+        }
+        for role in [FileRole::Default, FileRole::Original] {
+            let Some(entry) = entry(&mut doc, &role) else {
+                continue;
+            };
+            let url = entry.text("url").filter(|url| !url.is_empty());
+            if let Some(url) = url.map(|url| with_prefix(url, &prefix)) {
+                entry.insert("url".into(), url.into());
+            }
+        }
+        doc
     })
 }
 

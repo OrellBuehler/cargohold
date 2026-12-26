@@ -9,7 +9,9 @@ use oxc::{
 use super::{
     Body, Kind, Local, Mode, Output, Result, Source, Stop, Term, Translation, Translator, attempts,
     calls::single,
-    is_whole, mentions, passed, source_of, stop,
+    is_whole, locks,
+    locks::Access,
+    mentions, passed, source_of, stop,
     values::{Property, bare},
     waits,
 };
@@ -92,6 +94,7 @@ struct Outer {
     code: String,
     is_changed: bool,
     is_copied: bool,
+    is_state: bool,
 }
 
 pub type Key = (FileId, u32);
@@ -419,7 +422,8 @@ impl<'a> Translator<'_, 'a> {
         if is_inside && function.is_shared && !self.names.contains(&function.name) {
             return stop("calls a function that calls it");
         }
-        if !is_inside && self.captures.is_some() && !function.outer.is_empty() {
+        let is_around = |outer: &Outer| !outer.is_state;
+        if !is_inside && self.captures.is_some() && function.outer.iter().any(is_around) {
             return stop("calls a function of the function around it");
         }
         let mut all = Vec::new();
@@ -577,7 +581,7 @@ impl<'a> Translator<'_, 'a> {
                 waits: false,
             };
             let mut done = None;
-            let result = attempts(true, false, |mode| {
+            let result = attempts((true, true), false, |mode| {
                 function.throws = mode.throws;
                 loop {
                     self.functions.insert(key, function.clone());
@@ -597,6 +601,7 @@ impl<'a> Translator<'_, 'a> {
                         is_expression: false,
                         waits: defined.waits,
                         helpers: Vec::new(),
+                        states: Vec::new(),
                     };
                     done = Some(defined);
                     return Ok(translation);
@@ -698,6 +703,7 @@ impl<'a> Translator<'_, 'a> {
         };
         inner.is_in_callback = false;
         inner.request = None;
+        inner.is_entry = false;
         inner.lent.clear();
         inner.given.clear();
         inner.functions = self.functions.clone();
@@ -756,8 +762,16 @@ impl<'a> Translator<'_, 'a> {
         {
             return stop("changes its parameters");
         }
-        let code = inner.with_changes(inner.with_first(code));
+        let mut code = inner.with_changes(inner.with_first(code));
         let is_waiting = waits(&code);
+        let states = match is_waiting {
+            true => Vec::new(),
+            false => inner.shared_in(&code, true),
+        };
+        code = match is_waiting {
+            true => inner.with_locks(code)?,
+            false => locks::given(&code, &states)?,
+        };
         let is_boxed = is_waiting && (!function.is_shared || code.contains(MARK));
         let mut outer = Vec::new();
         let mut types = Vec::new();
@@ -788,11 +802,27 @@ impl<'a> Translator<'_, 'a> {
                 code: capture.code.clone(),
                 is_changed,
                 is_copied,
+                is_state: false,
+            });
+        }
+        for state in states.iter().filter(|own| mentions(&code, &own.name)) {
+            let is_changed = state.access == Access::Write;
+            let own_type = inner.states.borrow()[&state.token].kind;
+            types.push(match is_changed {
+                true => format!("{}: &mut {own_type}", state.name),
+                false => format!("{}: &{own_type}", state.name),
+            });
+            outer.push(Outer {
+                name: state.name.clone(),
+                code: state.token.clone(),
+                is_changed,
+                is_copied: false,
+                is_state: true,
             });
         }
         let mut shared: Vec<&str> = outer
             .iter()
-            .filter(|own| !own.is_changed)
+            .filter(|own| !own.is_changed && !own.is_state)
             .map(|own| own.name.as_str())
             .collect();
         let mut skipped = Vec::new();
@@ -816,7 +846,7 @@ impl<'a> Translator<'_, 'a> {
         for name in shared {
             code = passed(&code, name);
         }
-        for own in outer.iter().filter(|own| own.is_changed) {
+        for own in outer.iter().filter(|own| own.is_changed && !own.is_state) {
             let lines =
                 code.split('\n')
                     .map(|line| match line.starts_with(&format!("{} = ", own.name)) {

@@ -1,3 +1,11 @@
+pub mod plugins;
+pub mod storage;
+
+pub use plugins::{
+    BEFORE_EXPORT, BEFORE_IMPORT, BUILTIN_OAUTH, CURRENCY, EXTERNAL_OAUTH, MCP_TOOL,
+    OfficialPlugin, PAYMENT_ADAPTER, PLUGIN_NAMES, PLUGINS, PRIORITY, STRIPE_ADAPTER,
+};
+
 pub struct Prop {
     pub key: &'static str,
     pub setter: &'static str,
@@ -19,6 +27,7 @@ pub struct Signature {
     pub args: &'static str,
     pub output: &'static str,
     pub fallback: Option<&'static str>,
+    pub can_throw: bool,
     pub is_sync: bool,
 }
 
@@ -27,6 +36,7 @@ const fn asynchronous(args: &'static str, output: &'static str) -> Signature {
         args,
         output,
         fallback: None,
+        can_throw: true,
         is_sync: false,
     }
 }
@@ -40,20 +50,47 @@ const fn synchronous(
         args,
         output,
         fallback: Some(fallback),
+        can_throw: false,
         is_sync: true,
     }
 }
 
+const fn throwing(args: &'static str, output: &'static str, fallback: &'static str) -> Signature {
+    Signature {
+        can_throw: true,
+        ..synchronous(args, output, fallback)
+    }
+}
+
+#[derive(Clone, Copy)]
+pub enum Change {
+    Blocks,
+    Collection(&'static str),
+    Field(&'static str),
+    Fields(&'static str),
+    Override(&'static str),
+    Priorities,
+    Select,
+}
+
 #[derive(Clone, Copy)]
 pub enum Kind {
+    Always(&'static Signature),
+    Args(&'static [(&'static str, Kind)]),
     Block,
     Bool,
+    Called(&'static str, &'static Signature),
+    Changes(Change),
+    CloudCollections,
+    Collation,
     Collection,
     Component,
     Components,
     Concurrency,
     Cors,
     Count,
+    Currency,
+    Custom,
     Database,
     DbName,
     DefaultValue,
@@ -63,6 +100,7 @@ pub enum Kind {
     Email,
     Endpoint,
     Endpoints,
+    Entries(&'static Kind),
     Enumeration(&'static str, &'static [(&'static str, &'static str)]),
     Field,
     FilterOptions,
@@ -72,9 +110,11 @@ pub enum Kind {
     Global,
     Group(&'static [Prop]),
     Handler(&'static Signature),
+    Handlers(&'static Signature),
     Int,
     Json,
     JsonSchema,
+    Jsx,
     KeyValue,
     Label,
     Labels,
@@ -84,15 +124,19 @@ pub enum Kind {
     Map(&'static Kind),
     Maybe(&'static Kind),
     Milliseconds,
+    MongodbClient,
     Not,
     Or(&'static Kind, &'static Kind),
+    Oauth,
     Path,
+    PaymentMethods,
     Plugin,
     Port,
     Present,
     ProcessingOrder,
     SaveToJwt,
     Select,
+    Sentry,
     Shape(&'static Shape),
     Skip,
     SmtpLogin,
@@ -100,12 +144,16 @@ pub enum Kind {
     SmtpService,
     SmtpTransport,
     Sort,
+    Storage,
     Struct(&'static Shape),
     Text,
     Texts,
     Timezone,
     Toggle(&'static Kind),
+    Tools,
     Transformers,
+    Uri,
+    Usize,
     Variant(&'static str, &'static Kind),
     Virtual,
     Where,
@@ -179,6 +227,7 @@ pub static STARTED: Signature = Signature {
     args: "Cms",
     output: "()",
     fallback: Some("Ok(())"),
+    can_throw: true,
     is_sync: false,
 };
 
@@ -250,7 +299,7 @@ static BREAKPOINT: Shape = Shape {
     ],
 };
 
-static COLLECTION_ADMIN: Shape = Shape {
+pub static COLLECTION_ADMIN: Shape = Shape {
     name: "CollectionAdmin",
     new: &[],
     props: &[
@@ -564,7 +613,7 @@ static AUTH_STRATEGY: Shape = Shape {
     ],
 };
 
-static UPLOAD: Shape = Shape {
+pub static UPLOAD: Shape = Shape {
     name: "Upload",
     new: &[],
     props: &[
@@ -878,6 +927,7 @@ static BLOCK: &[Prop] = &[
     prop("imageAltText", "image_alt_text", Text),
     prop("imageURL", "image_url", Text),
     prop("interfaceName", "interface_name", Text),
+    prop("jsx", "jsx", Kind::Jsx),
     prop("labels", "labels", Labels),
 ];
 
@@ -954,6 +1004,17 @@ pub static FIELD_ADMIN: Shape = Shape {
     ],
 };
 
+static FIELD_ACCESS_GROUP: Shape = Shape {
+    name: "FieldAccess",
+    new: &[],
+    props: &[
+        prop("create", "create", Maybe(&Function(&FIELD_ACCESS))),
+        prop("read", "read", Maybe(&Function(&FIELD_ACCESS))),
+        prop("update", "update", Maybe(&Function(&FIELD_ACCESS))),
+        prop("validate", "validate", Maybe(&Function(&FIELD_ACCESS))),
+    ],
+};
+
 pub static JSON_SCHEMA_OPTIONS: Shape = Shape {
     name: "JsonSchema",
     new: &[],
@@ -1004,7 +1065,7 @@ pub static FIELD: &[Prop] = &[
     ),
     prop("admin", "admin", Kind::Shape(&FIELD_ADMIN)),
     prop("blocks", "block", Each(&Kind::Block)),
-    prop("custom", "custom", Document),
+    prop("custom", "custom", Kind::Custom),
     prop("dbName", "db_name", Kind::DbName),
     prop("defaultLimit", "default_limit", Int),
     prop("defaultSort", "default_sort", Sort),
@@ -1286,7 +1347,7 @@ static JOBS: Shape = Shape {
         prop(
             "jobsCollectionOverrides",
             "jobs_collection_overrides",
-            Function(&OVERRIDE_COLLECTION),
+            Kind::Changes(Change::Override("payload-jobs")),
         ),
         prop("processingLease", "processing_lease", Kind::Struct(&LEASE)),
         prop("processingOrder", "processing_order", Kind::ProcessingOrder),
@@ -1728,6 +1789,97 @@ pub static REDIS_KV: Shape = Shape {
     ],
 };
 
+pub static MONGODB: &[Prop] = &[
+    prop("allowAdditionalKeys", "allow_additional_keys", Bool),
+    prop("allowIDOnCreate", "allow_id_on_create", Bool),
+    prop("autoPluralization", "auto_pluralization", Bool),
+    prop(
+        "bulkOperationsSingleTransaction",
+        "bulk_operations_single_transaction",
+        Bool,
+    ),
+    prop("collation", "collation", Kind::Collation),
+    prop("connectOptions", "client_options", Kind::MongodbClient),
+    prop("disableFallbackSort", "fallback_sort", Kind::Not),
+    prop("disableIndexHints", "index_hints", Kind::Not),
+    prop("ensureIndexes", "ensure_indexes", Bool),
+    prop("useAlternativeDropDatabase", "clear_instead_of_drop", Bool),
+    prop("useBigIntForNumberIDs", "big_int_ids", Bool),
+    prop("useJoinAggregations", "join_aggregations", Bool),
+];
+
+pub static MONGODB_CLIENT: &[Prop] = &[
+    prop("appName", "app_name", Text),
+    prop("autoCreate", "", Skip),
+    prop("autoIndex", "", Skip),
+    prop("bufferCommands", "", Skip),
+    prop("connectTimeoutMS", "connect_timeout", Kind::Milliseconds),
+    prop("dbName", "default_database", Text),
+    prop("directConnection", "direct_connection", Bool),
+    prop("heartbeatFrequencyMS", "heartbeat_freq", Kind::Milliseconds),
+    prop("localThresholdMS", "local_threshold", Kind::Milliseconds),
+    prop("maxConnecting", "max_connecting", Kind::Count),
+    prop("maxIdleTimeMS", "max_idle_time", Kind::Milliseconds),
+    prop("maxPoolSize", "max_pool_size", Kind::Count),
+    prop("minPoolSize", "min_pool_size", Kind::Count),
+    prop("monitorCommands", "", Skip),
+    prop("replicaSet", "repl_set_name", Text),
+    prop("retryReads", "retry_reads", Bool),
+    prop("retryWrites", "retry_writes", Bool),
+    prop(
+        "serverSelectionTimeoutMS",
+        "server_selection_timeout",
+        Kind::Milliseconds,
+    ),
+    prop("useNewUrlParser", "", Skip),
+    prop("useUnifiedTopology", "", Skip),
+];
+
+pub static COLLATION: &[Prop] = &[
+    prop(
+        "alternate",
+        "alternate",
+        Kind::Enumeration(
+            "CollationAlternate",
+            &[("non-ignorable", "NonIgnorable"), ("shifted", "Shifted")],
+        ),
+    ),
+    prop("backwards", "backwards", Bool),
+    prop(
+        "caseFirst",
+        "case_first",
+        Kind::Enumeration(
+            "CollationCaseFirst",
+            &[("lower", "Lower"), ("off", "Off"), ("upper", "Upper")],
+        ),
+    ),
+    prop("caseLevel", "case_level", Bool),
+    prop(
+        "maxVariable",
+        "max_variable",
+        Kind::Enumeration(
+            "CollationMaxVariable",
+            &[("punct", "Punct"), ("space", "Space")],
+        ),
+    ),
+    prop("normalization", "normalization", Bool),
+    prop("numericOrdering", "numeric_ordering", Bool),
+    prop(
+        "strength",
+        "strength",
+        Kind::Enumeration(
+            "CollationStrength",
+            &[
+                ("1", "Primary"),
+                ("2", "Secondary"),
+                ("3", "Tertiary"),
+                ("4", "Quaternary"),
+                ("5", "Identical"),
+            ],
+        ),
+    ),
+];
+
 pub static SQLITE: &[Prop] = &[
     prop("allowIDOnCreate", "allow_id_on_create", Bool),
     prop("autoIncrement", "auto_increment", Bool),
@@ -1825,6 +1977,7 @@ pub static CONFIG: &[Prop] = &[
     prop("routes", "routes", Kind::Struct(&ROUTES)),
     prop("secret", "secret", Text),
     prop("serverURL", "server_url", Text),
+    prop("storage", "storage", Kind::Storage),
     prop("telemetry", "", Skip),
     prop("typescript", "typescript", Kind::Shape(&TYPESCRIPT_CONFIG)),
     prop("upload", "upload", Kind::Shape(&UPLOAD_CONFIG)),
@@ -1933,6 +2086,8 @@ pub fn lexical_feature(key: &str) -> Option<&'static Shape> {
 }
 
 pub fn is_richtext(name: &str) -> bool {
-    matches!(name, "lexical" | "lexical_admin")
-        || FEATURES.iter().any(|(_, shape)| shape.name == name)
+    matches!(
+        name,
+        "code_converter" | "html_field" | "lexical" | "lexical_admin"
+    ) || FEATURES.iter().any(|(_, shape)| shape.name == name)
 }

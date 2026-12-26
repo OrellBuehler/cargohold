@@ -6,7 +6,10 @@ pub fn relationship_updated_externally() -> Collection {
     Collection::new("relation-updated-externally")
         .field(
             row()
-                .field(relationship("relationPrePopulate", "collection-1").admin(FieldAdmin::new().width("75%")))
+                .field(
+                    relationship("relationPrePopulate", "collection-1")
+                        .admin(FieldAdmin::new().width("75%")),
+                )
                 .field(
                     ui("prePopulate").admin(
                         FieldAdmin::new()
@@ -38,7 +41,10 @@ pub fn relationship_updated_externally() -> Collection {
                             .components(FieldComponents {
                                 field: Some(Component::with_props(
                                     "/PopulateFieldButton/index.js#PopulateFieldButton",
-                                    document! { "hasMultipleRelations": false, "targetFieldPath": "relationHasMany" },
+                                    document! {
+                                        "hasMultipleRelations": false,
+                                        "targetFieldPath": "relationHasMany",
+                                    },
                                 )),
                                 ..FieldComponents::default()
                             })

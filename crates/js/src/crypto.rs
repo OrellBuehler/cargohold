@@ -2,6 +2,8 @@ use std::borrow::Cow;
 
 use bytes::Bytes;
 use hmac::{Hmac, KeyInit, Mac};
+use md5::Md5;
+use sha1::Sha1;
 use sha2::{Digest, Sha256, Sha512};
 
 use crate::{Js, text_of};
@@ -38,16 +40,18 @@ pub fn random_hex(length: usize) -> String {
     text_of(&random_bytes(length), "hex")
 }
 
-pub fn sha256(content: impl Content) -> Bytes {
-    Sha256::digest(content.content()).to_vec().into()
+macro_rules! hash {
+    ($($name:ident $hash:ident)+) => {
+        $(pub fn $name(content: impl Content) -> Bytes {
+            $hash::digest(content.content()).to_vec().into()
+        })+
+    };
 }
+
+hash!(md5 Md5 sha1 Sha1 sha256 Sha256 sha512 Sha512);
 
 pub fn sha256_hex(content: impl Content) -> String {
     text_of(&sha256(content), "hex")
-}
-
-pub fn sha512(content: impl Content) -> Bytes {
-    Sha512::digest(content.content()).to_vec().into()
 }
 
 macro_rules! hmac {
@@ -61,7 +65,7 @@ macro_rules! hmac {
     };
 }
 
-hmac!(hmac_sha256 Sha256 hmac_sha512 Sha512);
+hmac!(hmac_sha1 Sha1 hmac_sha256 Sha256 hmac_sha512 Sha512);
 
 pub fn hmac_sha256_hex(key: impl Content, content: impl Content) -> String {
     text_of(&hmac_sha256(key, content), "hex")
@@ -86,6 +90,21 @@ mod tests {
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
         assert_eq!(sha256(bytes_of("616263", "hex")), sha256("abc"));
+        assert_eq!(
+            text_of(&md5("abc"), "hex"),
+            "900150983cd24fb0d6963f7d28e17f72"
+        );
+        assert_eq!(
+            text_of(&sha1("abc"), "hex"),
+            "a9993e364706816aba3e25717850c26c9cd0d89d"
+        );
+        assert_eq!(
+            text_of(
+                &hmac_sha1("key", "The quick brown fox jumps over the lazy dog"),
+                "hex"
+            ),
+            "de7c9b85b8b78aa6bc8a7a36f70a90701c9db4d9"
+        );
         assert_eq!(
             text_of(&sha512("abc"), "base64"),
             "3a81oZNherrMQXNJriBBMRLm+k6JqX6iCp7u5ktV05ohkpkqJ0/BqDa6PCOj/uu9RU1EI2Q86A4qmslPpUyknw=="

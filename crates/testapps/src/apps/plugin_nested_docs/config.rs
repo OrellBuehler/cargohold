@@ -1,5 +1,5 @@
 use cargohold::{
-    Config, DocumentExt, Localization, TypescriptConfig,
+    Config, Localization, TypescriptConfig, Value,
     js::{Js, Prop},
     plugins::nested_docs::{BreadcrumbArgs, NestedDocsOptions, nested_docs_plugin},
 };
@@ -7,7 +7,11 @@ use cargohold::{
 use crate::apps::plugin_nested_docs::collections::{categories, pages, users};
 
 fn label(args: &BreadcrumbArgs, name: &str) -> Option<String> {
-    args.doc.text(name).map(Into::into)
+    match args.doc.get(name)? {
+        Value::Null => None,
+        Value::String(label) => Some(label.clone()),
+        label => Some(label.to_string()),
+    }
 }
 
 fn url(args: &BreadcrumbArgs, name: &str) -> String {

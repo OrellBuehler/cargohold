@@ -143,6 +143,7 @@ fn field_access(fields: &mut [Field], schema_path: &str, index_path: &str) {
 fn restrict(access: &mut FieldAccess, path: &str) {
     for (own, operation) in [
         (&mut access.create, "create"),
+        (&mut access.read, "read"),
         (&mut access.update, "update"),
     ] {
         let rule = Rule::new("fields", path, operation);

@@ -10,22 +10,24 @@ Translates an existing Payload 4 app into a Rust project.
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context) |
 | Needed by | The first release |
 
-**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,607 fields and 1,205 of 1,459 functions. Of the 1,298 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,144 convert. Of all that the tool leaves, 205 were written by hand. Their settings match the originals, except for adapters (storage, email), plugins, and one name on a `tabs` field. The finished configs, with the editors of rich text fields, are the same as Payload's in all test apps. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
+**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 994 collections, 5,648 fields and 1,356 of 1,570 functions. Of the 1,395 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,269 convert. Of all that the tool left, 200 were written by hand. Their settings match the originals, except for storages that an app wrote itself, plugins that the test of `plugin-mcp` adds, and one name on a `tabs` field. The suites of the official plugins run on the options that the tool wrote, and pass all 693 tests on their list. The finished configs, with the editors of rich text fields, are the same as Payload's in all test apps. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
 
 Four of Payload's templates are ported next to them, in `templates`:
 
 | Template | Functions | Left |
 | --- | --- | --- |
-| Blank | 1 of 1 | MongoDB, one official plugin |
-| Website | 37 of 37 | MongoDB, five official plugins |
-| Ecommerce | 34 of 34 | MongoDB, three official plugins |
+| Blank | 1 of 1 | nothing |
+| Website | 44 of 44 | nothing |
+| Ecommerce | 48 of 48 | nothing |
 | With Postgres | 1 of 1 | nothing |
 
-The test configs contain few functions like those of real apps. So three small apps in `crates/port` hold 84 of them: `example` (emails, webhooks, calls to other servers, transactions, CSV files, cookies, reports by day, paths of nested pages), `store` (roles, prices, order numbers, stock, reminders) and `booking` (own error classes, free times, web addresses, a plugin of the app, settings from the environment). All but one convert: `exportBookings` gives a helper a list with functions in it. `crates/port/samples` holds 185 small hooks that use JavaScript in many different ways. Their ports give the same answers as the originals in Node, and a test checks that on every change.
+The test configs contain few functions like those of real apps. So three small apps in `crates/port` hold 91 of them: `example` (emails, webhooks, calls to other servers, transactions, CSV files, cookies, reports by day, paths of nested pages), `store` (roles, prices, order numbers, stock, reminders, rate limits, values in memory) and `booking` (own error classes, free times, web addresses, a plugin of the app, settings from the environment). All but one convert: `exportBookings` gives a helper a list with functions in it. `crates/port/samples` holds 221 small hooks that use JavaScript in many different ways. Their ports give the same answers as the originals in Node, and a test checks that on every change.
+
+The ported website template was started on MongoDB as `cargohold port` writes it, without a change by hand. These were tried: signing up, pages, posts in the search, forms with their email, redirects, and the calls that refresh the website.
 
 The components of the templates for the admin panel are listed in `components.json`, and the panel builds with those of the website template.
 
-The functions were also compared while they run: Payload's own test suites called 849 of them on the original apps, and 745 ports give the same answers to the same calls. 86 are stubs, change documents with the Local API, or are of a kind that cannot be replayed yet (tasks, workflows, hooks before and after an operation). Five belong to two apps that do not start without their plugin. 16 differ and stay so: twelve hooks of the `hooks` app write the whole config into the document, `inherited-read-versions` reads a variable that only its test can set, and a rule of `validate` changes a nested value of the context to see if that leaks. One hook writes a random id, and one writes the HTTP method, which Rust also has when no HTTP request came in.
+The functions were also compared while they run: Payload's own test suites called 849 of them on the original apps, and 763 ports give the same answers to the same calls. 63 are stubs, change documents with the Local API, or are of a kind that cannot be replayed yet (tasks, workflows, hooks before and after an operation). 23 differ and stay so: twelve hooks of the `hooks` app write the whole config into the document, four access rules read a variable that only their test can set, and three rich text fields load uploads that are not in the recording. A rule of `validate` changes a nested value of the context to see if that leaks. Two functions make a random id, and one writes the HTTP method, which Rust also has when no HTTP request came in.
 
 The migrations of Payload's templates and test suites are converted too, and every SQL statement in them comes out the same as the original sends it. The functions of Payload's own migrations become the steps that Cargohold has for them. What is left are the five of `examples` that fill in example content with the Local API. The migration of `with-postgres` was run and rolled back on a real database.
 
@@ -64,12 +66,21 @@ The migrations of Payload's templates and test suites are converted too, and eve
 - A hook that changes `data` and returns nothing returns the changed document in Rust, because Payload goes on with the object that the hook changed.
 - A function that changes a value which is also kept in another place is not converted. The copy in Rust would not change with it, and nobody would notice.
 - The app's own plugins run while its config is read, so what they add is ported like the rest. Payload's official ones do not run, because Cargohold has its own.
+- A function in the options of an official plugin that changes its fields, such as `overrides.fields` of redirects, gets the plugin's fields once while the tool runs. The port changes only what is different afterwards. A function that decides by the field's type or name is gone then, but nothing is lost, because the plugin always has the same fields.
+- The options of the plugin for Sentry lose their client, because Cargohold sends errors to Sentry itself. It reads `SENTRY_DSN`.
+- A call of Stripe's package, such as `stripe.customers.retrieve(id)`, becomes `stripe.call("customers.retrieve", …)`, because there is no list of all its functions in Rust.
+- A filter that compares with a missing value, such as `{ author: { equals: req.user?.id } }` without a user, only finds documents without an author. In a Rust document the missing value would leave no trace, and the filter would find everything.
+- A variable, `Map`, `Set` or object that changes while the app runs becomes a `Shared` value behind a lock. A function holds it only between two waits, which is when nothing else runs in JavaScript either. Several values are always locked in the same order, so no request blocks another one for good. Rust's own `MutexGuard` cannot be in a function that waits, even when it was given back before, so `cargohold::js` has a small one that can.
+- A `setInterval` that runs while the app's files are loaded becomes a hook that starts it with the app. In Payload it also runs during commands such as `payload migrate`, here only on the server. Other work at the top of a file, such as `process.on(…)` or `Sentry.init(…)`, is in the report as left to do.
+- An interval waits for its work before it starts again. In Node, slow work can run several times next to each other.
 - `Promise.allSettled` runs its calls one after the other too, and keeps the errors.
 - `revalidatePath` and `revalidateTag` clear a cache of Next.js that the server does not have any more. So they send a request to the website when `REVALIDATE_URL` is set, after the change is saved, and only write to the log otherwise.
 - `cargohold port` creates a new app for the port. It does not copy the values of `.env`, because `cargohold dev` changes the tables of the database it finds there. The original's folder `src` is left out, so the code is in `src/app/collections` and not in `src/app/src/collections`.
 - The tool reads the app's `.env` files, because a config often needs its variables to load. No value in them that is longer than five characters gets into the code, also when a computed text contains it.
 - `nodemailerAdapter()` without a mail server becomes `console_email()`. In Payload it opens a test account at `ethereal.email` when the server starts.
-- `sqliteAdapter` becomes `sqlite(…)`. `mongooseAdapter` is left to do until MongoDB is on main.
+- `r2Storage` reads its bucket from Cloudflare Workers. The port reads four variables instead and reaches the bucket over its S3 API.
+- The test apps keep their hand-written storages in `helpers/shared/storage_emulators.rs`, because the originals load the addresses of the emulators from a file of the test suite.
+- `sqliteAdapter` becomes `sqlite(…)` and `mongooseAdapter` becomes `mongodb(…)`. Hooks that get the connection of Mongoose and settings of its schemas are left to do by hand.
 - Dates are read and changed in the time zone of the server, like in Node.
 - `toLocaleString`, `Intl.NumberFormat` and `Intl.DateTimeFormat` are written again in `cargohold::js`, with a list of 460 KB that a script collects from Node. ICU4X, the library behind `icu_collator`, writes currencies only in an experimental crate and has no options for dates like those of JavaScript. A test compares with Node's answers.
 - `localeCompare` and `Intl.Collator` sort with the same tables from Unicode as Node, from the crate `icu_collator`. Without a language they sort like English, whatever the language of the server is.

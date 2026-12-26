@@ -1,4 +1,6 @@
-use cargohold_contracts::{EntityConfig, PathSegment, SelectOption, Value, json};
+use cargohold_contracts::{
+    Access, EntityConfig, LocaleConfig, PathSegment, SelectOption, Value, json,
+};
 use serde::de::DeserializeOwned;
 
 use crate::Js;
@@ -17,13 +19,29 @@ macro_rules! listed {
     };
 }
 
-listed!(PathSegment SelectOption);
+listed!(LocaleConfig PathSegment SelectOption);
 
 pub fn list_of<T: DeserializeOwned>(list: impl Js) -> Vec<T> {
     let items = list.list().into_iter().flatten();
     items
         .filter_map(|item| serde_json::from_value(item.clone()).ok())
         .collect()
+}
+
+pub fn locales_of(locales: &[LocaleConfig], list: impl Js) -> Vec<LocaleConfig> {
+    let items = list.list().into_iter().flatten();
+    items
+        .filter_map(|item| locales.iter().find(|locale| item["code"].is(&locale.code)))
+        .cloned()
+        .collect()
+}
+
+pub fn access_value(access: &Access) -> Value {
+    match access {
+        Access::Allow => true.into(),
+        Access::Deny => false.into(),
+        Access::Where(filter) => json!(filter),
+    }
 }
 
 pub trait Entities {

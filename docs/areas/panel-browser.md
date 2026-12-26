@@ -14,9 +14,8 @@ Ships Payload's React panel as plain browser files that talk to the Rust API.
 
 - **There:** the whole panel, the build step for an app's own components, and a stand-in for the server. The [readme of the package](../../packages/panel/README.md) says how to build and test it, and which component names and props the server can send.
 - **Server components of an app** run in the browser. The build stops until the app marks each of them with `browserSafe`, because everyone can read the code of the panel. `build.ts --list` gives the check as JSON for the [port tool](port-tool.md).
-- **With Cargohold behind it:** `compat/pass/browser/panel-browser.txt` lists the 622 browser tests that pass. `bun packages/panel/e2e.ts --server cargohold --pass <file>` runs them.
-- **Missing:** 7 tests wait for other areas: [rich text](rich-text.md) (4), and the SEO and MCP [plugins](official-plugins.md) (3).
-- **Left out:** `packages/panel/excluded.toml` lists the tests with a reason each. `trailing-slash`, `admin-bar` and `v4` have no passing test.
+- **With Cargohold behind it:** `compat/pass/browser/panel-browser.txt` lists the 631 browser tests that pass, which are all apart from those left out. `bun packages/panel/e2e.ts --server cargohold --pass <file>` runs them.
+- **Left out:** `packages/panel/excluded.toml` lists the tests with a reason each. `trailing-slash` and `admin-bar` have no passing test. `v4` passes only with MongoDB, because Postgres refuses its seed data.
 - **For the server side:** `packages/panel/reference.sh fields --port 3000` starts real Payload with one of its test apps. `GET /_serverFn/layout`, `POST /_serverFn/page` and `POST /_serverFn/server-function` answer there with the JSON that Cargohold has to send below `/api/panel`.
 
 ## Work, in this order
@@ -57,7 +56,7 @@ Ships Payload's React panel as plain browser files that talk to the Rust API.
 - Until the server side is ready, real Payload stands in for it. `packages/panel/reference` starts a config of Payload's `test` folder and answers in the form of contract 6, and `packages/panel/e2e.ts` runs Payload's browser tests against that.
 - The server sends data, and the browser runs Payload's own code on it: texts, dates, headings, tables and the comparison of versions. Only what the app defines itself comes as an element.
 - Payload runs its browser tests on MongoDB, and many of them need it. They also need the full Chromium. The headless shell fails tests for focus and file choosers.
-- The published 4.0.0-beta.15 is slightly older than the pinned commit. `packages/panel/excluded.toml` names the tests that need the newer code, and all other tests that are left out.
+- The packages are at 4.0.0-canary.20261219. npm's proof of origin names the pinned commit for them, while the published 4.0.0-beta.15 is slightly older. `packages/panel/excluded.toml` names all tests that are left out.
 - `@payloadcms/ui` needs React 19.3.1 or later. Bun installs older versions without an error.
 - The build must replace `process.env`, and the views need `EntityVisibilityProvider` and `ActionsProvider` around them.
 - Reuse Payload's published packages. Copy a component only when it has to change, and keep the licence notice.

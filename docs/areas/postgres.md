@@ -39,27 +39,34 @@ The work below is written. Migrations and changes to existing tables are an area
 - Updating a document that does not exist returns nothing. Payload inserts it.
 - All operators on one path count. Payload skips the later ones in some cases.
 - A value that cannot be stored in the column, such as an unknown option of a select field, matches nothing. Payload answers with a database error.
-- `not_in` with `null` in the list matches the documents that have another value. Payload finds none.
+- `not_in` with `null` or an empty date in the list matches the documents that have another value. Payload finds none.
 - `exists` works on point fields. Payload ignores it.
+- `within` and `intersects` refuse a value that is no GeoJSON geometry with status 400. Payload answers with a database error.
 - A condition on a field that several block types have, such as `layout.title` or `layout.id`, asks all of them. Payload asks only the first type, and it also finds documents that have such a block in another field.
 - `in` and `not_in` work with a single `true` or `false`. Payload ignores them.
 - Conditions inside JSON take any value, also with commas, brackets or quotes, and `in` works there. Payload refuses such values. `near`, `within` and `intersects` inside JSON are refused by both.
-- Conditions on a has-many field inside an array look only into that array. Payload reads the `_` in a name as "any character", so `related_sections` also finds `relatedXsections`.
+- `exists=false` in a URL also works inside JSON. Payload takes the text `false` for true there.
+- Conditions on a has-many field inside an array look only into that array. Payload reads a `_` or `%` in a name as "any character", so `related_sections` also finds `relatedXsections`.
 - A document that is listed twice in a has-many relationship appears once in the join field on the other side. Payload lists it twice.
-- Leaving out a field with `select` keeps the other lists, relationships and translated values inside arrays and blocks, and the rows of arrays inside translated groups. Payload returns them empty or leaves them out.
-- `select` of a join field inside a translated group returns it. Payload returns an empty group.
+- Leaving out a field with `select` keeps the other blocks of a list, the other lists, relationships and translated values inside arrays and blocks, and the rows of arrays inside translated groups. Payload returns them empty or leaves them out.
+- `select` of a join field inside a translated group returns it, with `locale=all` in each language. Payload returns an empty group, or with `locale=all` the join field or array directly in the group.
+- `select` of a group or tab, or of an array in it, returns the rows of the array, and the values of a select field with several values in a translated group. Payload returns them empty or leaves them out.
+- `select` of a group with a value such as `1` returns all of it, as for other fields. Payload leaves out its plain fields.
+- `sort` of a join field takes several fields with commas between them. Payload ignores such a sort.
+- `exists` on a join field over a has-many relationship, and `not_equals` with `null`, look only at that relationship. Payload also counts documents that another relationship of the joined collection points to.
+- Text in a JSON or rich text field that would be too large as a number, such as `1e999`, stays text. Payload returns `null`.
 - An `id` field inside a group is not stored, as in Payload, and a condition on it is refused. Payload answers with a database error.
 - An empty page with `limit: 0` says so. Payload leaves out `limit` when it had to look into other tables.
 - Sorting by a field inside an array, a block or a has-many relationship gives full pages. Payload gives fewer documents when several rows belong to one.
 - Versions with the same creation time, as after restoring one twice, come newest first. Payload leaves their order to the database, which usually gives the same.
-- Sorting works for fields in blocks inside arrays and in translated tabs inside translated tabs. Payload ignores such a sort.
+- Sorting works for fields in blocks inside arrays and in translated tabs. Payload ignores such a sort.
 - `not_equals`, `not_in` and `not_like` on `relationTo` and `blockType` negate the condition.
 - A translated group keeps a language that has only lists in it, such as a select field with several values. Payload leaves the language out of the answer.
 - Blocks with a slug such as `block_4` come back complete. Payload returns them empty.
 - A block field set to `null` also removes the relationships inside its blocks. Payload leaves those rows behind.
 - A link to a collection that does not exist is left out, as in Payload, but without the empty row that Payload stores for it.
 - `updatedAt` changes with every update, also when only rows of arrays, blocks or relationships change. Payload keeps the old time when the row of the document itself has nothing new. Only `$push` and `$remove` on relationships leave the time alone in both.
-- A field named `_order` in an array or block does not change the position of the row. In Payload it overwrites the position.
+- A field named `_order` in an array or block does not change the position of the row. In Payload it overwrites the position. In both, a condition on it looks at the position.
 - `$push` on a has-many relationship adds at the end. Payload may add at the start, when the document also has a relationship to one of several collections.
 - `$inc` works on a field named like an SQL word, such as `order`. Payload answers with a database error.
 - Setting only fields of the main row returns the whole document. Payload leaves out relationships and translated values when the collection has a point field.

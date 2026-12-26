@@ -12,11 +12,11 @@ use cargohold::{
     LocalApi, Memory, RenameFile, Req, Response, RestoreVersion, Result, Select, SharpCollection,
     Start, TransformOperation, TransformPlan, TransformRequestArgs, TransformVariantArgs,
     TransformedRequest, TransformedVariant, UpdateById, UploadHandlerArgs, UploadInstructions,
-    UploadTransformer, Value,
+    UploadTransformer, Validate, Value,
     db::{DbContext, Find, FindOne, UpdateOne, UpdateVersion},
     document, field, handle,
     images::{Load, Output, Sharp},
-    json, register_upload_variants, sharp_transformer, start_with, text,
+    json, register_upload_variants, relationship, sharp_transformer, start_with, text,
 };
 use http::{Method, Request, StatusCode};
 
@@ -182,7 +182,8 @@ fn media(slug: &str, has_versions: bool) -> Collection {
         .authorship(false)
         .access_all()
         .upload(true)
-        .field(text("storageMarker"));
+        .field(text("storageMarker"))
+        .field(relationship("related", "single"));
     match has_versions {
         true => media.versions(CollectionVersions::new().max_per_doc(3)),
         false => media.versions(false),
@@ -375,6 +376,27 @@ async fn an_upload_is_stored_once_in_a_folder_of_its_own() {
     site.cms.delete_by_id(delete).await.unwrap();
     site.settle().await;
     assert!(site.cloud.keys().is_empty());
+}
+
+#[tokio::test]
+async fn an_answer_with_values_of_the_provider_has_ids_of_related_documents() {
+    let site = Site::new().await;
+    let related = site.create("single", file("a.png", png(20))).await;
+    let related = related.unwrap().id().unwrap();
+    let id = Value::from(related.clone());
+    for slug in ["single", "versioned"] {
+        let data = document! { "related": related.clone() };
+        let create = Create::new(slug, data).file(file("b.png", png(20)));
+        let doc = site.cms.create(create.override_access(true)).await.unwrap();
+        let doc_id = doc.id().unwrap();
+        let updated = site.update(slug, &doc_id, file("c.png", png(20))).await;
+        for doc in [&doc, &updated.unwrap()] {
+            assert_eq!(doc["related"], id);
+        }
+        let update = UpdateById::new(slug, doc_id, Document::new());
+        let doc = site.cms.update_by_id(update.override_access(true)).await;
+        assert!(doc.unwrap()["related"].is_object());
+    }
 }
 
 #[tokio::test]
@@ -876,19 +898,60 @@ async fn prefixes_are_kept_inside_the_folder_of_the_collection() {
 }
 
 #[tokio::test]
+async fn an_answer_to_a_new_file_names_the_prefix_in_every_address() {
+    let change = |cloud: &Cloud, plugin: CloudStorage| {
+        let options = CloudCollection::new().adapter(cloud.clone());
+        plugin
+            .collection("prefixed", options)
+            .use_composite_prefixes(true)
+    };
+    let options = SharpCollection::new().format_options(document! { "format": "png" });
+    let sharp = sharp_transformer().collection("prefixed", options);
+    let site = Site::with_transformer(change, [media("prefixed", false)], sharp).await;
+    let doc = site.create("prefixed", file("a.png", png(20))).await;
+    let id = doc.unwrap().id().unwrap();
+    let data = document! { "prefix": "b" };
+    let update = UpdateById::new("prefixed", id.clone(), data).file(file("b.png", png(20)));
+    let doc = site.cms.update_by_id(update.override_access(true)).await;
+    let doc = doc.unwrap();
+    let original = doc.at("original.url").and_then(Value::as_str);
+    assert_eq!(doc.text("url"), Some("/api/prefixed/file/b.png?prefix=b"));
+    assert_eq!(
+        original,
+        Some("/api/prefixed/file/b.png?original=true&prefix=b")
+    );
+
+    let update = UpdateById::new("prefixed", id, Document::new()).override_access(true);
+    let doc = site.cms.update_by_id(update).await.unwrap();
+    let original = doc.at("original.url").and_then(Value::as_str);
+    assert_eq!(original, Some("/api/prefixed/file/b.png?original=true"));
+}
+
+#[tokio::test]
+async fn a_validation_ignores_the_mark_of_stored_files() {
+    let site = Site::new().await;
+    let data = document! { "_stored": 1.5, "original": { "_stored": "a" } };
+    let validate = Validate::new("single").data(data).override_access(true);
+    assert!(site.cms.validate(validate).await.unwrap().valid);
+}
+
+#[tokio::test]
 async fn a_disabled_plugin_only_adds_its_fields() {
     let options = || CloudCollection::new().prefix("media");
     let config = Config::new("secret", Memory).collection(media("single", false));
     let plugin = CloudStorage::new().collection("single", options());
     let without_adapter = plugin.apply(config.clone()).unwrap();
-    assert_eq!(without_adapter.collections[0].fields.len(), 1);
+    assert_eq!(without_adapter.collections[0].fields.len(), 2);
     let disabled = plugin.enabled(false).apply(config).unwrap();
     let names: Vec<_> = disabled.collections[0]
         .fields
         .iter()
         .filter_map(|field| field.name())
         .collect();
-    assert_eq!(names, ["storageMarker", "url", "prefix", "_objectKey"]);
+    assert_eq!(
+        names,
+        ["storageMarker", "related", "url", "prefix", "_objectKey"]
+    );
     let upload = disabled.collections[0].upload.get().unwrap();
     assert!(upload.file_store.is_none());
 }

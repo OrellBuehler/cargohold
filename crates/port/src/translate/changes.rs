@@ -6,7 +6,7 @@ use oxc::{
         ast::{
             Argument, ArrayAssignmentTarget, AssignmentExpression, AssignmentTarget,
             BindingIdentifier, BindingPattern, CallExpression, Expression, ForStatementLeft,
-            ObjectPropertyKind, SimpleAssignmentTarget,
+            ObjectPropertyKind, SimpleAssignmentTarget, Statement,
         },
     },
     semantic::SymbolId,
@@ -16,17 +16,21 @@ use oxc::{
 use serde_json::Value;
 
 use super::{
-    Capture, Kind, Local, OUTER_JOB, Part, Result, Stop, Term, Translator,
+    CONSTANT, Capture, Kind, Local, OUTER_JOB, Part, Result, Stop, Term, Translator,
     callbacks::only_expressions,
-    mentions, part, stop,
+    mentions, part,
+    states::is_state,
+    stop,
     texts::date_value,
-    values::{Property, bare, constant_value},
+    values::{Property, bare, constant_value, is_only_for_need},
+    waits,
 };
 use crate::{json, rust::quote};
 
 const CHANGING_METHODS: &[&str] = &[
     "pop", "push", "reverse", "shift", "sort", "splice", "unshift",
 ];
+const STORING_METHODS: &[&str] = &["add", "set"];
 const VISITING_METHODS: &[&str] = &["at", "filter", "find", "findLast", "forEach", "map"];
 const MAX_STEPS: usize = 5;
 const COPYING_METHODS: &[&str] = &[
@@ -40,7 +44,10 @@ const COPYING_METHODS: &[&str] = &[
     "keys",
     "map",
     "parse",
+    "pop",
+    "shift",
     "slice",
+    "splice",
     "split",
     "toReversed",
     "toSorted",
@@ -112,18 +119,19 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn changes_of(&self, symbol: SymbolId) -> Vec<u32> {
-        self.changes_from(symbol, 0)
+        self.changes_from(symbol, false, 0)
     }
 
-    fn changes_in(&self, pattern: &BindingPattern<'a>, steps: usize) -> Vec<u32> {
+    fn changes_in(&self, pattern: &BindingPattern<'a>, is_copy: bool, steps: usize) -> Vec<u32> {
+        let is_copy = is_copy && pattern.is_binding_identifier();
         let names = pattern.get_binding_identifiers();
         names
             .iter()
-            .flat_map(|name| self.changes_from(name.symbol_id(), steps + 1))
+            .flat_map(|name| self.changes_from(name.symbol_id(), is_copy, steps + 1))
             .collect()
     }
 
-    fn changes_from(&self, symbol: SymbolId, steps: usize) -> Vec<u32> {
+    fn changes_from(&self, symbol: SymbolId, is_copy: bool, steps: usize) -> Vec<u32> {
         let semantic = &self.project.files[self.file].semantic;
         let nodes = semantic.nodes();
         let mut changes = Vec::new();
@@ -132,6 +140,7 @@ impl<'a> Translator<'_, 'a> {
         }
         for reference in semantic.symbol_references(symbol) {
             let mut node = reference.node_id();
+            let mut is_copy = is_copy;
             let is_change = loop {
                 let parent = nodes.parent_id(node);
                 if parent == node {
@@ -142,7 +151,7 @@ impl<'a> Translator<'_, 'a> {
                         if CHANGING_METHODS.contains(&member.property.name.as_str())
                             && matches!(nodes.parent_kind(parent), AstKind::CallExpression(_)) =>
                     {
-                        break true;
+                        break !is_copy;
                     }
                     AstKind::StaticMemberExpression(member)
                         if VISITING_METHODS.contains(&member.property.name.as_str())
@@ -152,13 +161,22 @@ impl<'a> Translator<'_, 'a> {
                         if let Some(visitor) = visitor.and_then(|own| self.function_at(own))
                             && let Some(item) = visitor.patterns().first()
                         {
-                            changes.extend(self.changes_in(item, steps));
+                            changes.extend(self.changes_in(item, false, steps));
                         }
+                        is_copy = matches!(member.property.name.as_str(), "filter" | "map");
                         node = nodes.parent_id(parent);
                         continue;
                     }
                     AstKind::VariableDeclarator(declarator) => {
-                        changes.extend(self.changes_in(&declarator.id, steps));
+                        let own = self.changes_in(&declarator.id, is_copy, steps);
+                        let init = declarator.init.as_ref();
+                        let is_own = !own.is_empty()
+                            && init.is_some_and(|own| {
+                                self.is_only_copy(own, own.span().end, (0, false))
+                            });
+                        if !is_own {
+                            changes.extend(own);
+                        }
                         break false;
                     }
                     AstKind::ForOfStatement(statement) => {
@@ -167,7 +185,7 @@ impl<'a> Translator<'_, 'a> {
                         {
                             let declarators = declaration.declarations.iter();
                             changes.extend(
-                                declarators.flat_map(|own| self.changes_in(&own.id, steps)),
+                                declarators.flat_map(|own| self.changes_in(&own.id, false, steps)),
                             );
                         }
                         break false;
@@ -182,7 +200,7 @@ impl<'a> Translator<'_, 'a> {
                             && let Some(callee) = self.function_at(&call.callee)
                             && let Some(parameter) = callee.patterns().get(at)
                         {
-                            changes.extend(self.changes_in(parameter, steps));
+                            changes.extend(self.changes_in(parameter, is_copy, steps));
                         }
                         break false;
                     }
@@ -193,11 +211,21 @@ impl<'a> Translator<'_, 'a> {
                     {
                         break false;
                     }
+                    AstKind::StaticMemberExpression(_) | AstKind::ComputedMemberExpression(_)
+                        if is_copy
+                            && !matches!(
+                                nodes.parent_kind(parent),
+                                AstKind::AssignmentExpression(_) | AstKind::UpdateExpression(_)
+                            ) =>
+                    {
+                        is_copy = false;
+                    }
                     AstKind::StaticMemberExpression(_)
                     | AstKind::ComputedMemberExpression(_)
                     | AstKind::TSAsExpression(_)
                     | AstKind::TSNonNullExpression(_)
                     | AstKind::ParenthesizedExpression(_) => {}
+                    AstKind::AssignmentExpression(_) if is_copy => break false,
                     AstKind::AssignmentExpression(assignment) => {
                         break matches!(
                             assignment.left,
@@ -205,7 +233,7 @@ impl<'a> Translator<'_, 'a> {
                                 | AssignmentTarget::ComputedMemberExpression(_)
                         ) && nodes.kind(node).span().start == assignment.span.start;
                     }
-                    AstKind::UpdateExpression(_) => break true,
+                    AstKind::UpdateExpression(_) => break !is_copy,
                     AstKind::UnaryExpression(unary) => {
                         break unary.operator == UnaryOperator::Delete;
                     }
@@ -252,7 +280,8 @@ impl<'a> Translator<'_, 'a> {
                     AstKind::VariableDeclarator(_) => return own.start < change,
                     AstKind::CallExpression(call) => {
                         return matches!(part(&call.callee), Some(Part::Static(callee))
-                            if CHANGING_METHODS.contains(&callee.property.name.as_str()))
+                            if CHANGING_METHODS.contains(&callee.property.name.as_str())
+                                || STORING_METHODS.contains(&callee.property.name.as_str()))
                             && call.callee.span().end <= own.start
                             && own.start < change;
                     }
@@ -291,6 +320,12 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
+    fn is_all_new(&self, value: &Expression<'a>) -> bool {
+        let is_clone = matches!(part(value), Some(Part::Call(call))
+            if ["`structuredClone`", "`JSON.parse`"].contains(&self.snippet(&call.callee).as_str()));
+        is_clone || json::literal(value).is_some()
+    }
+
     pub fn declare_variable(
         &mut self,
         identifier: &BindingIdentifier<'a>,
@@ -324,6 +359,17 @@ impl<'a> Translator<'_, 'a> {
         }
         let changes = self.changes_of(symbol);
         if let Some(init) = init
+            && is_reassigned
+            && !changes.is_empty()
+            && let Some(twins) = self.stores_with(symbol, init)
+            && let Some((target, place)) = self.followed_place(identifier, init, lines)?
+        {
+            self.locals.insert(symbol, Local::Term(place));
+            self.aliases.insert(symbol, target);
+            self.stored.extend(twins);
+            return Ok(());
+        }
+        if let Some(init) = init
             && !changes.is_empty()
             && !self.is_new(init)
         {
@@ -334,7 +380,8 @@ impl<'a> Translator<'_, 'a> {
                 self.aliases.insert(symbol, target);
                 return Ok(());
             }
-            if is_reassigned || !self.is_stored_back(symbol, init) {
+            let is_own = self.is_only_copy(init, init.span().end, (0, false));
+            if is_reassigned || !is_own && !self.is_stored_back(symbol, init) {
                 return stop("changes a value that is also kept elsewhere");
             }
             term.is_place = false;
@@ -433,11 +480,203 @@ impl<'a> Translator<'_, 'a> {
         if !target.keys().iter().all(is_lasting) {
             return Ok(None);
         }
+        if let Target::Entry(entry, _) = &target {
+            if self
+                .reassigned
+                .iter()
+                .any(|name| mentions(&entry.key, name))
+            {
+                return Ok(None);
+            }
+            if is_state(&entry.map) && self.waits_until_last(identifier.symbol_id(), init) {
+                return stop(format!(
+                    "waits while it changes `{}`, which is kept in memory",
+                    identifier.name
+                ));
+            }
+        }
         let place = Term {
             is_place: true,
             ..self.value(init)?
         };
         Ok(Some((target, place)))
+    }
+
+    fn stores_with(&self, symbol: SymbolId, init: &Expression<'a>) -> Option<Vec<u32>> {
+        let file = &self.project.files[self.file];
+        let nodes = file.semantic.nodes();
+        let text = |span: Span| span.source_text(file.source).replace("?.", ".");
+        let place = text(init.get_inner_expression().span());
+        let is_own = |value: &Expression<'a>| {
+            matches!(value.get_inner_expression(), Expression::Identifier(name)
+                if self.symbol(name) == Some(symbol))
+        };
+        let mut stores = Vec::new();
+        let mut twins = Vec::new();
+        let mut last = init.span().end;
+        for reference in file.semantic.symbol_references(symbol) {
+            let node = reference.node_id();
+            last = last.max(nodes.kind(node).span().end);
+            if !reference.is_write() {
+                continue;
+            }
+            let AstKind::AssignmentExpression(assignment) = nodes.parent_kind(node) else {
+                return None;
+            };
+            let mut value = &assignment.right;
+            if let Expression::AssignmentExpression(inner) = value.get_inner_expression() {
+                if text(inner.left.span()) != place {
+                    return None;
+                }
+                stores.push(inner.span);
+                value = &inner.right;
+            } else {
+                let outer = nodes.parent_id(nodes.parent_id(node));
+                match nodes.kind(outer) {
+                    AstKind::AssignmentExpression(outer) if text(outer.left.span()) == place => {
+                        stores.push(outer.span);
+                    }
+                    AstKind::ExpressionStatement(statement) => {
+                        let steps = match nodes.parent_kind(outer) {
+                            AstKind::BlockStatement(block) => &block.body,
+                            AstKind::FunctionBody(body) => &body.statements,
+                            _ => return None,
+                        };
+                        let at = steps.iter().position(|own| own.span() == statement.span)?;
+                        let Some(Statement::ExpressionStatement(next)) = steps.get(at + 1) else {
+                            return None;
+                        };
+                        let is_store = match next.expression.get_inner_expression() {
+                            Expression::AssignmentExpression(store) => {
+                                text(store.left.span()) == place && is_own(&store.right)
+                            }
+                            Expression::CallExpression(store) => stored_place(store, file.source)
+                                .is_some_and(|(own, value)| own == place && is_own(value)),
+                            _ => false,
+                        };
+                        if !is_store {
+                            return None;
+                        }
+                        stores.push(next.span);
+                        twins.push(next.span.start);
+                    }
+                    _ => return None,
+                }
+            }
+            if assignment.operator != AssignmentOperator::Assign || !self.is_new(value) {
+                return None;
+            }
+        }
+        let mut rest = String::new();
+        let mut at = init.span().end;
+        stores.sort_by_key(|span| span.start);
+        for store in &stores {
+            rest.push_str(&text(Span::new(at, store.start.max(at))));
+            at = store.end.max(at);
+        }
+        rest.push_str(&text(Span::new(at, last.max(at))));
+        let owner = match place.split_once(".get(") {
+            Some((map, _)) => vec![
+                format!("{map}.set("),
+                format!("{map}.delete("),
+                format!("{map}.clear("),
+            ],
+            None => vec![format!("{place} = "), "delete ".into()],
+        };
+        let is_kept = !owner.iter().any(|write| rest.contains(write));
+        (is_kept && !stores.is_empty()).then_some(twins)
+    }
+
+    fn is_only_copy(
+        &self,
+        init: &Expression<'a>,
+        end: u32,
+        (steps, mut is_inner): (usize, bool),
+    ) -> bool {
+        let semantic = &self.project.files[self.file].semantic;
+        let nodes = semantic.nodes();
+        let mut place = init.get_inner_expression();
+        if let Expression::LogicalExpression(logical) = place
+            && logical.operator != LogicalOperator::And
+            && self.is_new(&logical.right)
+        {
+            place = logical.left.get_inner_expression();
+        }
+        let mut first = None;
+        loop {
+            place = match part(place) {
+                Some(Part::Static(member)) => {
+                    first = Some(member.property.name.as_str());
+                    &member.object
+                }
+                Some(Part::Computed(member)) => {
+                    first = None;
+                    &member.object
+                }
+                _ => break,
+            };
+            is_inner = true;
+        }
+        let is_answer = |value: &Expression<'a>| {
+            matches!(value.get_inner_expression(), Expression::AwaitExpression(awaited)
+                if matches!(part(&awaited.argument), Some(Part::Call(_))))
+        };
+        let Expression::Identifier(name) = place.get_inner_expression() else {
+            return is_answer(place)
+                || match is_inner {
+                    true => self.is_all_new(place),
+                    false => steps > 0 && self.is_new(place),
+                };
+        };
+        let Some(owner) = self.symbol(name).filter(|_| steps < MAX_STEPS) else {
+            return false;
+        };
+        let is_read_later = semantic.symbol_references(owner).any(|reference| {
+            let node = reference.node_id();
+            let is_other = matches!(nodes.parent_kind(node), AstKind::StaticMemberExpression(member)
+                if first.is_some_and(|first| member.property.name != first));
+            nodes.kind(node).span().start >= end && !is_other
+        });
+        let declaration = nodes.ancestor_kinds(semantic.scoping().symbol_declaration(owner));
+        let mut declaration = declaration.take_while(|kind| {
+            matches!(
+                kind,
+                AstKind::VariableDeclaration(_) | AstKind::ForOfStatement(_)
+            )
+        });
+        let AstKind::VariableDeclarator(declarator) = semantic.symbol_declaration(owner).kind()
+        else {
+            return false;
+        };
+        let looped = declaration.find_map(|kind| match kind {
+            AstKind::ForOfStatement(statement) => Some(&statement.right),
+            _ => None,
+        });
+        let is_in_loop = |own: Span| {
+            let ancestors = nodes.ancestor_kinds(name.node_id());
+            ancestors.into_iter().any(|kind| match kind {
+                AstKind::ForOfStatement(statement) => {
+                    let is_list = statement.right.span().contains_inclusive(name.span);
+                    !is_list && !kind.span().contains_inclusive(own)
+                }
+                AstKind::ForInStatement(_)
+                | AstKind::ForStatement(_)
+                | AstKind::WhileStatement(_)
+                | AstKind::DoWhileStatement(_)
+                | AstKind::ArrowFunctionExpression(_)
+                | AstKind::Function(_) => !kind.span().contains_inclusive(own),
+                _ => false,
+            })
+        };
+        !is_read_later
+            && !semantic.scoping().symbol_is_mutated(owner)
+            && !is_in_loop(declarator.span)
+            && looped.or(declarator.init.as_ref()).is_some_and(|value| {
+                match declarator.id.is_binding_identifier() {
+                    true => self.is_only_copy(value, end, (steps + 1, is_inner)),
+                    false => looped.is_none() && (is_answer(value) || self.is_all_new(value)),
+                }
+            })
     }
 
     fn is_stored_back(&self, symbol: SymbolId, init: &Expression<'a>) -> bool {
@@ -462,6 +701,11 @@ impl<'a> Translator<'_, 'a> {
                     end = store.span.start;
                     store.operator == AssignmentOperator::Assign && text(store.left.span()) == place
                 }
+                AstKind::CallExpression(store) => {
+                    end = store.span.start;
+                    stored_place(store, file.source)
+                        .is_some_and(|(own, value)| own == place && value.span() == at)
+                }
                 AstKind::ObjectProperty(property) => {
                     let object = nodes.kind(nodes.parent_id(nodes.parent_id(node)));
                     let key = json::key(&property.key);
@@ -484,6 +728,7 @@ impl<'a> Translator<'_, 'a> {
                     matches!(
                         nodes.kind(*id),
                         AstKind::AssignmentExpression(_)
+                            | AstKind::CallExpression(_)
                             | AstKind::ExpressionStatement(_)
                             | AstKind::ObjectExpression(_)
                             | AstKind::ObjectProperty(_)
@@ -494,11 +739,22 @@ impl<'a> Translator<'_, 'a> {
                 })
             });
             let between = text(Span::new(init.span().end, end.max(init.span().end)));
-            let leaves = ["return", "throw", "break", "continue", place.as_str()]
-                .iter()
+            let map = place.split_once(".get(").map(|(map, _)| format!("{map}."));
+            let leaves = ["return", "throw", "break", "continue", &place]
+                .into_iter()
+                .chain(map.as_deref())
                 .any(|word| between.contains(word));
             is_store && is_certain && !leaves
         })
+    }
+
+    fn waits_until_last(&self, symbol: SymbolId, init: &Expression<'a>) -> bool {
+        let file = &self.project.files[self.file];
+        let references = file.semantic.symbol_references(symbol);
+        let last = references.map(|own| file.semantic.reference_span(own).end);
+        let end = last.max().unwrap_or_default().max(init.span().end);
+        let steps = Span::new(init.span().end, end);
+        steps.source_text(file.source).contains("await ")
     }
 
     pub fn capture(&mut self, symbol: SymbolId, term: Term) -> Result<Term> {
@@ -507,6 +763,12 @@ impl<'a> Translator<'_, 'a> {
         }
         if term.code.starts_with(OUTER_JOB) {
             return Ok(self.at_present(term));
+        }
+        if is_state(&term.code) {
+            return match term.code.contains(".get(") {
+                true => stop("uses a value of the function around it"),
+                false => Ok(term),
+            };
         }
         let end = term
             .code
@@ -581,7 +843,10 @@ impl<'a> Translator<'_, 'a> {
             if is_field_data(term) && !path.is_empty() {
                 return Ok(Target::Field(term.clone(), path));
             }
+            let is_item = term.kind == Kind::Item
+                && (term.code.starts_with("args.event") || term.code == "args.response.content");
             if term.kind == Kind::Document
+                || is_item
                 || (term.kind == Kind::Owned && self.variables.contains(&term.code))
                 || (term.kind == Kind::Context && !path.is_empty())
             {
@@ -632,6 +897,9 @@ impl<'a> Translator<'_, 'a> {
         if map.kind != Kind::Map || !map.is_place {
             return Ok(None);
         }
+        if map.code.starts_with(CONSTANT) {
+            return stop("changes a value of a constant");
+        }
         let key = self.value(key)?;
         let key = self.by_reference(&key)?;
         self.changed.insert(map.code.clone());
@@ -660,7 +928,7 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn apart(&mut self, value: &Term, place: &str) -> Result<(String, String)> {
-        if !mentions(&value.code, place) {
+        if !mentions(&value.code, place) && !(is_state(place) && waits(&value.code)) {
             return Ok((String::new(), self.by_reference(value)?));
         }
         let code = match value.kind {
@@ -680,9 +948,7 @@ impl<'a> Translator<'_, 'a> {
             Target::Property(object, _) if object.kind != Kind::Context => {
                 self.change(&object.code)?;
             }
-            Target::Variable(name) => {
-                self.changed.insert(name.clone());
-            }
+            Target::Variable(name) => self.change(name)?,
             Target::Field(..) => return stop("changes a list of the document in its place"),
             Target::Property(..) => {}
         }
@@ -695,9 +961,22 @@ impl<'a> Translator<'_, 'a> {
         item: &Expression<'a>,
         is_spread: bool,
     ) -> Result<String> {
+        let own = item;
         let item = self.value(item)?;
         let item = if is_spread { self.listed(&item) } else { item };
         let target = self.target(list, Vec::new())?;
+        if let Target::Variable(place) = &target
+            && place.ends_with(".response.content")
+        {
+            self.change(place)?;
+            return Ok(match (is_spread, item.kind) {
+                (true, _) => format!("{place}.extend({});", self.listed_as(own)?),
+                (_, Kind::Constant) => {
+                    format!("{place}.push({});", constant_value(&item.constant))
+                }
+                _ => format!("{place}.push({});", self.json(&item, true)?),
+            });
+        }
         let (first, item) = match &target {
             Target::Entry(entry, _) => self.apart(&item, &entry.map)?,
             _ => (String::new(), self.by_reference(&item)?),
@@ -955,7 +1234,42 @@ impl<'a> Translator<'_, 'a> {
         Ok(Some(format!("{code};")))
     }
 
+    fn alias_of(&self, place: &AssignmentTarget<'a>) -> Option<SymbolId> {
+        let AssignmentTarget::AssignmentTargetIdentifier(name) = place else {
+            return None;
+        };
+        let symbol = self.symbol(name)?;
+        self.aliases.contains_key(&symbol).then_some(symbol)
+    }
+
     pub fn assignment(&mut self, assignment: &AssignmentExpression<'a>) -> Result<String> {
+        let inner = match assignment.right.get_inner_expression() {
+            Expression::AssignmentExpression(inner) => self.alias_of(&inner.left),
+            _ => None,
+        };
+        let Some(symbol) = self.alias_of(&assignment.left).or(inner) else {
+            return self.assigned(assignment, &assignment.right);
+        };
+        let place = self.locals.get(&symbol).cloned();
+        let code = match assignment.right.get_inner_expression() {
+            Expression::AssignmentExpression(own) if inner.is_some() => {
+                self.assigned(assignment, &own.right)
+            }
+            Expression::AssignmentExpression(own) => self.assigned(own, &own.right),
+            value => {
+                let target = self.aliases[&symbol].clone();
+                self.value(value).and_then(|value| self.set(target, value))
+            }
+        };
+        self.locals.extend(place.map(|place| (symbol, place)));
+        code
+    }
+
+    fn assigned(
+        &mut self,
+        assignment: &AssignmentExpression<'a>,
+        right: &Expression<'a>,
+    ) -> Result<String> {
         if let AssignmentTarget::StaticMemberExpression(member) = &assignment.left
             && member.property.name == "responseHeaders"
             && let Ok(req) = self.value(&member.object)
@@ -991,9 +1305,9 @@ impl<'a> Translator<'_, 'a> {
             AssignmentOperator::Assign => None,
             _ => Some(self.present(&target)?),
         };
-        let value = match self.arranged_anew(&assignment.left, &assignment.right)? {
+        let value = match self.arranged_anew(&assignment.left, right)? {
             Some(value) => value,
-            None => self.value(&assignment.right)?,
+            None => self.value(right)?,
         };
         let value = match own {
             None => value,
@@ -1132,6 +1446,14 @@ impl<'a> Translator<'_, 'a> {
                     Kind::Number,
                 ))
             }
+            LogicalOr | LogicalAnd | LogicalNullish if is_only_for_need(&value.code) => {
+                let operator = match operator {
+                    LogicalOr => LogicalOperator::Or,
+                    LogicalAnd => LogicalOperator::And,
+                    _ => LogicalOperator::Coalesce,
+                };
+                self.when_needed(operator, &own, &value)
+            }
             LogicalOr | LogicalAnd | LogicalNullish => {
                 let method = match operator {
                     LogicalOr => "truthy_or",
@@ -1165,12 +1487,18 @@ impl<'a> Translator<'_, 'a> {
                         *local = Local::Unavailable(format!("reads `{name}` after it changed"));
                     }
                 }
-                return Ok(format!("{name} = {};", bare(&code)));
+                let code = bare(&code);
+                return Ok(match (is_state(&name), waits(code)) {
+                    (true, true) => format!("let value = {code};\n*{name} = value;"),
+                    (true, false) => format!("*{name} = {code};"),
+                    _ => format!("{name} = {code};"),
+                });
             }
             Target::Entry(entry, path) => {
                 let (first, value) = self.apart(&value, &entry.map)?;
                 let own = format!("{}.get_mut({})", entry.map, entry.key);
                 return Ok(match path.as_slice() {
+                    [] => format!("{first}{}.set({}, {value});", entry.map, entry.key),
                     [key] => format!("{first}{own}.assign({key}, {value});"),
                     path => format!("{first}{own}.assign_at(&[{}], {value});", path.join(", ")),
                 });
@@ -1287,6 +1615,21 @@ impl<'a> Translator<'_, 'a> {
     pub fn outer_symbols(&self) -> HashSet<SymbolId> {
         self.locals.keys().copied().collect()
     }
+}
+
+fn stored_place<'b, 'a>(
+    call: &'b CallExpression<'a>,
+    source: &str,
+) -> Option<(String, &'b Expression<'a>)> {
+    let Some(Part::Static(callee)) = part(&call.callee) else {
+        return None;
+    };
+    let [key, value] = call.arguments.as_slice() else {
+        return None;
+    };
+    let text = |span: Span| span.source_text(source).replace("?.", ".");
+    let place = format!("{}.get({})", text(callee.object.span()), text(key.span()));
+    (callee.property.name == "set").then_some((place, value.as_expression()?))
 }
 
 fn place(object: &Term, key: &str) -> String {

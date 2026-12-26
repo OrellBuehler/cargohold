@@ -1,0 +1,16 @@
+{
+  "name": "website-panel",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@payloadcms/plugin-search": "4.0.0-beta.15",
+    "@payloadcms/plugin-seo": "4.0.0-beta.15",
+    "@payloadcms/ui": "4.0.0-beta.15",
+    "payload": "4.0.0-beta.15",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "overrides": {
+    "dompurify": "3.5.0"
+  }
+}

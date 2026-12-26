@@ -1,11 +1,14 @@
 pub mod hooks;
 
 use cargohold::{
-    Collection, CollectionAdmin, CollectionVersions, Component, Drafts, Field, FieldAdmin,
-    FieldComponents, FieldHookArgs, Function, LivePreview, Position, PreviewUrl, UrlArgs, Value,
-    blocks, date, document,
+    Collection, CollectionAdmin, CollectionVersions, Drafts, FieldAdmin, FieldHookArgs, Function,
+    LivePreview, Position, PreviewUrl, UrlArgs, Value, blocks, date, document,
     js::{Js, Prop, encode_uri_component},
-    now_iso, slug, tab, tabs, text, textarea, ui, unnamed_tab, upload,
+    now_iso,
+    plugins::seo::{
+        meta_description_field, meta_image_field, meta_title_field, overview_field, preview_field,
+    },
+    slug, tab, tabs, text, unnamed_tab,
 };
 
 use crate::apps::templates::ecommerce::{
@@ -21,79 +24,6 @@ use crate::apps::templates::ecommerce::{
     fields::hero,
     utilities::generate_preview_path,
 };
-
-fn meta() -> Field {
-    tab("meta")
-        .label("SEO")
-        .field(
-            ui("overview")
-                .admin(FieldAdmin::new().components(FieldComponents {
-                    field: Some(Component::with_props(
-                        "@payloadcms/plugin-seo/client#OverviewComponent",
-                        document! {
-                            "descriptionPath": "meta.description",
-                            "imagePath": "meta.image",
-                            "titlePath": "meta.title",
-                        },
-                    )),
-                    ..FieldComponents::default()
-                }))
-                .label("Overview"),
-        )
-        .field(
-            text("title")
-                .admin(FieldAdmin::new().components(FieldComponents {
-                    field: Some(Component::with_props(
-                        "@payloadcms/plugin-seo/client#MetaTitleComponent",
-                        document! { "hasGenerateTitleFn": true },
-                    )),
-                    ..FieldComponents::default()
-                }))
-                .localized(),
-        )
-        .field(
-            upload("image", "media")
-                .admin(
-                    FieldAdmin::new()
-                        .components(FieldComponents {
-                            field: Some(Component::with_props(
-                                "@payloadcms/plugin-seo/client#MetaImageComponent",
-                                document! { "hasGenerateImageFn": false },
-                            )),
-                            ..FieldComponents::default()
-                        })
-                        .description(
-                            "Maximum upload file size: 12MB. Recommended file size for images \
-        is <500KB.",
-                        ),
-                )
-                .label("Meta Image")
-                .localized(),
-        )
-        .field(
-            textarea("description")
-                .admin(FieldAdmin::new().components(FieldComponents {
-                    field: Some(Component::with_props(
-                        "@payloadcms/plugin-seo/client#MetaDescriptionComponent",
-                        document! { "hasGenerateDescriptionFn": false },
-                    )),
-                    ..FieldComponents::default()
-                }))
-                .localized(),
-        )
-        .field(
-            ui("preview")
-                .admin(FieldAdmin::new().components(FieldComponents {
-                    field: Some(Component::with_props(
-                        "@payloadcms/plugin-seo/client#PreviewComponent",
-                        document! { "descriptionPath": "meta.description", "titlePath": "meta.title" },
-                    )),
-                    ..FieldComponents::default()
-                }))
-                .label("Preview"),
-        )
-        .into()
-}
 
 pub fn pages() -> Collection {
     Collection::new("pages")
@@ -151,7 +81,22 @@ pub fn pages() -> Collection {
                             .required(),
                     ),
                 )
-                .tab(meta()),
+                .tab(
+                    tab("meta")
+                        .label("SEO")
+                        .field(overview_field(document! {
+                            "titlePath": "meta.title",
+                            "descriptionPath": "meta.description",
+                            "imagePath": "meta.image",
+                        }))
+                        .field(meta_title_field(true))
+                        .field(meta_image_field("media", false))
+                        .field(meta_description_field(false))
+                        .field(preview_field(document! {
+                            "titlePath": "meta.title",
+                            "descriptionPath": "meta.description",
+                        })),
+                ),
         )
         .field(slug("slug").use_as_slug("title"))
         .after_change(revalidate_page::revalidate_page)

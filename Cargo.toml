@@ -1,10 +1,10 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "examples/*"]
 exclude = ["vendor"]
 
 [workspace.package]
-version = "0.0.0"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.101"
 license = "MIT"
@@ -16,6 +16,7 @@ cargohold = { path = "crates/cargohold" }
 cargohold-app = { path = "crates/app" }
 cargohold-auth = { path = "crates/auth" }
 cargohold-cloud-storage = { path = "crates/cloud-storage" }
+cargohold-compare = { path = "crates/compare" }
 cargohold-contracts = { path = "crates/contracts" }
 cargohold-db-mongodb = { path = "crates/db-mongodb" }
 cargohold-db-postgres = { path = "crates/db-postgres" }
@@ -70,6 +71,7 @@ indexmap = { version = "2", features = ["serde"] }
 jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 jpeg-encoder = "0.7"
 lettre = { version = "0.11", default-features = false, features = ["builder", "pool", "rustls-no-provider", "smtp-transport", "tokio1-rustls", "webpki-roots"] }
+md-5 = { version = "0.11", default-features = false }
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 mongodb = { path = "vendor/mongodb", default-features = false, features = ["bson-3", "compat-3-3-0", "dns-resolver", "rustls-tls", "zlib-compression"] }
 moxcms = "0.8"
@@ -82,6 +84,7 @@ rustls-graviola = "0.4.6"
 regress = { version = "0.12", default-features = false, features = ["prohibit-unsafe", "std"] }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+sha1 = { version = "0.11", default-features = false }
 sha2 = { version = "0.11", default-features = false }
 skrifa = { version = "0.50", default-features = false, features = ["std"] }
 tiff = "0.11"

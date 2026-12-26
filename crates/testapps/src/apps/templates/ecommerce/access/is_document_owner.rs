@@ -4,11 +4,18 @@ use cargohold::{
 };
 
 pub fn is_document_owner(args: AccessArgs) -> Access {
-    if args.req.user.prop("roles").includes("admin") {
-        return true.into();
+    if args.req.user.is_some()
+        && args.req.user.is_some()
+        && args.req.user.prop("roles").list().is_some_and(|items| {
+            items
+                .iter()
+                .any(|individual_role| individual_role.is("admin"))
+        })
+    {
+        return Access::Allow;
     }
-    match args.req.user.prop("id").filter(|id| id.is_truthy()) {
-        Some(id) => field("customer").equals(id.clone()).into(),
-        None => false.into(),
+    if args.req.user.prop("id").is_truthy() {
+        return Access::Where(field("customer").equals(args.req.user.prop("id").cloned()));
     }
+    Access::Deny
 }

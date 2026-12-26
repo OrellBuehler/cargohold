@@ -454,9 +454,7 @@ pub fn everyday_before_change_26(mut args: BeforeChangeArgs) -> Option<Document>
 
 pub fn everyday_before_change_27(mut args: BeforeChangeArgs) -> Option<Document> {
     let mut count: Option<Value> = Some(json!(0));
-    {
-        count = Some(add(&count, 1));
-    }
+    count = Some(add(&count, 1));
     args.data.assign(
         "first",
         run(|| {
@@ -483,10 +481,8 @@ pub fn everyday_before_change_28(mut args: BeforeChangeArgs) -> Option<Document>
 }
 
 pub fn everyday_before_change_29(mut args: BeforeChangeArgs) -> Option<Document> {
-    {
-        for item in objects_mut(args.data.place_at(&["items"])) {
-            item.assign("touched", true);
-        }
+    for item in objects_mut(args.data.place_at(&["items"])) {
+        item.assign("touched", true);
     }
     Some(args.data)
 }

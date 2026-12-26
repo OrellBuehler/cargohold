@@ -1,8 +1,10 @@
 use cargohold::{
-    Collection, CollectionAdmin, number, plugins::import_export::ImportExportField, text,
+    Collection, CollectionAdmin, Value,
+    js::Js,
+    number,
+    plugins::import_export::{FieldTransformArgs, ImportExportField},
+    text,
 };
-
-use super::posts_with_field_hooks::in_lower_case;
 
 pub fn posts_with_hooks() -> Collection {
     Collection::new("posts-with-hooks")
@@ -10,6 +12,13 @@ pub fn posts_with_hooks() -> Collection {
         .field(text("title").required())
         .field(text("secret"))
         .field(number("count"))
-        .field(text("email").before_import(in_lower_case))
+        .field(text("email").before_import(email_before_import))
         .versions(false)
+}
+
+fn email_before_import(args: FieldTransformArgs) -> Option<Value> {
+    if args.value.type_of() == "string" {
+        return args.value.lower_case().to_json();
+    }
+    args.value.to_json()
 }

@@ -92,18 +92,53 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `const { password, ...rest } = user` | `without(&user, &["password"])` |
 | `due.setDate(due.getDate() + 14)` | `due = set_date(due, [get_date(due) + 14.0])` |
 | `sendMail(doc).catch(log)` or `setTimeout(work, 0)` without `await` | `in_background(async move { … })` |
+| `clearTimeout(timer)`, `timer = setTimeout(save, 500)`, `setInterval(check, 60_000)` | `clear_timer(&*timer)`, `set_timeout(500, async move { … })`, `set_interval(60000, move \|\| { … })` |
 | `data.items.forEach((item, index) => { item.order = index })` | `for (item, index) in objects_mut(data.place_at(&["items"])).zip(0i64..)` |
 | `data.items.splice(at, 1)`, `queue.shift()`, `delete data.draft` | `data.splice_at(&["items"], at, 1, …)`, `queue.take_first()`, `data.assign("draft", None::<Value>)` |
 | `const textOf = (node) => node.children.map(textOf).join('')` | `fn text_of(node: Option<&Value>) -> Option<Value>` |
 | `const nameOf = async (id, day: Date, req): Promise<string> => { … }`, `await nameOf(data.page, new Date(), req)` | `async fn name_of(id: Option<&Value>, day: f64, req: &Req) -> Result<String>`, `name_of(args.data.prop("page"), now_ms(), &args.req).await?` |
 | `rows: while (…) { continue rows }`, `for (let at = 0; at < 10; at += 2)` | `'rows: while … { continue 'rows; }`, `for at in (0..10).step_by(2)` |
-| `try { … } finally { await unlock() }` | the last steps run after an error too, then it goes on |
+| `try { … } finally { await unlock() }` | the last steps run after an error or a `return` too, then it goes on |
+
+A variable, an object, a `Map` or a `Set` that changes while the app runs, such as the counters of a rate limit or a small cache, is kept in memory in Rust too:
+
+```ts
+const attempts = new Map<string, number>()
+
+export const checkLimit = async ({ data, req }) => {
+  attempts.set(data.email, (attempts.get(data.email) ?? 0) + 1)
+  if (attempts.get(data.email) > 5) {
+    await report(data.email, req)
+    throw new APIError('Too many attempts', 429)
+  }
+  return data
+}
+```
+
+```rust
+pub fn lock_attempts() -> Held<Map> {
+    static ATTEMPTS: Shared<Map> = Shared::new(Map::default);
+    ATTEMPTS.lock()
+}
+
+pub async fn check_limit(args: BeforeChangeArgs) -> Result<Option<Document>> {
+    let mut attempts = lock_attempts();
+    …
+    if attempts.get(args.data.prop("email")).to_number() > 5.0 {
+        drop(attempts);
+        report(args.data.prop("email"), &args.req).await?;
+        …
+```
+
+A `setInterval` at the top of a file, such as one that removes old entries, starts with the app: `config.after_init(every(60000, limit::timer))`.
+
+Other requests wait while a function holds such a value. In JavaScript they also run only while a function waits for something, so the port gives the value back before each `.await` and takes it again after.
 
 [`example`](example/src), [`store`](store/src) and [`booking`](booking/src) are small apps with such functions. Their ports are part of the test apps, such as [the one of `booking`](../testapps/src/apps/port_booking).
 
 A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that returns its arguments or its result as they are becomes `Ok(None)`.
 
-Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package without a counterpart or uses a variable or an object outside of it that changes while the app runs. The report says for each one what stopped it.
+Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package without a counterpart, or that waits in the middle of a statement that uses a value kept in memory. The report says for each one what stopped it.
 
 ## Settings from the environment
 
@@ -154,7 +189,81 @@ A call of another package, or with a function or option that is not in the list,
 
 ## Plugins
 
-A plugin changes the config. The tool runs the app's own plugins while it reads the config, so their fields, hooks and endpoints are part of the Rust config like everything else, and the plugin itself is gone. The report names each plugin that ran. Payload's official plugins do not run, because Cargohold has its own version of them. A plugin of the app that builds on what an official one added has to be checked by hand.
+A plugin changes the config. The tool runs the app's own plugins while it reads the config, so their fields, hooks and endpoints are part of the Rust config like everything else, and the plugin itself is gone. The report names each plugin that ran. A plugin of the app that builds on what an official one added has to be checked by hand.
+
+Payload's official plugins do not run in the config, because Cargohold has its own version of them. The tool converts the options of all eleven, with the functions in them, such as webhooks of Stripe, tools for MCP and hooks for exports. The client that `plugin-sentry` gets is left out, set `SENTRY_DSN` instead.
+
+```ts
+redirectsPlugin({
+  collections: ['pages'],
+  overrides: {
+    fields: ({ defaultFields }) =>
+      defaultFields.map((field) =>
+        field.name === 'from' ? { ...field, admin: { description: 'The old address' } } : field,
+      ),
+    hooks: { afterChange: [rebuild] },
+  },
+}),
+seoPlugin({ generateTitle: ({ doc }) => `${doc.title} | Shop` }),
+```
+
+```rust
+.plugin(redirects_plugin(
+    RedirectsOptions::new()
+        .collections(["pages"])
+        .overrides(redirects_overrides),
+))
+.plugin(seo_plugin(SeoOptions::new().generate_title(|args| {
+    format!("{} | Shop", args.doc.prop("title").to_text())
+})))
+
+pub fn redirects_overrides(mut collection: Collection) -> Collection {
+    change_field(&mut collection.fields, "from", |field: FieldBuilder<TextField>| {
+        field.admin(FieldAdmin::new().description("The old address"))
+    });
+    collection.after_change(rebuild)
+}
+```
+
+A function that changes the plugin's own fields is run once by the tool with these fields. So the Rust code holds what it changed, not the loop over all of them.
+
+## Database
+
+| Payload | Cargohold |
+| --- | --- |
+| `postgresAdapter`, `vercelPostgresAdapter` | `postgres(…)` |
+| `sqliteAdapter` | `sqlite(…)` |
+| `mongooseAdapter` | `mongodb(…)` |
+
+Their options are methods, such as `.push(false)` or `.auto_pluralization(false)`, and the migrations come along. `connectOptions` of MongoDB become `client_options(|options| …)`. `cargohold port` puts the matching database into `docker-compose.yml` and an address for it into `.env`.
+
+## Files
+
+`s3Storage`, `gcsStorage`, `azureStorage`, `vercelBlobStorage` and `r2Storage` become the ones in `cargohold::storage`, with their collections, `generateFileURL`, `clientUploads` and `signedDownloads`:
+
+```ts
+storage: process.env.S3_BUCKET
+  ? [
+      s3Storage({
+        bucket: process.env.S3_BUCKET,
+        collections: { media: { prefix: 'media' } },
+        config: { region: process.env.S3_REGION || 'eu-central-1' },
+      }),
+    ]
+  : [],
+```
+
+```rust
+.when(env::var("S3_BUCKET").ok().is_truthy(), |config| {
+    config.storage([S3Storage::new(env::var("S3_BUCKET").unwrap_or_default())
+        .collection("media", CloudCollection::new().prefix("media"))
+        .config(s3::S3Config::new().region(
+            env::var("S3_REGION").ok().truthy_or("eu-central-1").to_text(),
+        ))])
+})
+```
+
+`r2Storage` gets its bucket from Cloudflare Workers, where Cargohold does not run. The port reaches it over the network with `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, and the report says so. A storage that the app wrote itself is left to do.
 
 ## Rich text
 
@@ -181,7 +290,9 @@ editor: lexicalEditor({
 }))
 ```
 
-Features that the app made with `createServerFeature` have to be written by hand, the report names them.
+`lexicalHTMLField({ htmlFieldName: 'html', lexicalFieldName: 'content' })` becomes `html_field("html", "content")`, and `CodeBlock()` becomes a block with `code_converter()`.
+
+Features that the app made with `createServerFeature`, its own `converters` and the `jsx` of its blocks have to be written by hand, the report names them.
 
 ## Images and uploads
 
@@ -333,7 +444,7 @@ The report ends with the packages that the app's server code uses and what to do
 
 `crates/port/testapps.sh` converts the configs in `testapps.txt`, the small apps, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script. [`settings`](settings/src) depends on environment variables in many ways. The script converts it a second time with other values, which has to give the same Rust, and compares its settings with the original under both.
 
-[`samples`](samples/src) holds 185 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
+[`samples`](samples/src) holds 221 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
 
 To check the functions of the test configs, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 

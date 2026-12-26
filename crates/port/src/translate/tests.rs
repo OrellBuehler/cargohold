@@ -9,8 +9,11 @@ use crate::{
     project::{Project, SiteKind},
     rust::snake,
     shapes::{
-        ACCESS, AFTER_CHANGE, BEFORE_CHANGE, BEFORE_OPERATION, CONDITION, DEFAULT_VALUE, ENDPOINT,
-        FIELD_HOOK, HEADERS, Signature, TASK, URL, VALIDATE, WORKFLOW,
+        ACCESS, AFTER_CHANGE, BEFORE_CHANGE, BEFORE_EXPORT, BEFORE_OPERATION, CONDITION,
+        DEFAULT_VALUE, ENDPOINT, FIELD_HOOK, HEADERS, Signature, TASK, URL, VALIDATE, WORKFLOW,
+        plugins::{
+            ACCESS_RESULT, CHANGE_EXPORT, LIMIT, PROMPT, RESOURCE, RESPONSE, STRIPE_WEBHOOK, TOOL,
+        },
     },
 };
 
@@ -42,6 +45,8 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
     let mut nodes: Vec<Node> = functions
         .iter()
         .map(|(site, name)| Node {
+            changes: None,
+            place: None,
             kind: NodeKind::Function {
                 name: name.clone(),
                 source: None,
@@ -54,6 +59,8 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
         })
         .collect();
     nodes.push(Node {
+        changes: None,
+        place: None,
         kind: NodeKind::Other {
             name: "RegExp".into(),
             text: r"/\s+/g".into(),
@@ -87,6 +94,13 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
             ));
         }
         body.push_str(&function.body);
+        for state in &function.states {
+            let name = project.files[state.file]
+                .semantic
+                .scoping()
+                .symbol_name(state.symbol);
+            body = replaced(&body, &state.lock, &format!("lock_{}", snake(name)));
+        }
         for helper in &function.helpers {
             body = replaced(&body, &helper.token, &snake(&helper.name));
         }
@@ -331,13 +345,6 @@ fn what_has_no_rule_is_left_with_a_reason() {
             "const rule = async ({ req }) => (await req.payload.count({})) > 0"
         ),
         "calls `payload.count` without `collection`"
-    );
-    assert_eq!(
-        reason(
-            &ACCESS,
-            "let count = 0\nconst rule = () => { count += 1; return true }"
-        ),
-        "uses the variable `count`, which changes"
     );
     assert_eq!(
         reason(&ACCESS, "const rule = ({ req }) => req.user == req.data"),
@@ -1634,5 +1641,555 @@ fn environment_variables_are_read_while_the_server_runs() {
          return env::var(\"SITE\").ok().to_json().unwrap_or_default();\n}\n\
          if node_env() != \"test\" { env::var(\"STAGE\").ok().defined_or(\"test\").unwrap_or_default() } \
          else { Value::from(\"none\") }"
+    );
+}
+
+#[test]
+fn values_kept_in_memory_are_locked() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "let count = 0
+            const rule = ({ data }) => { count += 1; data.number = count; return data }"
+        ),
+        "let mut count = lock_count();\n*count = Some(add(&*count, 1));\n\
+         args.data.assign(\"number\", &*count);\nSome(args.data)"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const hits = new Map()
+            const isLimited = (name: string): boolean => {
+                const count = (hits.get(name) ?? 0) + 1
+                hits.set(name, count)
+                return count > 5
+            }
+            const rule = ({ data }) => {
+                if (isLimited(data.name)) throw new APIError('Too many', 429)
+                return data
+            }"
+        ),
+        "fn is_limited(hits: &mut Map, name: Option<&Value>) -> bool {\n\
+         let count = add(hits.get(name).defined_or(0), 1);\nhits.set(name, &count);\n\
+         count.to_number() > 5.0\n}\nlet mut hits = lock_hits();\n\
+         if is_limited(&mut hits, args.data.prop(\"name\")) {\n\
+         return Err(Error::api(\"Too many\", StatusCode::TOO_MANY_REQUESTS));\n}\n\
+         Ok(Some(args.data))"
+    );
+}
+
+#[test]
+fn values_kept_in_memory_are_free_while_a_function_waits() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const cache = new Map()
+            const load = async (id, req) => {
+                if (cache.has(id)) return cache.get(id)
+                const page = await req.payload.findByID({ collection: 'pages', id, req })
+                cache.set(id, page)
+                return page
+            }
+            const rule = async ({ data, req }) => {
+                data.page = await load(data.pageId, req)
+                return data
+            }"
+        ),
+        "async fn load(id: Option<&Value>, req: &Req) -> Result<Option<Value>> {\n\
+         let cache = lock_cache();\nif cache.contains(id) {\n\
+         return Ok(cache.get(id).cloned());\n}\ndrop(cache);\n\
+         let page = req.cms.find_by_id(FindById::new(\"pages\", id.to_id()).req(req)).await?;\n\
+         let mut cache = lock_cache();\ncache.set(id, &page);\nOk(page.to_json())\n}\n\
+         let value = load(args.data.prop(\"pageId\"), &args.req).await?;\n\
+         args.data.assign(\"page\", value);\nOk(Some(args.data))"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "let isRunning = false
+            const rule = async ({ data, req }) => {
+                if (!isRunning) {
+                    isRunning = true
+                    try {
+                        await req.payload.delete({ collection: 'logs', id: 1, req })
+                    } finally {
+                        isRunning = false
+                    }
+                }
+                return data
+            }"
+        ),
+        "let mut is_running = lock_is_running();\nif !is_running.is_truthy() {\n\
+         *is_running = Some(Value::from(true));\ndrop(is_running);\n\
+         let result = run_async(async {\n\
+         args.req.cms.delete_by_id(DeleteById::new(\"logs\", 1_i64).req(&args.req)).await?;\n\
+         Ok(())\n}).await;\nlet mut is_running = lock_is_running();\n\
+         *is_running = Some(Value::from(false));\nresult?;\n}\nOk(Some(args.data))"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "let settings
+            const rule = async ({ data, req }) => {
+                settings ??= await req.payload.findGlobal({ slug: 'shop', req })
+                data.title = settings.title
+                return data
+            }"
+        ),
+        "let settings = lock_settings();\nlet settings_now = settings.clone();\ndrop(settings);\n\
+         let value = match settings_now {\nvalue if !value.is_nullish() => {\nvalue\n}\n_ => {\n\
+         args.req.cms.find_global(FindGlobal::new(\"shop\").req(&args.req)).await?.to_json()\n}\n};\n\
+         let mut settings = lock_settings();\n*settings = value;\n\
+         args.data.assign(\"title\", settings.prop(\"title\"));\nOk(Some(args.data))"
+    );
+}
+
+#[test]
+fn a_value_that_changes_while_it_is_used_is_left() {
+    assert_eq!(
+        reason(
+            &BEFORE_CHANGE,
+            "let count = 0
+            const rule = async ({ data, req }) => {
+                const { totalDocs } = await req.payload.count({ collection: 'pages', req })
+                count++
+                data.total = (await req.payload.count({ collection: 'logs', req })).totalDocs + count
+                return data
+            }"
+        ),
+        "waits while it uses `count`, which changes"
+    );
+}
+
+#[test]
+fn the_other_side_is_only_computed_when_it_is_needed() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = async ({ data, req }) => {
+                data.log = data.log || (await req.payload.create({ collection: 'logs', data: {}, req }))
+                return data
+            }"
+        ),
+        "let value = match args.data.prop(\"log\").cloned() {\n\
+         value if value.is_truthy() => value,\n\
+         _ => Some(Value::from(args.req.cms.create(Create::new(\"logs\", Document::new())\
+         .req(&args.req)).await?)),\n};\nargs.data.assign(\"log\", value);\nOk(Some(args.data))"
+    );
+}
+
+#[test]
+fn a_function_can_return_inside_of_try() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                try {
+                    if (!data.json) return data
+                    data.value = JSON.parse(data.json)
+                } catch {
+                    data.value = null
+                }
+                data.isRead = true
+                return data
+            }"
+        ),
+        "match run(|| -> Result<_> {\nif !args.data.prop(\"json\").is_truthy() {\n\
+         return Ok(Some(Some(args.data.clone())));\n}\n\
+         let value = parse_json(args.data.prop(\"json\"))?;\n\
+         args.data.assign(\"value\", value);\nOk(None)\n}) {\n\
+         Ok(Some(value)) => return value,\nOk(None) => {}\nErr(_) => {\n\
+         args.data.assign(\"value\", Value::Null);\n}\n}\n\
+         args.data.assign(\"isRead\", true);\nSome(args.data)"
+    );
+}
+
+#[test]
+fn an_entry_that_is_kept_in_a_map_is_changed_there() {
+    let found = "let mut entries = lock_entries();\n\
+         if !entries.get(args.data.prop(\"name\")).is_truthy() {\n\
+         entries.set(args.data.prop(\"name\"), json!({ \"count\": 0 }));\n}\n\
+         let value = add(entries.get(args.data.prop(\"name\")).prop(\"count\"), 1);\n\
+         entries.get_mut(args.data.prop(\"name\")).assign(\"count\", value);\nSome(args.data)";
+    let hook = |steps: &str| {
+        format!(
+            "const entries = new Map()
+            const rule = ({{ data }}) => {{
+                {steps}
+                return data
+            }}"
+        )
+    };
+    let store = |steps: &str| {
+        hook(&format!(
+            "let entry = entries.get(data.name)
+            if (!entry) {{ {steps} }}
+            entry.count++"
+        ))
+    };
+    let ways = [
+        "entry = { count: 0 }; entries.set(data.name, entry)",
+        "entry = { count: 0 }\nentries.set(data.name, entry)",
+    ];
+    for way in ways {
+        assert_eq!(body(&BEFORE_CHANGE, &store(way)), found);
+    }
+    assert_eq!(
+        reason(&BEFORE_CHANGE, &store("entry = { count: 0 }")),
+        "uses `entries`"
+    );
+    assert_eq!(
+        reason(
+            &BEFORE_CHANGE,
+            &hook("const entry = { count: 0 }\nentries.set(data.name, entry)\nentry.count++")
+        ),
+        "changes a value after it was stored"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            &hook(
+                "const names = entries.get(data.name) ?? []
+                names.push(data.id)
+                entries.set(data.name, names)"
+            )
+        ),
+        "let mut entries = lock_entries();\n\
+         let mut names: Option<Value> = \
+         entries.get(args.data.prop(\"name\")).defined_or(json!([]));\n\
+         names.append(args.data.prop(\"id\"));\n\
+         entries.set(args.data.prop(\"name\"), &names);\nSome(args.data)"
+    );
+    assert_eq!(
+        reason(
+            &BEFORE_CHANGE,
+            &hook(
+                "const names = entries.get(data.name) ?? []
+                names.push(data.id)
+                if (names.length > 3) return data
+                entries.set(data.name, names)"
+            )
+        ),
+        "changes a value that is also kept elsewhere"
+    );
+}
+
+#[test]
+fn timers_can_be_stopped() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "let timer
+            const rule = ({ data }) => {
+                clearTimeout(timer)
+                timer = setTimeout(() => { console.log(data.name) }, 500)
+                timer.unref()
+                return data
+            }"
+        ),
+        "let mut timer = lock_timer();\nclear_timer(&*timer);\n\
+         *timer = Some(Value::from({\nlet data = args.data.clone();\n\
+         set_timeout(500, async move {\nlog::info(data.prop(\"name\"));\nOk(())\n})\n}));\n\
+         Some(args.data)"
+    );
+    assert_eq!(
+        reason(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                setInterval(() => { data.count += 1; console.log(data.count) }, 500)
+            }"
+        ),
+        "keeps a value between the runs of `setInterval`"
+    );
+}
+
+#[test]
+fn plugin_tools_prompts_and_resources_answer() {
+    assert_eq!(
+        body(
+            &TOOL,
+            "const rule = async ({ input, req }) => {
+                const found = await req.payload.findByID({ id: input.id, collection: 'posts', req })
+                return {
+                    content: [{ type: 'text', text: `Found ${found.title}` }],
+                    structuredContent: { id: found.id },
+                }
+            }"
+        ),
+        "let found = args.req.cms.find_by_id(FindById::new(\"posts\", \
+         args.input.prop(\"id\").to_id()).req(&args.req)).await?;\n\
+         Ok(ToolResponse::text(format!(\"Found {}\", \
+         found.prop(\"title\").to_text())).structured_content(Some(Value::from(Document::new().with(\"id\", found.prop(\"id\"))))))"
+    );
+    assert_eq!(
+        body(
+            &TOOL,
+            "const rule = ({ input }) => ({
+                content: input.parts.map((text) => ({ type: 'text', text })),
+                isError: true,
+            })"
+        ),
+        "ToolResponse { content: list_of(args.input.prop(\"parts\").list().map(|items| \
+         items.iter().map(|text| Some(Value::from(Document::new().with(\"type\", \
+         \"text\").with(\"text\", text)))).collect::<Value>())), \
+         ..ToolResponse::default() }.is_error(true)"
+    );
+    assert_eq!(
+        body(
+            &PROMPT,
+            "const rule = ({ input }) => ({
+                messages: [{ role: 'user', content: { type: 'text', text: `Say ${input.message}` } }],
+            })"
+        ),
+        "PromptResponse::new().user(format!(\"Say {}\", \
+         args.input.prop(\"message\").to_text()))"
+    );
+    assert_eq!(
+        body(
+            &RESOURCE,
+            "const rule = ({ uri }) => ({ contents: [{ text: 'Item', uri: uri.href }] })"
+        ),
+        "ResourceResponse::text(args.uri, \"Item\")"
+    );
+    assert_eq!(
+        body(
+            &RESPONSE,
+            "const rule = (response, doc) => {
+                response.content.push({ type: 'text', text: 'Done' })
+                response.content.push(...doc.notes)
+                return response
+            }"
+        ),
+        "args.response.content.push(json!({ \"type\": \"text\", \"text\": \"Done\" \
+         }));\n\
+         args.response.content.extend(list_of(args.doc.prop(\"notes\")));\n\
+         args.response"
+    );
+}
+
+#[test]
+fn stripe_is_called_with_the_client_of_the_plugin_or_an_own_one() {
+    assert_eq!(
+        body(
+            &STRIPE_WEBHOOK,
+            "const rule = async ({ event, payload, stripe }) => {
+                const customer = await stripe.customers.retrieve(event.data.object.customer)
+                await payload.create({ collection: 'customers', data: { email: customer.email } })
+            }"
+        ),
+        "let customer = args.stripe.call(\"customers.retrieve\", \
+         [args.event.prop(\"data\").prop(\"object\").prop(\"customer\").cloned().unwrap_or_default()]).await?;\n\
+         args.req.cms.create(Create::new(\"customers\", \
+         Document::new().with(\"email\", customer.prop(\"email\")))).await?;\n\
+         Ok(())"
+    );
+    assert_eq!(
+        body(
+            &STRIPE_WEBHOOK,
+            "import Stripe from 'stripe'
+            const client = new Stripe(process.env.STRIPE_KEY)
+            const rule = async ({ event }) => {
+                await client.subscriptions.cancel(event.data.object.id)
+            }"
+        ),
+        "Stripe::new(&env::var(\"STRIPE_KEY\").ok().to_text()).call(\"subscriptions.cancel\", [args.event.prop(\"data\").prop(\"object\").prop(\"id\").cloned().unwrap_or_default()]).await?;\n\
+         Ok(())"
+    );
+}
+
+#[test]
+fn rows_limits_and_fields_of_exports_are_changed() {
+    assert_eq!(
+        body(
+            &CHANGE_EXPORT,
+            "const rule = ({ data, exportDoc }) =>
+                data.map((row) => ({ ...row, batch: exportDoc.batch }))"
+        ),
+        "list_of(args.data.iter().map(|row| \
+         Some(Value::from(Document::new().with_all(row).with(\"batch\", \
+         args.export_doc.prop(\"batch\"))))).collect::<Value>())"
+    );
+    assert_eq!(
+        body(&LIMIT, "const rule = ({ req }) => req.user?.limit || 5"),
+        "args.req.user.prop(\"limit\").truthy_or(5).to_number() as i64"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_EXPORT,
+            "const rule = ({ columnName, siblingData, value }) => {
+                siblingData[`${columnName}_name`] = value.name
+                return undefined
+            }"
+        ),
+        "args.sibling_data.assign(&format!(\"{}_name\", args.column_name), \
+         args.value.prop(\"name\"));\n\
+         None"
+    );
+}
+
+#[test]
+fn tenants_and_their_id_types_are_found() {
+    assert_eq!(
+        body(
+            &ACCESS,
+            "import { getTenantFromCookie, getUserTenantIDs } from '@payloadcms/plugin-multi-tenant/utilities'
+            const rule = ({ req }) => {
+                const tenant = getTenantFromCookie(req.headers, req.payload.db.defaultIDType)
+                return getUserTenantIDs(req.user).includes(tenant)
+            }"
+        ),
+        "let tenant = get_tenant_from_cookie(&args.req.headers, \
+         args.req.cms.db.default_id_type());\n\
+         json!(get_user_tenant_ids(args.req.user.as_ref(), \
+         &Tenancy::new())).includes(&tenant)"
+    );
+    assert_eq!(
+        body(
+            &ACCESS,
+            "const rule = ({ req }) => {
+                const kind = req.payload.collections['posts']?.customIDType ?? req.payload.db.defaultIDType
+                return kind === 'number'
+            }"
+        ),
+        "let kind = args.req.cms.config.collection(\"posts\").and_then(|own| \
+         own.custom_id_type).unwrap_or_else(|| args.req.cms.db.default_id_type());\n\
+         kind == IdType::Number"
+    );
+}
+
+#[test]
+fn access_results_and_filters_are_computed() {
+    assert_eq!(
+        body(
+            &ACCESS_RESULT,
+            "const rule = ({ accessKey, accessResult }) => {
+                if (accessResult && typeof accessResult === 'object' && accessKey === 'read') {
+                    return { or: [accessResult, { isPublic: { equals: true } }] }
+                }
+                return accessResult
+            }"
+        ),
+        "if !args.access_result.is_denied() && matches!(args.access_result, \
+         Access::Where(_)) && args.access_key == \"read\" {\n\
+         return \
+         Access::Where(Where::any_of([Where::from(access_value(&args.access_result)), \
+         field(\"isPublic\").equals(true)]));\n\
+         }\n\
+         args.access_result"
+    );
+    assert_eq!(
+        body(
+            &ACCESS,
+            "const rule = ({ req }) => {
+                const conditions = []
+                if (req.user) conditions.push({ author: { equals: req.user.id } })
+                if (conditions.length) return { or: conditions }
+                return false
+            }"
+        ),
+        "let mut conditions: Option<Value> = Some(json!([]));\n\
+         if args.req.user.is_some() {\n\
+         conditions.append(Document::new().with(\"author\", \
+         Document::new().with(\"equals\", \
+         args.req.user.prop(\"id\").or_null())));\n\
+         }\n\
+         if conditions.length().is_truthy() {\n\
+         return Access::Where(Where::from(Document::new().with(\"or\", \
+         &conditions)));\n\
+         }\n\
+         Access::Deny"
+    );
+    assert_eq!(
+        body(
+            &ACCESS,
+            "const rule = ({ req }) => {
+                const own = { author: { equals: req.user.id } }
+                return { ...own, isPublic: { equals: true } }
+            }"
+        ),
+        "let own = Document::new().with(\"author\", Document::new().with(\"equals\", \
+         args.req.user.prop(\"id\").or_null()));\n\
+         Access::Where(Where::from(own.with(\"isPublic\", json!({ \"equals\": true \
+         }))))"
+    );
+}
+
+#[test]
+fn a_copied_document_can_be_used_again() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const copy = { ...data, name: 'other' }
+                const parts = []
+                for (const tag of data.tags) {
+                    const part = { ...copy, tag }
+                    parts.push(part.name)
+                }
+                if (data.vat) return { ...data, parts }
+                return { ...data, parts, name: copy.name }
+            }"
+        ),
+        "let copy = args.data.clone().with(\"name\", \"other\");\n\
+         let mut parts: Option<Value> = Some(json!([]));\n\
+         for tag in args.data.prop(\"tags\").list().into_iter().flatten() {\n\
+         let part = copy.clone().with(\"tag\", tag);\n\
+         parts.append(part.prop(\"name\"));\n}\n\
+         if args.data.prop(\"vat\").is_truthy() {\n\
+         return Some(args.data.clone().with(\"parts\", &parts));\n}\n\
+         Some(args.data.clone().with(\"parts\", &parts).with(\"name\", copy.prop(\"name\")))"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                new Error('never thrown')
+                const copy = { ...data, name: 'other' }
+                return { both: [{ ...copy }, { ...copy, vat: 1 }] }
+            }"
+        ),
+        "let copy = args.data.with(\"name\", \"other\");\n\
+         Some(Document::new().with(\"both\", json!([Some(Value::from(copy.clone())), \
+         Some(Value::from(copy.clone().with(\"vat\", 1)))])))"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                if (data.old) {
+                    return { ...data, isNew: false }
+                } else {
+                    return { ...data, isNew: true }
+                }
+            }"
+        ),
+        "if args.data.prop(\"old\").is_truthy() {\n\
+         Some(args.data.with(\"isNew\", false))\n} else {\n\
+         Some(args.data.with(\"isNew\", true))\n}"
+    );
+}
+
+#[test]
+fn a_list_inside_of_a_copied_object_is_still_shared() {
+    let rule = |copy: &str| {
+        format!(
+            "const rule = ({{ data }}) => {{
+                const copy = {copy}
+                const items = copy.items || []
+                items.push('new')
+                return {{ ...data, count: items.length }}
+            }}"
+        )
+    };
+    assert_eq!(
+        reason(&BEFORE_CHANGE, &rule("{ ...data }")),
+        "changes a value that is also kept elsewhere"
+    );
+    assert_eq!(
+        body(&BEFORE_CHANGE, &rule("structuredClone(data)")),
+        "let copy = args.data.clone();\n\
+         let mut items: Option<Value> = copy.prop(\"items\").truthy_or(json!([]));\n\
+         items.append(\"new\");\n\
+         Some(args.data.with(\"count\", items.length()))"
     );
 }

@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import module from 'node:module'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { types } from 'node:util'
 
 const { entries, files, root } = JSON.parse(readFileSync(process.argv[2], 'utf8'))
 
@@ -19,13 +20,26 @@ const calls = new WeakMap()
 const environments = new WeakMap()
 const results = new WeakMap()
 const given = new WeakMap()
+const changes = new WeakMap()
+const defaultFields = new WeakMap()
 const choices = new Map()
 const decisions = new Set()
+const timers = []
 const loadedFiles = []
 const captured = Symbol('captured')
 const isGiven = Symbol('given')
 const isObject = (value) =>
   (typeof value === 'object' && value !== null) || typeof value === 'function'
+
+const { setInterval } = globalThis
+globalThis.setInterval = (work, delay, ...args) => {
+  if (!origins.has(work)) {
+    return setInterval(work, delay, ...args)
+  }
+  timers.push([work, delay])
+  const timer = { hasRef: () => false, ref: () => timer, unref: () => timer }
+  return timer
+}
 
 globalThis.__cargohold = {
   build(site, args) {
@@ -194,6 +208,22 @@ const isLink = (value) =>
   isFeature(value) &&
   typeof value.serverFeatureProps?.fields === 'function'
 
+const schemaOf = (value) => {
+  const convert = value['~standard']?.jsonSchema?.input
+  if (typeof convert !== 'function') {
+    return undefined
+  }
+  const { $schema, ...schema } = convert({ target: 'draft-2020-12' })
+  return schema
+}
+
+const textOf = (value) => {
+  if (value instanceof Date) {
+    return value.toISOString()
+  }
+  return value instanceof RegExp ? String(value) : String(value.uriTemplate ?? '')
+}
+
 const nodes = []
 const indexes = new Map()
 
@@ -263,6 +293,22 @@ const describe = (value, node) => {
   if (origins.has(value)) {
     node.site = origins.get(value)
   }
+  if (changes.has(value)) {
+    node.changes = dump(changes.get(value))
+  }
+  if (defaultFields.has(value)) {
+    node.place = defaultFields.get(value)
+  }
+  if (types.isModuleNamespaceObject(value)) {
+    Object.assign(node, { kind: 'other', name: 'Module', text: '' })
+    return
+  }
+  const schema = schemaOf(value)
+  if (schema) {
+    node.kind = 'object'
+    node.properties = entriesOf(schema)
+    return
+  }
   if (calls.has(value)) {
     const { args, site } = calls.get(value)
     node.call = { args: args.map(dump), site }
@@ -305,8 +351,272 @@ const describe = (value, node) => {
   if (value instanceof Map || value instanceof Set) {
     node.items = dump([...value])
   }
-  node.text =
-    value instanceof Date ? value.toISOString() : value instanceof RegExp ? String(value) : ''
+  node.text = textOf(value)
+}
+
+const isPlain = (value) =>
+  isObject(value) && [Object.prototype, null].includes(Object.getPrototypeOf(value))
+
+const isSame = (first, second, depth = 0) => {
+  if (first === second || depth > 20) {
+    return first === second
+  }
+  const areSame = (keys) => keys.every((key) => isSame(first[key], second[key], depth + 1))
+  if (Array.isArray(first) && Array.isArray(second)) {
+    return first.length === second.length && areSame([...first.keys()])
+  }
+  return (
+    isPlain(first) &&
+    isPlain(second) &&
+    areSame([...new Set([...Object.keys(first), ...Object.keys(second)])])
+  )
+}
+
+const startsWith = (list, start) =>
+  Array.isArray(list) &&
+  Array.isArray(start) &&
+  start.every((item, at) => isSame(item, list[at]))
+
+const PARTS = ['access', 'admin', 'hooks', 'upload']
+
+const copyWith = (value, entries) => {
+  const copy = Object.fromEntries(entries)
+  if (origins.has(value)) {
+    origins.set(copy, origins.get(value))
+  }
+  return copy
+}
+
+const changesOf = (before, after) => {
+  const change = { dropped: [], extended: [] }
+  const set = {}
+  const fields = ['fields', 'tabs'].find((key) => Array.isArray(before[key] ?? after[key]))
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const [old, own] = [before[key], after[key]]
+    if (key === fields || isSame(old, own)) {
+      continue
+    }
+    if (own === undefined || own === null) {
+      change.dropped.push(key)
+    } else if (PARTS.includes(key) && isPlain(old) && isPlain(own)) {
+      const isKept = (part) => key !== 'hooks' || startsWith(own[part], old[part])
+      const lost = Object.keys(old).filter((part) => own[part] === undefined || !isKept(part))
+      if (['admin', 'upload'].includes(key) && lost.length > 0) {
+        set[key] = own
+        continue
+      }
+      change.extended.push(key)
+      change.dropped.push(...lost.map((part) => `${key}.${part}`))
+      set[key] = copyWith(
+        own,
+        Object.entries(own)
+          .filter(([part, value]) => !isSame(old[part], value))
+          .map(([part, value]) => {
+            const isLonger = key === 'hooks' && old[part] && isKept(part)
+            return [part, isLonger ? value.slice(old[part].length) : value]
+          }),
+      )
+    } else if (key === 'blocks' && startsWith(own, old)) {
+      set.blocks = own.slice(old.length)
+    } else {
+      set[key] = own
+    }
+  }
+  change.set = copyWith(after, Object.entries(set))
+  return fields
+    ? { ...change, ...changesIn(before[fields] ?? [], after[fields] ?? []), fields }
+    : change
+}
+
+const holdsDefaults = (value, depth = 0) => {
+  if (!isObject(value) || depth > 20) {
+    return false
+  }
+  if (defaultFields.has(value)) {
+    return true
+  }
+  const inner = Array.isArray(value) ? value : isPlain(value) ? Object.values(value) : []
+  return inner.some((item) => holdsDefaults(item, depth + 1))
+}
+
+const changesIn = (before, after) => {
+  const pairs = after.map((field) => before.find((old) => isSame(old, field)))
+  after.forEach((field, at) => {
+    pairs[at] ??= before.find(
+      (old) => !pairs.includes(old) && old.name === field?.name && old.type === field?.type,
+    )
+  })
+  const places = pairs.filter(Boolean).map((old) => before.indexOf(old))
+  const change = {
+    added: [],
+    changed: [],
+    isInside: !pairs.some(Boolean) && holdsDefaults(after),
+    isMoved: places.some((place, at) => place <= (places[at - 1] ?? -1)),
+    removed: before.filter((old) => !pairs.includes(old)).map(({ name }) => name ?? null),
+  }
+  after.forEach((field, at) => {
+    const old = pairs[at]
+    if (!old) {
+      const isLast = !pairs.slice(at).some(Boolean)
+      change.added.push({ at: isLast ? null : at, field })
+    } else if (!isSame(old, field)) {
+      const { name = null, type = 'tab' } = field
+      change.changed.push({ ...changesOf(old, field), name, type })
+    }
+  })
+  return change
+}
+
+const FORM_BUILDER = '@payloadcms/plugin-form-builder'
+const OVERRIDES = {
+  [FORM_BUILDER]: ['formOverrides', 'formSubmissionOverrides'],
+  '@payloadcms/plugin-redirects': ['overrides'],
+  '@payloadcms/plugin-search': ['searchOverrides'],
+}
+const COLLECTION_CHANGE = /^override(Export|Import)?Collection$|CollectionOverride$/
+const WHOLE_CHANGES = ['@payloadcms/plugin-ecommerce', '@payloadcms/plugin-import-export']
+const FORM_FIELDS =
+  'checkbox country email message number payment select state text textarea upload'.split(' ')
+
+const deepCopy = (value, depth = 0) => {
+  if (depth > 20) {
+    return value
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => deepCopy(item, depth + 1))
+  }
+  return isPlain(value)
+    ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, deepCopy(item, depth + 1)]))
+    : value
+}
+
+const runWith = async (plugin, options, config) => {
+  const own = plugin.options
+  plugin.options = options
+  try {
+    await plugin(deepCopy(config))
+  } catch {
+  } finally {
+    plugin.options = own
+  }
+}
+
+const watchedChange = (choose) => (args) => {
+  const collection = args.defaultJobsCollection ?? args.defaultCollection ?? args.collection
+  const fields = args.defaultFields ?? collection.fields ?? []
+  const before = deepCopy(collection ?? fields)
+  fields.forEach((field, at) => defaultFields.set(field, [at, fields.length]))
+  const keep = (own) => {
+    const change = collection ? changesOf(before, own) : changesIn(before, own)
+    const isClear = !changes.has(choose) || isSame(changes.get(choose), change)
+    changes.set(choose, isClear ? change : null)
+    return own
+  }
+  const own = choose(args)
+  return own instanceof Promise ? own.then(keep) : keep(own)
+}
+
+const withWatched = (value, key = '') => {
+  if (typeof value === 'function') {
+    return key === 'addressFields' || COLLECTION_CHANGE.test(key) ? watchedChange(value) : value
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => withWatched(item))
+  }
+  return isPlain(value)
+    ? Object.fromEntries(Object.entries(value).map(([name, item]) => [name, withWatched(item, name)]))
+    : value
+}
+
+const watched = (holder) => {
+  const choose = holder?.fields
+  if (typeof choose !== 'function') {
+    return holder
+  }
+  return {
+    ...holder,
+    fields: (args) => {
+      const own = choose(args)
+      if (Array.isArray(own)) {
+        changes.set(choose, changesIn(args.defaultFields, own))
+      }
+      return own
+    },
+  }
+}
+
+const formBlock = async (plugin, name, value, config) => {
+  let block
+  const off = Object.fromEntries(FORM_FIELDS.map((field) => [field, false]))
+  const formOverrides = {
+    fields: ({ defaultFields }) => {
+      block = defaultFields.find((field) => field.name === 'fields')?.blocks[0]
+      return defaultFields
+    },
+  }
+  const fields = { ...off, [name]: value }
+  await runWith(plugin, { ...plugin.options, fields, formOverrides }, config)
+  return block
+}
+
+const compareWithDefaults = async (plugin, config) => {
+  if (!isPlain(plugin.options)) {
+    return
+  }
+  if (WHOLE_CHANGES.includes(plugin.slug)) {
+    await runWith(plugin, withWatched(plugin.options), config)
+    return
+  }
+  const parts = [plugin.options, ...(OVERRIDES[plugin.slug] ?? []).map((name) => plugin.options[name])]
+  if (parts.some((part) => typeof part?.fields === 'function')) {
+    const options = { ...watched(plugin.options) }
+    for (const name of OVERRIDES[plugin.slug] ?? []) {
+      options[name] = watched(options[name])
+    }
+    await runWith(plugin, options, config)
+  }
+  if (plugin.slug !== FORM_BUILDER) {
+    return
+  }
+  for (const [name, value] of Object.entries(plugin.options.fields ?? {})) {
+    if (isPlain(value) && name !== 'payment') {
+      const before = await formBlock(plugin, name, true, config)
+      if (before) {
+        changes.set(value, changesOf(before, await formBlock(plugin, name, value, config)))
+      }
+    }
+  }
+}
+
+const JOB_FIELDS = {
+  input: 'json',
+  completedAt: 'date',
+  totalTried: 'number',
+  hasError: 'checkbox',
+  error: 'json',
+  log: 'array',
+  workflowSlug: 'select',
+  taskSlug: 'select',
+  queue: 'text',
+  waitUntil: 'date',
+  processingUntil: 'date',
+  processingToken: 'text',
+  concurrencyKey: 'text',
+}
+
+const compareJobsCollection = async (choose) => {
+  const defaultJobsCollection = {
+    slug: 'payload-jobs',
+    admin: { group: 'System', hidden: true },
+    endpoints: [],
+    fields: Object.entries(JOB_FIELDS).map(([name, type]) => ({ name, type })),
+    hooks: {},
+    lockDocuments: false,
+    versions: false,
+  }
+  try {
+    await watchedChange(choose)({ defaultJobsCollection })
+  } catch {}
 }
 
 const isOfficial = (plugin) => plugin.slug?.startsWith('@payloadcms/')
@@ -367,6 +677,9 @@ const withPlugins = async (original) => {
   }
 }
 
+const startedTimers = () =>
+  timers.splice(0).map(([work, delay]) => ({ delay: Number(delay) || 1, work: dump(work) }))
+
 const configs = []
 for (const entry of entries) {
   try {
@@ -379,7 +692,14 @@ for (const entry of entries) {
     if (config !== build.args[0]) {
       origins.set(config, origins.get(build.args[0]))
     }
-    configs.push({ config: dump(config), entry, plugins })
+    const own = isPlain(config?.config) ? config.config : config
+    for (const plugin of (own?.plugins ?? []).filter(isOfficial)) {
+      await compareWithDefaults(plugin, own)
+    }
+    if (typeof own?.jobs?.jobsCollectionOverrides === 'function') {
+      await compareJobsCollection(own.jobs.jobsCollectionOverrides)
+    }
+    configs.push({ config: dump(config), entry, plugins, timers: startedTimers() })
   } catch (error) {
     configs.push({ entry, error: String(error?.stack ?? error) })
   }

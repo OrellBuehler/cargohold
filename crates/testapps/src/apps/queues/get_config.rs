@@ -28,7 +28,7 @@ pub async fn posts_after_change(args: AfterChangeArgs) -> Result<Option<Document
     Ok(None)
 }
 
-pub fn jobs_collection_overrides(mut args: Collection) -> Collection {
-    args.admin.hidden = Some(false.into());
-    args
+pub fn payload_jobs_overrides(mut collection: Collection) -> Collection {
+    collection.admin = collection.admin.hidden(false);
+    collection
 }

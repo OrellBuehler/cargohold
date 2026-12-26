@@ -64,7 +64,9 @@ Components without `'use client'` run on the server in Payload. Here they run in
 { "/components/Logo#Logo": { "component": "app/components/Logo.tsx#Logo", "browserSafe": true } }
 ```
 
-The build names every file of the app, or of the component's own package, that such a component brings to the browser. It points out environment variables, imports that belong to the server, `overrideAccess` other than `false`, `payload.db`, `payload.secret` and similar, and server functions. For marked components it repeats this as a warning. It cannot see a secret that is written into the code as plain text, so look at the files before you mark them. Components of Payload's plugins that `plugins.ts` replaces need no mark. `bun build.ts --components components.json --list` prints the same as JSON and builds nothing.
+Components of Payload's own packages need no mark, because their code is public.
+
+The build names every file of the app, or of the component's own package, that such a component brings to the browser. It points out environment variables, imports that belong to the server, `overrideAccess` other than `false`, `payload.db`, `payload.secret` and similar, and server functions. For marked components it repeats this as a warning. It cannot see a secret that is written into the code as plain text, so look at the files before you mark them. `bun build.ts --components components.json --list` prints the same as JSON and builds nothing.
 
 The build never downloads a package. It turns off Bun's automatic install, which would otherwise fetch missing packages without a lockfile. Install the packages of the app first.
 
@@ -97,7 +99,7 @@ cargo build -p cargohold-testapps
 bun packages/panel/e2e.ts --server cargohold --retries 0 embed i18n
 ```
 
-This starts `target/debug/cargohold-testapp`, or the program that `CARGOHOLD_TESTAPP` names, with a panel built for the components of the test app. The program reads the panel from the folder in `CARGOHOLD_PANEL_DIR`. A small server in front of it answers the two addresses that exist only for tests: `/api/re-initialize` runs the original seed of the test app, and `/api/local-api` calls the Local API. Everything else goes to Cargohold unchanged. `CARGOHOLD_TESTAPP=… POSTGRES_URL=… PAYLOAD_DATABASE=postgres packages/panel/reference.sh embed` starts only the servers.
+This starts `target/debug/cargohold-testapp`, or the program that `CARGOHOLD_TESTAPP` names, with a panel built for the components of the test app. The program reads the panel from the folder in `CARGOHOLD_PANEL_DIR`. A small server in front of it answers the two addresses that exist only for tests: `/api/re-initialize` runs the original seed of the test app, later it puts the seeded rows and files back, and `/api/local-api` calls the Local API. Everything else goes to Cargohold unchanged. `CARGOHOLD_TESTAPP=… POSTGRES_URL=… PAYLOAD_DATABASE=postgres packages/panel/reference.sh embed` starts only the servers.
 
 `compat/pass/browser/` lists the tests that pass on Cargohold, one file for each area:
 
@@ -108,4 +110,4 @@ bun packages/panel/e2e.ts --server cargohold --pass compat/pass/browser/panel-br
 
 `excluded.toml` names the tests that are left out, with a reason. An entry can count for one database or one server only.
 
-Payload runs these tests on MongoDB, and so does the command with the stand-in unless `--database` says otherwise. The parts of `versions` share a folder for uploads and must not run at the same time in one checkout.
+Payload runs these tests on MongoDB, and so does the command with the stand-in unless `--database` says otherwise. The parts of `versions` share a folder for uploads and must not run at the same time in one checkout. Suites of the same test app, such as those of `fields`, share one too and run one after the other.

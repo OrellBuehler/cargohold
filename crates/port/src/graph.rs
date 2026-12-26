@@ -57,6 +57,14 @@ pub struct Loaded {
     pub error: Option<String>,
     #[serde(default)]
     pub plugins: Vec<Plugin>,
+    #[serde(default)]
+    pub timers: Vec<Timer>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Timer {
+    pub delay: f64,
+    pub work: Value,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -73,6 +81,8 @@ pub struct Node {
     pub kind: NodeKind,
     pub site: Option<SiteId>,
     pub call: Option<Call>,
+    pub changes: Option<Value>,
+    pub place: Option<(usize, usize)>,
     pub result: Option<Value>,
 }
 
