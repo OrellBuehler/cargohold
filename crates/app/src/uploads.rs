@@ -3,6 +3,7 @@ use cargohold_contracts::{
     FieldHookOutput, FieldOperation, ImageSize, JsonSchema, Req, SyncFunction, Upload,
     ValidateArgs, Validity, Value, checkbox, group, json, number, text,
 };
+use cargohold_files::{api_path, file_url};
 
 use crate::{base_fields::translated, fields::disabled_in_bulk_edit};
 
@@ -12,18 +13,6 @@ fn read_only() -> FieldAdmin {
 
 fn internal() -> FieldAdmin {
     read_only().disabled(true)
-}
-
-fn encode(name: &str) -> String {
-    let mut encoded = String::new();
-    for byte in name.bytes() {
-        if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
-            encoded.push(char::from(byte));
-        } else {
-            encoded.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    encoded
 }
 
 fn origin(url: &str) -> &str {
@@ -54,17 +43,11 @@ impl FileUrl<'_> {
         let Some(filename) = self.filename.filter(|name| !name.is_empty()) else {
             return Value::Null;
         };
-        let api = Some(config.routes.api.as_str()).filter(|route| *route != "/");
-        let path = format!(
-            "{}/{}/file/{}{}",
-            api.unwrap_or_default(),
+        let path = file_url(
+            &api_path(config),
             self.collection,
-            encode(filename),
-            if self.is_original {
-                "?original=true"
-            } else {
-                ""
-            }
+            filename,
+            self.is_original,
         );
         if self.is_relative || server.is_empty() {
             path.into()

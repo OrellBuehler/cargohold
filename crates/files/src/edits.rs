@@ -44,8 +44,22 @@ fn round(number: f64) -> f64 {
     (number + 0.5).floor()
 }
 
+fn least(left: f64, right: f64) -> f64 {
+    match left.is_nan() || right.is_nan() {
+        true => f64::NAN,
+        false => left.min(right),
+    }
+}
+
+fn at_least_one(number: f64) -> f64 {
+    match number.is_nan() {
+        true => number,
+        false => number.max(1.0),
+    }
+}
+
 fn whole_pixels(size: f64) -> f64 {
-    round(size).max(1.0)
+    at_least_one(round(size))
 }
 
 fn number(object: Option<&Document>, key: &str) -> f64 {
@@ -116,13 +130,13 @@ impl Crop {
             true => round(value),
             false => round(value / 100.0 * size),
         };
-        let x = scale(self.area.x, width).min(width - 1.0);
-        let y = scale(self.area.y, height).min(height - 1.0);
+        let x = least(scale(self.area.x, width), width - 1.0);
+        let y = least(scale(self.area.y, height), height - 1.0);
         Rectangle {
             x,
             y,
-            width: scale(self.area.width, width).min(width - x).max(1.0),
-            height: scale(self.area.height, height).min(height - y).max(1.0),
+            width: at_least_one(least(scale(self.area.width, width), width - x)),
+            height: at_least_one(least(scale(self.area.height, height), height - y)),
         }
     }
 
@@ -132,8 +146,8 @@ impl Crop {
             return area;
         };
         let (width, height) = (whole_pixels(width), whole_pixels(height));
-        let x = area.map_or(0.0, |area| area.x).min(original.0 - width);
-        let y = area.map_or(0.0, |area| area.y).min(original.1 - height);
+        let x = least(area.map_or(0.0, |area| area.x), original.0 - width);
+        let y = least(area.map_or(0.0, |area| area.y), original.1 - height);
         let is_whole = x == 0.0 && y == 0.0 && (width, height) == original;
         (!is_whole).then_some(Rectangle {
             x,
@@ -295,7 +309,9 @@ pub fn of_copy(query: &Document, data: &Document, source: &Document) -> Resolved
     let has_point = source.contains_key("focalX") && source.contains_key("focalY");
     let side = |name: &str| {
         let own = data.get(name).filter(|own| is_truthy(Some(own)));
-        own.or_else(|| source.get(name)).map_or(f64::NAN, to_number)
+        let side = own.or_else(|| source.get(name));
+        side.filter(|side| is_number(side))
+            .map_or(f64::NAN, to_number)
     };
     let is_kept = |name: &str| is_same(data.get(name), source.get(name));
     if edits.focal_point.is_none() {

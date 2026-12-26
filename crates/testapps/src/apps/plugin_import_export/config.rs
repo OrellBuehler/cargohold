@@ -10,12 +10,15 @@ use cargohold::{
     text,
 };
 
-use crate::apps::plugin_import_export::collections::{
-    custom_id_pages, media, pages, posts, posts_exports_only, posts_imports_only,
-    posts_no_jobs_queue,
-    posts_with_column_map::{self, EXPORT_RENAME_MAP},
-    posts_with_field_hooks, posts_with_hooks, posts_with_hooks_jobs, posts_with_limits,
-    posts_with_s3, users,
+use crate::apps::{
+    helpers::shared::storage_emulators::s3_storage,
+    plugin_import_export::collections::{
+        custom_id_pages, media, pages, posts, posts_exports_only, posts_imports_only,
+        posts_no_jobs_queue,
+        posts_with_column_map::{self, EXPORT_RENAME_MAP},
+        posts_with_field_hooks, posts_with_hooks, posts_with_hooks_jobs, posts_with_limits,
+        posts_with_s3, users,
+    },
 };
 
 fn jobs_collection_overrides(mut jobs: Collection) -> Collection {
@@ -263,7 +266,6 @@ fn import_export_options() -> ImportExportOptions {
         .debug(true)
 }
 
-// Not ported yet: storage, plugin-import-export/config.ts:410
 pub fn config(config: Config) -> Config {
     config
         .admin(AdminConfig::new().timezones(AdminTimezones {
@@ -496,5 +498,8 @@ pub fn config(config: Config) -> Config {
             .fallback(true),
         )
         .plugin(import_export_plugin(import_export_options()))
+        .storage([s3_storage()
+            .collection("posts-with-s3-export", true)
+            .collection("posts-with-s3-import", true)])
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
 }

@@ -46,8 +46,7 @@ impl<'s> Selection<'s> {
     fn node(self, node: &Node) -> Self {
         let is_value = match &node.kind {
             NodeKind::Column(column) => column.stored != Stored::Choice,
-            NodeKind::Numbers | NodeKind::Related { .. } | NodeKind::Texts => true,
-            _ => false,
+            _ => is_list(node),
         };
         match self {
             Self::Some(select, SelectMode::Exclude)
@@ -58,6 +57,13 @@ impl<'s> Selection<'s> {
             _ => self.child(&node.name),
         }
     }
+}
+
+fn is_list(node: &Node) -> bool {
+    matches!(
+        node.kind,
+        NodeKind::Numbers | NodeKind::Related { .. } | NodeKind::Texts
+    )
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -343,8 +349,23 @@ fn number(value: Value) -> Value {
     }
 }
 
+fn js_numbers(value: Value) -> Value {
+    match value {
+        Value::Array(items) => items.into_iter().map(js_numbers).collect(),
+        Value::Number(_) => number(value),
+        Value::Object(fields) => fields
+            .into_iter()
+            .map(|(name, value)| (name, js_numbers(value)))
+            .collect(),
+        value => value,
+    }
+}
+
 pub(crate) fn convert(kind: &ColumnKind, value: Value) -> Value {
     match (kind, value) {
+        (ColumnKind::Json, Value::String(text)) => {
+            text.parse().map_or_else(|_| text.into(), js_numbers)
+        }
         (ColumnKind::Numeric, value) => number(value),
         (ColumnKind::Boolean, Value::Number(number)) => (number.as_i64() != Some(0)).into(),
         (ColumnKind::Timestamp, Value::String(text)) if text.ends_with('Z') => text.into(),
@@ -460,7 +481,11 @@ impl<'a, 's> Builder<'a, 's> {
     ) -> Result<Vec<ReadNode<'a>>> {
         let mut read = Vec::with_capacity(nodes.len());
         for node in nodes {
-            let selection = selection.node(node);
+            let selection = if is_list(node) {
+                selection.child(&node.name)
+            } else {
+                selection.node(node)
+            };
             let is_selected = selection != Selection::Nothing;
             let mut add = |sql: Sql| {
                 plan.columns.push(sql);
@@ -567,11 +592,6 @@ pub(crate) fn output(kind: &ColumnKind, mut name: Sql) -> Sql {
             let mut sql = Sql::default();
             sql.either("ST_AsGeoJSON(", "json(").append(name);
             sql.push(")").either("::json", "");
-            sql
-        }
-        ColumnKind::Json => {
-            let mut sql = Sql::default();
-            sql.either("", "json(").append(name).either("", ")");
             sql
         }
         ColumnKind::Timestamp => {

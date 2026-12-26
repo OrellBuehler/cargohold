@@ -81,7 +81,7 @@ async fn run(name: &str, call: &Call) -> Result<ToolResponse> {
         "getConfigInfo" => describe::config_info(call).await,
         "getCollectionSchema" => describe::collection_schema(call).await,
         "getGlobalSchema" => describe::global_schema(call).await,
-        "getUploadInstructions" => Ok(upload::instructions(call)),
+        "getUploadInstructions" => upload::instructions(call).await,
         "createDocuments" => write::create(call).await,
         "updateDocument" => write::update(call).await,
         "duplicateDocument" => write::duplicate(call).await,

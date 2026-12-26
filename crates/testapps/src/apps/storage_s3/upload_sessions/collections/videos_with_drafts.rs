@@ -1,27 +1,24 @@
 use cargohold::{
-    AccessArgs, Collection, CollectionVersions, Error, Result, Upload, ValidateArgs, Validity,
-    document,
+    AccessArgs, Collection, CollectionVersions, DocumentExt, Result, Upload, ValidateArgs,
+    Validity, Value, document,
     js::{Header, Js},
     text,
 };
+use cargohold_fields::validate_default;
 
 use crate::apps::storage_s3::upload_sessions::collections::videos;
 
-// Not ported yet: storage-s3/upload-sessions/collections/VideosWithDrafts.ts:11
-//
-// (value, options) => {
-//   const { _status } = (options.siblingData ?? {}) as { _status?: string }
-//
-//   if (_status === 'published' && value?.startsWith(draftOnlyTitlePrefix)) {
-//     return `Remove "${draftOnlyTitlePrefix}" from the title before publishing.`
-//   }
-//
-//   return text(value, options)
-// }
-fn validate_title(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented(
-        "storage-s3/upload-sessions/collections/VideosWithDrafts.ts:11",
-    ))
+const DRAFT_ONLY_TITLE_PREFIX: &str = "Draft:";
+
+async fn validate_title(args: ValidateArgs) -> Result<Validity> {
+    let is_published = args.sibling_data.text("_status") == Some("published");
+    let value = args.value.as_ref().and_then(Value::as_str);
+    if is_published && value.is_some_and(|value| value.starts_with(DRAFT_ONLY_TITLE_PREFIX)) {
+        return Ok(Validity::Invalid(format!(
+            "Remove \"{DRAFT_ONLY_TITLE_PREFIX}\" from the title before publishing."
+        )));
+    }
+    validate_default(args).await
 }
 
 pub fn videos_with_drafts() -> Collection {

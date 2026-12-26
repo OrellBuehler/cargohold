@@ -1,10 +1,10 @@
 mod common;
 
 use cargohold::{
-    Block, Cms, Collection, Config, Document, DocumentExt, LocalApi, Localization, UpdateById,
-    Value, array, blocks, date,
-    db::{Create, DbContext, Execute, Find, UpdateJobs, UpdateMany},
-    document, field, json, text,
+    Block, Cms, Collection, Config, Document, DocumentExt, LocalApi, Localization, Select,
+    UpdateById, Value, array, blocks, date,
+    db::{Create, CreateVersion, DbContext, Execute, Find, UpdateJobs, UpdateMany, UpdateOne},
+    document, field, json, relationship, text, textarea,
 };
 use common::{start_app, with_database};
 
@@ -217,5 +217,166 @@ fn reads_a_shared_block_in_translated_rows() {
         create(&cms, "pages", document! { "translated": translated }).await;
         let page = &all(&cms, "pages").await[0];
         assert_eq!(page["translated"]["en"][0]["text"], "one");
+    });
+}
+
+#[test]
+fn versions_keep_every_language_of_a_translated_field_without_a_value() {
+    with_database("blank_languages", async |db| {
+        let title = || text("title").localized();
+        let pages = Collection::new("pages")
+            .versions(true)
+            .field(title())
+            .field(array("rows").field(title()));
+        let config = Config::new("secret", db)
+            .localization(Localization::new(["en", "es"].map(Into::into), "en"))
+            .collection(pages);
+        let cms = start_app(config).await.unwrap();
+        let args = cargohold::Create::new("pages", document! { "rows": [{}] });
+        cms.create(args.override_access(true)).await.unwrap();
+
+        let page = &all(&cms, "pages").await[0];
+        assert_eq!(page["title"], json!({}));
+        assert_eq!(page["rows"][0]["title"], json!({}));
+        let versions = cms
+            .db
+            .find_versions(&DbContext::default(), Find::new("pages"))
+            .await
+            .unwrap();
+        let version = &versions.docs[0]["version"];
+        let blank = json!({ "en": null, "es": null });
+        assert_eq!(version["title"], blank);
+        assert_eq!(version["rows"][0]["title"], blank);
+    });
+}
+
+#[test]
+fn stores_a_list_in_a_text_field_like_payload() {
+    with_database("list_in_text", async |db| {
+        let posts = Collection::new("posts")
+            .versions(false)
+            .field(textarea("content"));
+        let cms = start_app(Config::new("secret", db).collection(posts))
+            .await
+            .unwrap();
+        for (list, stored) in [(json!([]), "{}"), (json!(["a\"b", 1]), r#"{"a\"b","1"}"#)] {
+            let id = create(&cms, "posts", document! { "content": list }).await;
+            let posts = all(&cms, "posts").await;
+            let post = posts.iter().find(|post| post["id"] == id).unwrap();
+            assert_eq!(post["content"], stored);
+        }
+    });
+}
+
+#[test]
+fn lists_versions_from_the_same_moment_newest_first() {
+    with_database("versions_order", async |db| {
+        let pages = Collection::new("pages").versions(true).field(text("title"));
+        let cms = start_app(Config::new("secret", db).collection(pages))
+            .await
+            .unwrap();
+        let ctx = DbContext::default();
+        let page = create(&cms, "pages", document! {}).await;
+        for (title, minute) in [("first", 1), ("third", 3), ("second", 2)] {
+            let version = CreateVersion::new(
+                "pages",
+                page.as_i64().unwrap(),
+                document! { "title": title },
+            )
+            .created_at("2026-01-01T00:00:00.000Z")
+            .updated_at(format!("2026-01-01T00:0{minute}:00.000Z"));
+            cms.db.create_version(&ctx, version).await.unwrap();
+        }
+        let versions = cms.db.find_versions(&ctx, Find::new("pages")).await;
+        let docs = versions.unwrap().docs;
+        let titles: Vec<_> = docs.iter().map(|doc| &doc["version"]["title"]).collect();
+        assert_eq!(titles, ["third", "second", "first"]);
+    });
+}
+
+#[test]
+fn leaves_out_links_to_unknown_collections() {
+    with_database("unknown_links", async |db| {
+        let to = ["posts", "tags"];
+        let posts = Collection::new("posts")
+            .versions(false)
+            .field(relationship("one", to))
+            .field(relationship("many", to).has_many(true));
+        let tags = Collection::new("tags").versions(false);
+        let config = Config::new("secret", db).collection(posts).collection(tags);
+        let cms = start_app(config).await.unwrap();
+        let tag = create(&cms, "tags", document! {}).await;
+        let known = json!({ "relationTo": "tags", "value": tag });
+        let unknown = json!({ "relationTo": "nope", "value": 3 });
+        let post = document! { "one": known.clone(), "many": [unknown.clone(), known.clone()] };
+        let id = create(&cms, "posts", post).await;
+        let post = &all(&cms, "posts").await[0];
+        assert_eq!(post["one"], known);
+        assert_eq!(post["many"], json!([known]));
+
+        for (many, left) in [
+            (json!({ "$push": [unknown.clone()] }), json!([known])),
+            (json!([unknown.clone()]), json!([])),
+            (json!([known.clone()]), json!([known])),
+            (json!([{ "relationTo": 1.5, "value": 1 }]), json!([])),
+            (json!([known.clone()]), json!([known])),
+            (json!([{ "relationTo": "tags", "value": null }]), json!([])),
+        ] {
+            let data = document! { "one": unknown.clone(), "many": many };
+            let args = UpdateOne::new("posts", data).id(id.as_i64().unwrap());
+            let ctx = DbContext::default();
+            let post = cms.db.update_one(&ctx, args).await.unwrap().unwrap();
+            assert_eq!(post.get("one").unwrap_or(&Value::Null), &Value::Null);
+            assert_eq!(post["many"], left);
+        }
+    });
+}
+
+#[test]
+fn reads_json_that_was_saved_as_text() {
+    with_database("json_text", async |db| {
+        let posts = Collection::new("posts").versions(false).field(json("data"));
+        let cms = start_app(Config::new("secret", db).collection(posts))
+            .await
+            .unwrap();
+        for (saved, read) in [
+            (json!("0"), json!(0)),
+            (
+                json!(r#"{"b":1.0,"a":["0"]}"#),
+                json!({ "b": 1, "a": ["0"] }),
+            ),
+            (json!("text"), json!("text")),
+        ] {
+            let id = create(&cms, "posts", document! { "data": saved }).await;
+            let posts = all(&cms, "posts").await;
+            let post = posts.iter().find(|post| post["id"] == id).unwrap();
+            assert_eq!(post["data"], read);
+        }
+    });
+}
+
+#[test]
+fn keeps_a_list_with_an_odd_selection_when_another_is_read() {
+    with_database("odd_selection", async |db| {
+        let posts = Collection::new("posts")
+            .versions(false)
+            .field(text("title"))
+            .field(text("one").has_many(true))
+            .field(text("two").has_many(true));
+        let cms = start_app(Config::new("secret", db).collection(posts))
+            .await
+            .unwrap();
+        let post = document! { "title": "a", "one": ["1"], "two": ["2"] };
+        create(&cms, "posts", post).await;
+        for (two, one) in [(None, json!(["1"])), (Some(""), json!([]))] {
+            let mut select = document! { "title": "", "one": "", "createdAt": false };
+            if let Some(two) = two {
+                select.insert("two".into(), two.into());
+            }
+            let args = Find::new("posts").select(Select(select));
+            let page = cms.db.find(&DbContext::default(), args).await.unwrap();
+            assert_eq!(page.docs[0].get("title"), None);
+            assert_eq!(page.docs[0]["one"], one);
+        }
     });
 }

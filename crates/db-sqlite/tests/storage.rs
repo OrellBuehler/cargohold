@@ -290,6 +290,34 @@ async fn keeps_every_digit_of_numbers() {
 }
 
 #[tokio::test]
+async fn keeps_text_in_json_and_lists_in_text() {
+    let file = File::new("texts");
+    let notes = Collection::new("notes")
+        .versions(false)
+        .field(text("title"))
+        .field(json("data"));
+    let cms = start(Config::new("secret", file.sqlite()).collection(notes)).await;
+    let ctx = DbContext::default();
+    for data in [
+        json!("0"),
+        json!(r#"{"a":1}"#),
+        json!("text"),
+        json!({ "a": ["0"] }),
+    ] {
+        create(
+            &cms,
+            &ctx,
+            "notes",
+            document! { "title": ["a\"b", 1], "data": data.clone() },
+        )
+        .await;
+        let stored = all(&cms, "notes").await;
+        let stored = stored.iter().find(|stored| stored["data"] == data).unwrap();
+        assert_eq!(stored["title"], r#"["a\"b",1]"#);
+    }
+}
+
+#[tokio::test]
 async fn finds_by_very_many_conditions() {
     let file = File::new("conditions");
     let cms = app(file.sqlite()).await;

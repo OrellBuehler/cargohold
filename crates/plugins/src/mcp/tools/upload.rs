@@ -1,20 +1,44 @@
 use base64::{Engine, engine::general_purpose::STANDARD_NO_PAD};
 use bytes::Bytes;
-use cargohold_contracts::{Error, File, Result, UploadedFile, Value};
-use cargohold_files::{base_name, file_from_url};
+use cargohold_contracts::{Error, File, Result, UploadedFile, Value, json};
+use cargohold_files::{base_name, file_from_url, upload_instructions};
 use http::StatusCode;
 
-use super::{Call, ToolResponse};
+use super::{Call, ToolResponse, json_block};
 
 fn refused(message: impl Into<String>) -> Error {
     Error::api(message, StatusCode::BAD_REQUEST)
 }
 
-pub(super) fn instructions(call: &Call) -> ToolResponse {
-    ToolResponse::error(format!(
-        "Error getting upload instructions for collection \"{}\": Direct uploads are not implemented yet. Use externalURL or base64.",
-        call.data.slug
-    ))
+pub(super) async fn instructions(call: &Call) -> Result<ToolResponse> {
+    let slug = &call.data.slug;
+    let mut input = call.data.args.clone();
+    input.insert("collectionSlug".into(), slug.as_str().into());
+    let request = serde_json::from_value(input.into())?;
+    let override_access = call.mcp.override_access;
+    let instructions = match upload_instructions(&call.data.req, request, override_access).await {
+        Ok(instructions) => instructions,
+        Err(error) => {
+            return Ok(ToolResponse::error(format!(
+                "Error getting upload instructions for collection \"{slug}\": {}",
+                error.message
+            )));
+        }
+    };
+    let upload = match instructions["type"].as_str() {
+        Some("http") => "Upload bytes with instructions.request.".to_owned(),
+        _ => format!(
+            "Call \"{}\" with file and data.",
+            instructions["name"].as_str().unwrap_or_default()
+        ),
+    };
+    let text = format!(
+        "Upload instructions for collection \"{slug}\":\n{}\n{upload} After success, pass \
+        {{ source: \"uploadReference\", file: instructions.file }}.",
+        json_block(&instructions)
+    );
+    let content = json!({ "instructions": instructions });
+    Ok(ToolResponse::text(text).structured_content(content))
 }
 
 pub(super) async fn read_file(call: &Call, file: &Value) -> Result<Option<File>> {
