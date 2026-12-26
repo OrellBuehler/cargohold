@@ -58,10 +58,11 @@ They change the running config, count database calls or never reach the server. 
 | `kv` and `query-presets`, no authorship fields in the internal collections | `bun compat/run.ts config` compares the fields of both collections |
 | `email-nodemailer`, `overrideRecipientAddress` (2) | `smtp_redirects_every_recipient` in `email.rs` |
 
-Browser tests, on Postgres with `bun packages/panel/e2e.ts --server cargohold query-presets queues`:
+`compat/pass/browser/jobs-and-services.txt` lists the 24 browser tests that pass, all of `query-presets`. These are left:
 
-- 24 of 25 tests of `query-presets` pass. "should display multiple relationship values in query preset modal" runs out of time at the same line with Cargohold and with real Payload on Postgres.
-- Both tests of `queues` are skipped, because they check how Next.js loads the files of handlers.
+- `query-presets`, "should display multiple relationship values in query preset modal": left out in `packages/panel/excluded.toml`, with the reason.
+- `query-presets`, "can save a preset": Payload skips it.
+- `queues`: Payload skips both tests outside of Next.js, because they check how Next.js loads the files of handlers.
 
 ## Work, in this order
 
