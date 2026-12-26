@@ -194,7 +194,7 @@ difference = '^body\.(?!(data\.\w+\.)?docs:)[\w.]+: Payload (0 items, Cargohold 
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "With all locales, the join fields and arrays of a translated group are in each language, Payload puts them directly in the group"
-request = '\bselect\S*=(true|1)&(\S*&)?locale=(all|\*)'
+request = '\bselect\S*=(true|1|false)?&(\S*&)?locale=(all|\*)'
 difference = ': Payload (\[.*\]|\{"docs":.*), Cargohold nothing$|\.\w\w: Payload nothing, Cargohold \{'
 
 [[on_purpose]]
@@ -681,6 +681,13 @@ area = "sqlite"
 databases = ["sqlite"]
 reason = "`not_like` on numbers and relationships means `not_equals`. Payload compares `2` with `2.0`, so it finds every document that has a value"
 request = '^(number|relationship|upload)( of [a-z ]*(blocks|fields))? not_like='
+difference = '^body\.'
+
+[[on_purpose]]
+area = "sqlite"
+databases = ["sqlite"]
+reason = "`contains` on a relationship to one document means `equals`. Payload looks for the text `1` in the ID, so it also finds 10"
+request = '^(relationship|upload)( of [a-z ]*(blocks|fields))? contains='
 difference = '^body\.'
 
 [[on_purpose]]

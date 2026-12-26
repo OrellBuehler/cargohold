@@ -91,6 +91,14 @@ impl Sql {
         self
     }
 
+    fn bind_either(&mut self, postgres: Option<String>, sqlite: Option<String>) -> &mut Self {
+        let mut either = [Self::default(), Self::default()];
+        either[0].bind(postgres);
+        either[1].bind(sqlite);
+        let [postgres, sqlite] = either;
+        self.either(postgres, sqlite)
+    }
+
     pub fn list(&mut self, values: impl IntoIterator<Item = Option<String>>) -> &mut Self {
         let list = Mark::List(values.into_iter().collect(), OnceLock::new());
         self.marks.push((self.text.len(), list));
@@ -284,10 +292,10 @@ pub(crate) fn bind_column(sql: &mut Sql, column: &Column, value: &Value) {
         }
         (ColumnKind::Text | ColumnKind::Varchar, Value::Array(items)) => {
             let items: Vec<_> = items.iter().map(value_text).collect();
-            let [mut postgres, mut sqlite] = [Sql::default(), Sql::default()];
-            postgres.bind(Some(array_literal(&items)));
-            sqlite.bind(text);
-            sql.either(postgres, sqlite);
+            sql.bind_either(Some(array_literal(&items)), text);
+        }
+        (ColumnKind::Integer | ColumnKind::Serial, Value::Bool(value)) => {
+            sql.bind_either(text, Some(u8::from(*value).to_string()));
         }
         _ => {
             sql.bind(text);
