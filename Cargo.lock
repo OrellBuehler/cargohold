@@ -915,6 +915,7 @@ version = "0.1.0"
 dependencies = [
  "cargohold",
  "cargohold-contracts",
+ "cargohold-fields",
  "indexmap",
  "serde",
  "serde_json",

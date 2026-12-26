@@ -256,6 +256,12 @@ pub(crate) fn compare(
                 }
                 return json_condition(column, json_path, operator, value, rules.dialect);
             }
+            let kind = match kind {
+                ColumnKind::Enum { .. } | ColumnKind::Uuid if rules.dialect == Dialect::Sqlite => {
+                    &ColumnKind::Text
+                }
+                kind => kind,
+            };
             let column = Column {
                 column,
                 field: field.as_deref(),
@@ -447,6 +453,8 @@ impl Column<'_> {
                 self.kind,
                 ColumnKind::Numeric | ColumnKind::Integer | ColumnKind::Serial | ColumnKind::Uuid
             );
+        let is_sqlite = self.rules.dialect == Dialect::Sqlite;
+        let is_converted = is_sqlite && (is_exact || self.kind == &ColumnKind::Timestamp);
         let is_text = matches!(self.kind, ColumnKind::Text | ColumnKind::Varchar);
         let is_null = || suffixed(column, " is null");
         let is_not_null = || suffixed(column, " is not null");
@@ -456,7 +464,6 @@ impl Column<'_> {
         {
             return Ok(Some(condition));
         }
-        let is_sqlite = self.rules.dialect == Dialect::Sqlite;
         if self.kind == &ColumnKind::Geometry && !is_sqlite {
             match operator {
                 Operator::Exists | Operator::Within | Operator::Intersects => {}
@@ -546,9 +553,16 @@ impl Column<'_> {
             | Operator::GreaterThanEqual
             | Operator::LessThan
             | Operator::LessThanEqual => match operand(value) {
+                Operand::Text(_) if self.kind == &ColumnKind::Geometry => {
+                    self.compared(operator, value.to_string().into())
+                }
                 Operand::Text(text) if is_sqlite && self.kind == &ColumnKind::Numeric => {
                     self.compared(operator, text.replace("Infinity", "9e999").into())
                 }
+                Operand::Text(text) => self.compared(operator, text.into()),
+                Operand::Null | Operand::Never => "false".into(),
+            },
+            Operator::NotLike if is_converted && !is_exact => match operand(value) {
                 Operand::Text(text) => self.compared(operator, text.into()),
                 Operand::Null | Operand::Never => "false".into(),
             },
@@ -580,6 +594,10 @@ impl Column<'_> {
                     let conditions = values.iter().map(|value| self.matching(operator, value));
                     joined(" or ", conditions.collect()).unwrap_or_else(|| "false".into())
                 }
+                value if is_converted => match operand(value) {
+                    Operand::Text(text) => self.matching(operator, &text.into()),
+                    Operand::Null | Operand::Never => "false".into(),
+                },
                 value => self.matching(operator, value),
             },
             Operator::Within | Operator::Intersects => {

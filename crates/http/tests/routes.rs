@@ -334,6 +334,24 @@ fn locales_and_language_follow_the_request() {
             ),
             (
                 &localized,
+                "fallbackLocale=",
+                "",
+                json!(["en", false, "en"]),
+            ),
+            (
+                &localized,
+                "fallback-locale=",
+                "",
+                json!(["en", "en", "en"]),
+            ),
+            (
+                &localized,
+                "fallbackLocale=&fallback-locale=de",
+                "",
+                json!(["en", "de", "en"]),
+            ),
+            (
+                &localized,
                 "locale=*&fallbackLocale=de",
                 "fr",
                 json!(["all", "de", "en"]),

@@ -90,8 +90,9 @@ fn with_query(req: &Req, query: Document) -> Req {
         });
     let fallback_locale = ["fallbackLocale", "fallback-locale"]
         .iter()
-        .find_map(|name| query.get(*name).filter(|locale| **locale != "").cloned())
-        .and_then(|locale| serde_json::from_value(locale).ok());
+        .find_map(|name| query.get(*name).filter(|locale| **locale != ""))
+        .or_else(|| query.get("fallbackLocale"))
+        .and_then(|locale| serde_json::from_value(locale.clone()).ok());
     let localization = req.cms.config.localization.as_ref();
     let locale = locale.or_else(|| Some(localization?.default_locale.as_str().into()));
     let req = req.with(|parts| {

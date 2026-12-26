@@ -286,6 +286,18 @@ request = '"\w+":(0|\[.*\b0\b.*\])'
 difference = 'Hierarchy item with ID 0 not found'
 
 [[on_purpose]]
+area = "versions-and-globals"
+reason = "The allowed types of a folder are checked like any other select field, Payload saves the same type twice"
+request = '\ballowedTypes"?: ?\[[^\]]*\b([\w-]+)\b[^\]]*\b\1\b'
+difference = '"label":"Allowed types","message":"This field has the following invalid selections|^create: body\.data\.doc: Payload \{.*, Cargohold null$|^validate: body\.(data\.doc\.)?(errors: Payload 0 items, Cargohold 1 items|valid: Payload true, Cargohold false)$'
+
+[[on_purpose]]
+area = "versions-and-globals"
+reason = "Text that is no ID is an error of the parent field, Payload calls it valid and fails with status 500 when it is saved"
+request = 'validate [\w-]+\b[^\n]*"(parent\w*|_h_\w+)":\[?"(?!\s*-?\d+\s*")'
+difference = '^validate: body\.(errors: Payload 0 items, Cargohold 1 items|valid: Payload true, Cargohold false)$'
+
+[[on_purpose]]
 area = "graphql"
 apps = ["joins"]
 reason = "A relationship that cannot be loaded is null alone, Payload loses the others of the same query too"
@@ -555,3 +567,58 @@ area = "login-and-access"
 reason = "A rule with several conditions in one object is ported with `.and()`, which gives an `and` list of the same meaning"
 request = '\baccess access-join-notes\b'
 difference = '^access: body\.\w+\.where\.'
+
+[[on_purpose]]
+area = "sqlite"
+databases = ["sqlite"]
+reason = "A checkbox is compared with `true`, `false`, 1 and 0, also in lists. Payload takes every other text for true, also `0` and the `false` in a list"
+request = '=(?!(true|false|1)(&|\n))[^\n]*\n(.*\n)*checkbox '
+difference = '^body\.'
+
+[[on_purpose]]
+area = "sqlite"
+databases = ["sqlite"]
+reason = "`not_like` on numbers and relationships means `not_equals`. Payload compares `2` with `2.0`, so it finds every document that has a value"
+request = '^(number|relationship|upload)( of [a-z ]*(blocks|fields))? not_like='
+difference = '^body\.'
+
+[[on_purpose]]
+area = "sqlite"
+databases = ["sqlite"]
+reason = "`select` returns points, Payload leaves them out"
+request = '\bselect\b'
+difference = ': Payload (nothing|null), Cargohold \[-?[\d.]+,-?[\d.]+\]$'
+
+[[on_purpose]]
+area = "sqlite"
+databases = ["sqlite"]
+reason = "A number, `true` or `false` in a field for text is stored as `5` or `true`. Payload stores `5.0` and `1.0`, because its driver sends every number as a decimal"
+difference = ': Payload "-?\d+\.0", Cargohold "(-?\d+|true|false)"$'
+
+[[on_purpose]]
+area = "sqlite"
+databases = ["sqlite"]
+reason = "An unknown `_status` and a `createdAt` that is no date are refused, Payload stores them"
+request = '"_status":(?!"(draft|published)"|null)|\b(created|deleted|updated)At"?: ?"(?!\d)'
+difference = '^((create|update)( many| global)?: (status: Payload 20\d, Cargohold 400 |body\.)|(read after [\w ]+|versions): )'
+
+[[on_purpose]]
+area = "sqlite"
+databases = ["sqlite"]
+reason = "A number is not less or greater than a list. Payload compares it with the text of the list, which is greater than every number"
+request = '(\[[^\]]+\]\[(greater|less)_than(_equal)?\])(\[\d*\])?=[^&\n]*&([^\n]*&)?\S*\1'
+difference = '^body\.'
+
+[[on_purpose]]
+area = "sqlite"
+databases = ["sqlite"]
+reason = "The rule of this checkbox is ported for `true` and `false`, Payload also takes text"
+request = '"checkboxRequiresTrue":"'
+difference = '^[\w -]+: (status: Payload 20\d, Cargohold 400 |body\.)'
+
+[[on_purpose]]
+area = "sqlite"
+databases = ["sqlite"]
+reason = "A list in place of an object with languages is left out. Payload stores the places in the list as languages"
+request = '\?(\S*&)?locale=all .*":\['
+difference = '\.\d+: Payload .*, Cargohold nothing$|\.\w\w: Payload nothing, Cargohold \[\]$'

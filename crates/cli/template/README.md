@@ -30,7 +30,10 @@ cargohold migrate:create add-posts  # the change of the tables, in src/migration
 
 ## Run it on a server
 
+A server only changes its tables with migrations. Create the first one before the first build:
+
 ```sh
+cargohold migrate:create first
 cargohold build
 ./target/release/cargohold-template migrate
 ./target/release/cargohold-template start
