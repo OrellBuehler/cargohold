@@ -15,7 +15,7 @@ Validates, transforms and stores documents on create, update, duplicate and dele
 - **There:** create, update, duplicate, delete and validate, for one document by ID and update and delete for many by query, with access rules, collection hooks, validation, a check of every language when all are published at once, one transaction per call, versions, drafts, a publish status per language and document locks. A new password of a user is hashed. `crates/fields` has the validation of every field type, the fields that record who created and changed a document, generated slugs, the keys of orderable collections, and the merging of languages. `crates/ops-write` has the endpoint that moves documents in an orderable collection.
 - Files of upload collections are checked and stored by [Files](files.md) in `crates/files`. Create, update and delete call it.
 - **Missing:** `requireExists` of a unique index over several fields is not read yet, because only MongoDB uses it.
-- **Payload's tests:** 382 of the 496 tests of this area's suites pass and are listed in `compat/pass/write-path.txt`. 111 cannot pass through the stand-in. The other 3 wait for scheduled and queued jobs.
+- **Payload's tests:** 385 of the 496 tests of this area's suites pass and are listed in `compat/pass/write-path.txt`. 111 cannot pass through the stand-in.
 - The walk over the fields with field hooks, locales and rows is written by [Hooks and Local API](hooks-and-local-api.md) in `crates/hooks`. It calls `validate` in `crates/fields` for each field. The checks and the hash for users come from [Login and access](login-and-access.md) in `crates/auth`.
 
 What a delete does differently from Payload:

@@ -478,6 +478,7 @@ localization/e2e.spec.ts > Localization > fallback checkbox > should show fallba
 localization/e2e.spec.ts > Localization > locale change > should disable fields during locale change
 localization/e2e.spec.ts > Localization > locale change > should not show fallback data after saving data
 localization/e2e.spec.ts > Localization > locale preference > should not render default locale in locale selector when prefs are not default
+localization/e2e.spec.ts > Localization > locale preference > should save to the rendered locale after navigating back to a URL without a locale param
 localization/e2e.spec.ts > Localization > locale preference > should set preference on locale change and use preference no locale param is present
 localization/e2e.spec.ts > Localization > localize status > should not show stale data modal when editing a localized global draft
 localization/e2e.spec.ts > Localization > localize status > versions list > should only show published status when viewing the published locale
