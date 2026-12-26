@@ -41,6 +41,7 @@ fn posts() -> Collection {
         .field(text("authorName").virtual_path("author.name"))
         .field(text("computed").virtual_field())
         .field(join("comments", "comments", "post"))
+        .field(join("mentions", ["comments", "vault"], "post"))
         .field(
             blocks("content")
                 .block(
@@ -132,6 +133,26 @@ fn check(req: &Req, filter: impl Into<Where>, override_access: bool) -> Result<V
 
 fn equals(path: &str) -> Where {
     field(path).equals("a")
+}
+
+#[test]
+fn wrong_paths_are_named_before_a_join_that_cannot_be_queried() {
+    let cms = cms();
+    let req = cms.request(RequestOptions::default());
+    let mentions = equals("mentions.body");
+    assert_eq!(
+        message(check(&req, mentions.clone(), false)),
+        "Not supported"
+    );
+    for filter in [
+        mentions.clone().and(equals("missing")),
+        equals("missing").and(mentions),
+    ] {
+        assert_eq!(
+            message(check(&req, filter, false)),
+            "The following path x: missing"
+        );
+    }
 }
 
 #[test]
