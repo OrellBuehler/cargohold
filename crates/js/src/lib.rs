@@ -56,4 +56,4 @@ pub use run::{in_background, now_ms, run, run_async, settled, sleep};
 pub use set::{Map, Set, from_entries};
 pub use transaction::{commit_transaction, init_transaction, kill_transaction};
 pub use uri::{Query, SearchParams, encode_uri_component, search_params};
-pub use view::{Js, View};
+pub use view::{Js, View, is_space};
