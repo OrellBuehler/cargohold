@@ -153,6 +153,13 @@ request = '^point exists'
 
 [[on_purpose]]
 area = "postgres"
+databases = ["postgres"]
+reason = "`like` finds nothing on point fields, Payload looks at the stored bytes"
+request = '^point( of [a-z ]*(blocks|fields))? like'
+difference = '^body\.'
+
+[[on_purpose]]
+area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "A condition on a field that several block types have asks all of them, Payload asks only the first"
 request = '^\S+ of several blocks '

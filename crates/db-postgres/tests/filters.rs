@@ -242,6 +242,27 @@ fn stores_dates_as_node_reads_them() {
 }
 
 #[test]
+fn takes_a_list_with_one_date_for_the_date() {
+    with_database("date_lists", async |db| {
+        let days = ["2024-01-01", "2025-01-01"];
+        let items = days.map(|day| document! { "title": day, "day": day });
+        let cms = cms(db, items).await;
+        for (operator, value, expected) in [
+            ("equals", json!(["2024-01-01"]), &days[..1]),
+            ("not_equals", json!(["2024-01-01"]), &days[1..]),
+            ("not_equals", json!(["_", "2024-01-01"]), &days[1..]),
+            ("greater_than", json!(["2024-01-01"]), &days[1..]),
+            ("less_than_equal", json!(["2024-01-01", "a"]), &days[..1]),
+            ("less_than_equal", json!(["2024-01-01", "2025-01-01"]), &[]),
+            ("equals", json!(["word"]), &[]),
+        ] {
+            let filter = json!({ "day": { operator: value } });
+            assert_eq!(titles(&cms, filter.clone()).await, expected, "{filter}");
+        }
+    });
+}
+
+#[test]
 fn compares_with_infinity() {
     with_database("infinity", async |db| {
         let items = [
