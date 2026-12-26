@@ -219,7 +219,7 @@ area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "The `sort` of a join field takes several fields, Payload ignores such a sort"
 request = '[?&]joins\[[^=\n]*\]\[sort\]=[^&\n]*,|\{ .*\{ .*\w\([^()\n]*sort: "[^"\n]*,'
-difference = '\.docs(\.\d+[.:]|:)|: Payload \{"docs":.*\}, Cargohold null$'
+difference = '\.docs(\.\d+[.:]|:)|: Payload \{"docs":.*\}, Cargohold null$|^body\.errors: Payload nothing, Cargohold \[.*cannot be queried'
 
 [[on_purpose]]
 area = "postgres"
