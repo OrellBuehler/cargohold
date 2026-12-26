@@ -38,6 +38,7 @@ Different from Payload, on purpose:
 - `Access` and `docAccess…` answer `permission: true` for what is allowed, and `canAccessAdmin: false` for everyone who can't. Payload answers with errors there, because its permissions have a shorter form than its schema. `docAccess…` of globals always fails in Payload.
 - When a field that must not be null fails, the other fields of the document still finish before the answer is sent.
 - Related documents come in the order of the field. Payload may answer them in the order in which they were loaded.
+- A related document that can't be loaded, for example because a rule filters by a hidden field, is `null` alone. In Payload, all related documents that are loaded at the same time are `null` too.
 - With `select: true`, a related folder or tag is there when the query asks for its path (`_h_slugPath` or `_h_titlePath`). In Payload it is `null`, because a hook changes the selection while the document is loaded.
 - A document with type definitions gets one error, that it can't be executed. Payload also checks the types in it.
 - `GET /api/graphql` answers 404. Payload answers 405.
