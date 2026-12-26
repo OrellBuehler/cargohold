@@ -78,7 +78,7 @@ These components get the props that Payload gives them on the server:
 - `req.server.redirect`, `notFound` and the functions of `next/navigation` work, and a component can be `async`. An `async` component inside another one does not work.
 - `DefaultTemplate` and `MinimalTemplate` of `@payloadcms/ui/rsc` work, if the server sends `templateProps`.
 
-The server does not send the `serverProps` of the app's config, because apps put things there that the browser must not see. A value that the component needs belongs in `clientProps`. Environment variables are missing, except for those that start with `NEXT_PUBLIC_`. Functions in files with `'use server'` fail with a message when they are called. Port them to endpoints.
+The server does not send the `serverProps` of the app's config, because apps put things there that the browser must not see. A value that the component needs belongs in `clientProps`, or comes from a Rust function (`load_component_data` of the admin settings) if it depends on the request. Environment variables are missing, except for those that start with `NEXT_PUBLIC_`. Functions in files with `'use server'` fail with a message when they are called. Port them to endpoints.
 
 ## Payload's browser tests
 

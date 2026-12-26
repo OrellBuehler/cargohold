@@ -1,8 +1,4 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-    process::Command,
-};
+use std::{fs, path::Path, process::Command};
 
 use cargohold_contracts::{Error, Result};
 
@@ -49,7 +45,7 @@ const FILES: &[(&str, &str)] = template! {
     "src/migrations/mod.rs",
 };
 
-fn package_name(folder: &Path) -> Result<String> {
+pub(crate) fn package_name(folder: &Path) -> Result<String> {
     let folder = std::path::absolute(folder)?;
     let name = folder.file_name().unwrap_or_default().to_string_lossy();
     let name: String = name
@@ -79,22 +75,12 @@ fn secret() -> Result<String> {
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
-pub(crate) fn create(folder: &Path, checkout: Option<&Path>) -> Result<String> {
-    let name = package_name(folder)?;
-    if folder.exists() && fs::read_dir(folder)?.next().is_some() {
-        return Err(Error::internal(format!(
-            "The folder {} is not empty.",
-            folder.display()
-        )));
-    }
-    let write = |path: PathBuf, content: &str| -> Result<()> {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        Ok(fs::write(path, content)?)
-    };
+pub(crate) type Files = Vec<(&'static str, String)>;
+
+pub(crate) fn app_files(name: &str, checkout: Option<&Path>) -> Result<Files> {
+    let mut files = Vec::new();
     for (path, content) in FILES {
-        let mut content = content.replace(NAME, &name);
+        let mut content = content.replace(NAME, name);
         match (*path, checkout) {
             ("Cargo.toml", Some(checkout)) => {
                 let checkout = std::path::absolute(checkout.join("crates/cargohold"))?;
@@ -114,15 +100,46 @@ pub(crate) fn create(folder: &Path, checkout: Option<&Path>) -> Result<String> {
             }
             _ => {}
         }
-        write(folder.join(path), &content)?;
+        files.push((*path, content));
     }
-    write(folder.join(".github/unsafe-dependencies.txt"), "")?;
-    let example = fs::read_to_string(folder.join(".env.example"))?;
-    let settings = example.replace("YOUR_SECRET_HERE", &secret()?);
-    write(folder.join(".env"), &settings)?;
+    Ok(files)
+}
+
+pub(crate) fn check_new(folder: &Path) -> Result<()> {
+    if folder.exists() && fs::read_dir(folder)?.next().is_some() {
+        return Err(Error::internal(format!(
+            "The folder {} is not empty.",
+            folder.display()
+        )));
+    }
+    Ok(())
+}
+
+pub(crate) fn write_app(folder: &Path, files: &Files) -> Result<()> {
+    let write = |path: &str, content: &str| -> Result<()> {
+        let path = folder.join(path);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        Ok(fs::write(path, content)?)
+    };
+    for (path, content) in files {
+        write(path, content)?;
+        if *path == ".env.example" {
+            write(".env", &content.replace("YOUR_SECRET_HERE", &secret()?))?;
+        }
+    }
+    write(".github/unsafe-dependencies.txt", "")?;
     let _ = Command::new("git")
         .args(["init", "--quiet"])
         .current_dir(folder)
         .status();
+    Ok(())
+}
+
+pub(crate) fn create(folder: &Path, checkout: Option<&Path>) -> Result<String> {
+    let name = package_name(folder)?;
+    check_new(folder)?;
+    write_app(folder, &app_files(&name, checkout)?)?;
     Ok(name)
 }

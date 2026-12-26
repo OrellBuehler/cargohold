@@ -1,5 +1,6 @@
 use std::{collections::BTreeMap, sync::Arc};
 
+use http::Extensions;
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
@@ -139,6 +140,8 @@ model! {
         admin: FieldAdmin,
         #[serde(skip_serializing_if = "Document::is_empty")]
         custom: Document,
+        #[serde(skip)]
+        typed_custom: Extensions,
         #[serde(rename = "jsonSchema", deserialize_with = "crate::data::if_list")]
         json_schema_overrides: Vec<SyncFunction<JsonSchemaArgs, Value>>,
         #[serde(rename = "graphQL")]

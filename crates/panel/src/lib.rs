@@ -3,6 +3,7 @@ mod build_form_state;
 mod client_config;
 mod columns;
 mod component;
+mod component_data;
 mod context;
 mod copy_locale;
 mod dashboard;

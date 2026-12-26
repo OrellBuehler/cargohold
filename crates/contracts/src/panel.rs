@@ -40,6 +40,33 @@ impl Node {
     pub fn as_value(&self) -> &Value {
         &self.0
     }
+
+    pub fn add_props(&mut self, props_of: &mut impl FnMut(&str) -> Option<IndexMap<String, Self>>) {
+        add_props(&mut self.0, props_of);
+    }
+}
+
+fn add_props(value: &mut Value, props_of: &mut impl FnMut(&str) -> Option<IndexMap<String, Node>>) {
+    match value {
+        Value::Array(items) => {
+            for item in items {
+                add_props(item, props_of);
+            }
+        }
+        Value::Object(object) => {
+            let component = object.get("$component").and_then(Value::as_str);
+            if let Some(added) = component.and_then(&mut *props_of) {
+                let props = object.entry("props").or_insert_with(|| json!({}));
+                if let Value::Object(props) = props {
+                    props.extend(added.into_iter().map(|(name, node)| (name, node.0)));
+                }
+            }
+            for value in object.values_mut() {
+                add_props(value, props_of);
+            }
+        }
+        _ => {}
+    }
 }
 
 impl<T: Into<Value>> From<T> for Node {
@@ -729,6 +756,31 @@ mod tests {
                 },
                 "value": null,
             })
+        );
+    }
+
+    #[test]
+    fn components_get_more_props() {
+        let logo = || Element::new("/Logo#Logo");
+        let stored = json!({ "$component": "/Logo#Logo" });
+        let mut view: Node = Element::new("div")
+            .prop("doc", stored)
+            .children([logo(), logo().prop("size", 1)])
+            .into();
+        view.add_props(&mut |component| {
+            let props = json!({ "$component": "a" });
+            (component == "/Logo#Logo").then(|| IndexMap::from([("data".into(), props.into())]))
+        });
+        let data = json!({ "$$component": "a" });
+        assert_eq!(
+            view.as_value(),
+            &json!({ "$component": "div", "props": {
+                "doc": { "$$component": "/Logo#Logo" },
+                "children": [
+                    { "$component": "/Logo#Logo", "props": { "data": data } },
+                    { "$component": "/Logo#Logo", "props": { "size": 1, "data": data } },
+                ],
+            } })
         );
     }
 

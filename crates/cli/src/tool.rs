@@ -16,11 +16,12 @@ use crate::{
 const HELP: &str = "Usage: cargohold <command>
 
 Commands of this tool:
-  new <folder>  Create an app.
-  dev           Build and start the app, and again after every change of its files.
-                Changes the tables in the database to match the config.
-  build         Build the app for a server, with its admin panel.
-  panel         Build the admin panel only, into target/cargohold-panel/dist.
+  new <folder>                 Create an app.
+  port <Payload app> <folder>  Create an app from a Payload app.
+  dev                          Build and start the app, and again after every change of its files.
+                               Changes the tables in the database to match the config.
+  build                        Build the app for a server, with its admin panel.
+  panel                        Build the admin panel only, into target/cargohold-panel/dist.
 
 Every other command runs in the app of this folder:
   cargohold help                List the app's commands.
@@ -188,6 +189,8 @@ fn run(arguments: &[String], panel: Panel) -> Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Some((command, rest)) if command == "new" => new(rest),
+        #[cfg(feature = "port")]
+        Some((command, rest)) if command == "port" => crate::port::port_app(rest),
         Some((command, rest)) if command == "dev" => dev(rest, panel),
         Some((command, [])) if command == "build" => {
             let project = project()?;

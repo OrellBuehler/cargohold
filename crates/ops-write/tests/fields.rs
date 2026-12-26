@@ -3,7 +3,7 @@ mod common;
 use cargohold::{
     Auth, Cms, Collection, CollectionVersions, Config, Create, Document, Duplicate, FieldKind,
     Labels, LocalApi, Locale, Localization, Memory, RequestOptions, UpdateById, User, Value, db,
-    document, json, number, slug, start, text,
+    document, json, number, point, slug, start, text,
 };
 use cargohold_fields::{clear_duplicated_slug, created_by, generate_slug, updated_by};
 use common::{cms, create, run};
@@ -41,6 +41,43 @@ fn a_document_needs_an_id_of_the_right_type() {
         }
         let doc = create(&cms, "posts", document! { "id": "7" }).await;
         assert_eq!(doc["id"], 7);
+    });
+}
+
+#[test]
+fn texts_that_are_no_numbers_leave_a_point_empty() {
+    run(async {
+        let cms = cms([Collection::new("posts").field(point("place"))]).await;
+        for place in [json!([]), json!(["x"]), json!(["x", "y"])] {
+            let doc = create(&cms, "posts", document! { "place": place }).await;
+            assert_eq!(doc["place"], json!([null, null]));
+        }
+        let data = document! { "place": ["x", 3] };
+        let args = Create::new("posts", data).override_access(true);
+        let error = cms.create(args).await.unwrap_err();
+        assert!(error.is("ValidationError"));
+    });
+}
+
+#[test]
+fn an_update_replaces_any_time_of_the_last_change() {
+    run(async {
+        let cms = cms([Collection::new("posts").field(text("title"))]).await;
+        create(&cms, "posts", document! { "title": "a" }).await;
+        for time in [json!("x"), json!([]), json!("2020-01-01T00:00:00.000Z")] {
+            let data = document! { "updatedAt": time.clone() };
+            let args = UpdateById::new("posts", 1, data).override_access(true);
+            let doc = cms.update_by_id(args).await.unwrap();
+            assert_ne!(doc["updatedAt"], time);
+        }
+        for data in [
+            document! { "updatedAt": "x" },
+            document! { "createdAt": "x" },
+        ] {
+            let args = Create::new("posts", data).override_access(true);
+            let error = cms.create(args).await.unwrap_err();
+            assert!(error.is("ValidationError"));
+        }
     });
 }
 

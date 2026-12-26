@@ -697,6 +697,7 @@ impl<'a> Translator<'_, 'a> {
             }
         };
         inner.is_in_callback = false;
+        inner.request = None;
         inner.lent.clear();
         inner.given.clear();
         inner.functions = self.functions.clone();
@@ -723,6 +724,9 @@ impl<'a> Translator<'_, 'a> {
             if !matches!(kind, Given::Date | Given::Json) {
                 inner.lent.insert(name.clone());
                 inner.given.insert(name.clone(), *kind);
+            }
+            if *kind == Given::Request {
+                inner.request = Some(name.clone());
             }
             let mut term = Term::place(&*name, kind.kind());
             if let Some(default) = slot.default {

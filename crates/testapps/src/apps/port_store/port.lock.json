@@ -1,5 +1,5 @@
 {
-  "src/access.rs": {
+  "access.rs": {
     "by_organization": "df092c45",
     "is_admin": "d07485c9",
     "is_admin_field": "aa831601",
@@ -7,7 +7,7 @@
     "is_editor": "146610aa",
     "published_only": "5916fe6b"
   },
-  "src/collections.rs": {
+  "collections.rs": {
     "full_name_after_read": "8fffe6da",
     "memberships": "74e23e42",
     "orders": "05be2a0d",
@@ -16,7 +16,7 @@
     "statuses": "685cde09",
     "users": "f5e0fe13"
   },
-  "src/endpoints.rs": {
+  "endpoints.rs": {
     "cancel": "6dd9e648",
     "cancel_handler": "2414c92b",
     "contact": "e0ac2ae5",
@@ -24,32 +24,31 @@
     "stats": "3ddc9531",
     "stats_handler": "e0498127"
   },
-  "src/hooks/mod.rs": {},
-  "src/hooks/order.rs": {
+  "hooks/mod.rs": {},
+  "hooks/order.rs": {
     "assign_number": "302ff311",
     "check_dates": "72f38aa0",
     "price_order": "55fde284",
     "reduce_stock": "f10bdb84"
   },
-  "src/jobs.rs": {
+  "jobs.rs": {
     "remind_handler": "ff9bb70a"
   },
-  "src/mod.rs": {},
-  "src/payload_config.rs": {
+  "payload_config.rs": {
     "config": "52eb2003",
     "messages": "a87d7767",
     "on_init": "c5192ce5",
     "organizations": "444ded54"
   },
-  "src/utilities/mod.rs": {},
-  "src/utilities/price.rs": {
+  "utilities/mod.rs": {},
+  "utilities/price.rs": {
     "calculate_totals": "61de1b41",
     "tax_rates": "a185ebd7"
   },
-  "src/utilities/roles.rs": {
+  "utilities/roles.rs": {
     "check_role": "aeec69d2"
   },
-  "src/utilities/slug.rs": {
+  "utilities/slug.rs": {
     "replacements": "a364a38c",
     "slug_before_validate": "694711f3",
     "slugify": "41e50498"

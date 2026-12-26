@@ -1,25 +1,25 @@
-use cargohold::{Error, Result, TransformRequestArgs, TransformedRequest};
+use cargohold::{
+    CanTransformArgs, Response, Result, TransformRequestArgs, TransformedRequest, UploadTransformer,
+};
+use http::HeaderName;
+use sha2::{Digest, Sha256};
 
-// Not ported yet: __helpers/shared/proveSourceHashTransformer.ts:19
-//
-// async ({ getSourceFile }) => {
-//   const source = await getSourceFile()
-//   const bytes = Buffer.from(await source.arrayBuffer())
-//   const hash = createHash('sha256').update(bytes).digest('hex')
-//
-//   return {
-//     response: new Response(bytes, {
-//       headers: {
-//         ...Object.fromEntries(source.headers),
-//         'X-Source-Hash': hash,
-//       },
-//       status: source.status,
-//     }),
-//     status: 'complete',
-//   }
-// }
-pub fn handle_request(_: TransformRequestArgs) -> Result<TransformedRequest> {
-    Err(Error::not_implemented(
-        "__helpers/shared/proveSourceHashTransformer.ts:19",
-    ))
+const LIMIT: usize = 64 * 1024 * 1024;
+
+pub fn prove_source_hash_transformer() -> UploadTransformer {
+    UploadTransformer::new("prove-source-hash")
+        .can_transform(|args: CanTransformArgs| args.req.query.contains_key("proveSourceHash"))
+        .handle_request(async |args: TransformRequestArgs| -> Result<_> {
+            let (mut parts, body) = args.source_file.call(()).await?.into_parts();
+            let data = body.collect(LIMIT).await?;
+            let hash = Sha256::digest(&data);
+            let hash: String = hash.iter().map(|byte| format!("{byte:02x}")).collect();
+            let name = HeaderName::from_static("x-source-hash");
+            parts.headers.insert(name, hash.try_into()?);
+            Ok(TransformedRequest {
+                is_complete: true,
+                response: Some(Response::from_parts(parts, data.into())),
+            })
+        })
+        .mime_types(["image/*"])
 }

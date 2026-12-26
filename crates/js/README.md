@@ -118,4 +118,4 @@ They do not write names of time zones, shortened numbers such as `1.2M`, units, 
 - `iso_date` of a date that is not valid gives `undefined`. `toISOString` throws an error.
 - `date_fns::parse_iso` of a value that is not a text gives `NaN`. In JavaScript it throws an error.
 - A request is not shared like in JavaScript. `init_transaction` changes the `req` it gets, so pass that one on.
-- `revalidatePath` and `revalidateTag` belong to the cache of Next.js, which is not part of the server any more. `revalidate_path` and `revalidate_tag` write a line to the log. Replace them with a request to the site if it keeps a cache.
+- `revalidatePath` and `revalidateTag` belong to the cache of Next.js, which is not part of the server any more. `revalidate_path` and `revalidate_tag` tell the website with a request to `REVALIDATE_URL`, [as the port tool's README describes](../port/README.md#a-website-with-nextjs).

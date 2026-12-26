@@ -38,11 +38,17 @@ const BUILDERS: &[&str] = &[
 ];
 
 const FUNCTIONS: &[&str] = &[
+    "console_email",
+    "database_kv",
     "json_response",
     "now_iso",
     "postgres",
     "read_data",
+    "redis_kv",
+    "resend_email",
     "sharp_transformer",
+    "smtp_email",
+    "sqlite",
 ];
 
 pub const JS_FUNCTIONS: &[&str] = &[
@@ -116,7 +122,9 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "read_text",
     "recode",
     "revalidate_path",
+    "revalidate_path_as",
     "revalidate_tag",
+    "revalidate_tag_as",
     "run",
     "run_async",
     "search_params",

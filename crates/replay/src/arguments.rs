@@ -200,6 +200,7 @@ fn request(cms: &Cms, json: &Value) -> Req {
         parts.api = match word("api") {
             Some("REST") => Api::Rest,
             Some("GraphQL") => Api::GraphQL,
+            Some("MCP") => Api::Mcp,
             _ => Api::Local,
         };
         parts.method = word("method")

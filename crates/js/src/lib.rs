@@ -54,7 +54,7 @@ pub use intl::{
     is_known_time_zone,
 };
 pub use listed::{Entities, Listed, list_of};
-pub use next::{revalidate_path, revalidate_tag};
+pub use next::{revalidate_path, revalidate_path_as, revalidate_tag, revalidate_tag_as};
 pub use number::{
     hypot, in_radix, largest, letters_of, nanoid, numbers, parse_float, parse_int, random,
     random_int, random_uuid, sign, smallest, to_fixed, to_int32,
@@ -74,5 +74,5 @@ pub use set::{Map, Set, from_entries};
 pub use slug::Slug;
 pub use transaction::{commit_transaction, init_transaction, kill_transaction};
 pub use uri::{Query, SearchParams, encode_uri_component, escaped_html, search_params};
-pub use view::{Js, View};
+pub use view::{Js, View, is_space};
 pub use when::When;

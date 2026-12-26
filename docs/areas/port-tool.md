@@ -65,7 +65,11 @@ The migrations of Payload's templates and test suites are converted too, and eve
 - A function that changes a value which is also kept in another place is not converted. The copy in Rust would not change with it, and nobody would notice.
 - The app's own plugins run while its config is read, so what they add is ported like the rest. Payload's official ones do not run, because Cargohold has its own.
 - `Promise.allSettled` runs its calls one after the other too, and keeps the errors.
-- `revalidatePath` and `revalidateTag` become a line in the log. They clear a cache of Next.js that the server does not have any more, and a stub would stop every save of the document.
+- `revalidatePath` and `revalidateTag` clear a cache of Next.js that the server does not have any more. So they send a request to the website when `REVALIDATE_URL` is set, after the change is saved, and only write to the log otherwise.
+- `cargohold port` creates a new app for the port. It does not copy the values of `.env`, because `cargohold dev` changes the tables of the database it finds there. The original's folder `src` is left out, so the code is in `src/app/collections` and not in `src/app/src/collections`.
+- The tool reads the app's `.env` files, because a config often needs its variables to load. No value in them that is longer than five characters gets into the code, also when a computed text contains it.
+- `nodemailerAdapter()` without a mail server becomes `console_email()`. In Payload it opens a test account at `ethereal.email` when the server starts.
+- `sqliteAdapter` becomes `sqlite(…)`. `mongooseAdapter` is left to do until MongoDB is on main.
 - Dates are read and changed in the time zone of the server, like in Node.
 - `toLocaleString`, `Intl.NumberFormat` and `Intl.DateTimeFormat` are written again in `cargohold::js`, with a list of 460 KB that a script collects from Node. ICU4X, the library behind `icu_collator`, writes currencies only in an experimental crate and has no options for dates like those of JavaScript. A test compares with Node's answers.
 - `localeCompare` and `Intl.Collator` sort with the same tables from Unicode as Node, from the crate `icu_collator`. Without a language they sort like English, whatever the language of the server is.

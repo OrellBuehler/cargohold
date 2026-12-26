@@ -1,6 +1,7 @@
 use std::io;
 
 use cargohold_contracts::{Error, FieldError, I18n, Result, Upload};
+use http::StatusCode;
 use tracing::error;
 
 use crate::{
@@ -75,6 +76,10 @@ const XML: FileType = FileType {
     mime_type: "application/xml",
 };
 
+pub fn is_box_type(mime_type: &str) -> bool {
+    ISO_MEDIA.contains(&mime_type)
+}
+
 fn allows(mime_type: &str, allowed: &[String]) -> bool {
     allowed.is_empty()
         || allowed
@@ -100,48 +105,121 @@ fn is_pdf(content: &Content) -> io::Result<bool> {
     Ok(has(b"%%EOF") && has(b"xref"))
 }
 
-fn has_valid_boxes(content: &Content) -> io::Result<bool> {
-    let size = content.size();
-    if size < 24 {
-        return Ok(false);
+pub struct Boxes {
+    is_valid: bool,
+    left: usize,
+    position: u64,
+    size: u64,
+}
+
+impl Boxes {
+    pub fn new(size: u64) -> Self {
+        Self {
+            is_valid: size >= 24,
+            left: BOX_LIMIT,
+            position: 0,
+            size,
+        }
     }
-    let mut position = 0;
-    for _ in 0..BOX_LIMIT {
-        if position == size {
-            return Ok(true);
+
+    pub fn next_header(&self) -> std::result::Result<(u64, u64), bool> {
+        let rest = self.size - self.position;
+        match self.is_valid && rest > 0 && self.left > 0 {
+            true => Ok((self.position, rest.min(16))),
+            false => Err(self.is_valid && rest == 0),
         }
-        let left = size - position;
-        let header = content.read(position, 16)?;
-        if header.len() < 8 {
-            return Ok(false);
+    }
+
+    pub fn read(&mut self, header: &[u8]) {
+        self.left -= 1;
+        match self.next_box(header) {
+            Some(size) => self.position += size,
+            None => self.is_valid = false,
         }
+    }
+
+    fn next_box(&self, header: &[u8]) -> Option<u64> {
+        let rest = self.size - self.position;
         let number = |bytes: &[u8]| {
             bytes
                 .iter()
                 .fold(0, |number, byte| number << 8 | u64::from(*byte))
         };
+        let name = header.get(4..8)?;
         let short = number(&header[..4]);
-        let (box_size, header_size) = match short {
-            0 => (left, 8),
-            1 if header.len() < 16 => return Ok(false),
-            1 => (number(&header[8..]), 16),
+        let (size, header_size) = match short {
+            0 => (rest, 8),
+            1 => (number(header.get(8..16)?), 16),
             short => (short, 8),
         };
-        if box_size < header_size || box_size > left {
-            return Ok(false);
+        if size < header_size || size > rest {
+            return None;
         }
-        if position == 0 {
-            let brands = box_size - header_size;
-            let is_type = &header[4..8] == b"ftyp";
-            if is_type && (short == 0 || brands < 8 || brands % 4 != 0 || box_size == size)
-                || !is_type && !FIRST_BOXES.contains(&&header[4..8])
+        if self.position == 0 {
+            let brands = size - header_size;
+            let is_type = name == b"ftyp";
+            if is_type && (short == 0 || brands < 8 || brands % 4 != 0 || size == self.size)
+                || !is_type && !FIRST_BOXES.contains(&name)
             {
-                return Ok(false);
+                return None;
             }
         }
-        position += box_size;
+        Some(size)
     }
-    Ok(position == size)
+}
+
+fn has_valid_boxes(content: &Content) -> io::Result<bool> {
+    let mut boxes = Boxes::new(content.size());
+    loop {
+        match boxes.next_header() {
+            Ok((start, length)) => boxes.read(&content.read(start, length as usize)?),
+            Err(is_valid) => return Ok(is_valid),
+        }
+    }
+}
+
+pub fn check_name(upload: &Upload, name: &str, mime_type: &str) -> Result<()> {
+    let is_allowed = match upload.mime_types.is_empty() {
+        true => !is_restricted(name, mime_type)?,
+        false => allows(mime_type, &upload.mime_types),
+    };
+    if is_allowed {
+        return Ok(());
+    }
+    let message = format!("File type '{mime_type}' is not allowed.");
+    Err(invalid_file(message))
+}
+
+fn is_mime_type(mime_type: &str) -> bool {
+    let is_token = |token: &str| {
+        let is_allowed =
+            |char: char| char.is_ascii_alphanumeric() || "!#$%&'*+.^`|~_-".contains(char);
+        !token.is_empty() && token.chars().all(is_allowed)
+    };
+    let mut parts = mime_type.split(';');
+    let essence = parts.next().and_then(|essence| essence.split_once('/'));
+    mime_type.trim() == mime_type
+        && !mime_type.contains(|char: char| char.is_ascii_control())
+        && essence.is_some_and(|(kind, name)| is_token(kind) && is_token(name))
+        && parts.all(|parameter| !parameter.trim().is_empty())
+}
+
+pub(crate) fn check_client_upload(upload: &Upload, name: &str, mime_type: &str) -> Result<()> {
+    let refuse = |message: &str| Err(Error::api(message, StatusCode::BAD_REQUEST));
+    if !safe_name(name, None).is_ok_and(|name| !name.trim().is_empty()) {
+        return refuse("A valid filename is required for client uploads.");
+    }
+    let is_free = upload.allow_restricted_file_types;
+    if mime_type.is_empty() && is_free {
+        return Ok(());
+    }
+    if !is_mime_type(mime_type) {
+        return refuse("A valid MIME type is required for client uploads.");
+    }
+    if !is_free && (is_svg(name, mime_type)? || is_xml(name, mime_type)?) {
+        return refuse("SVG and XML files must be uploaded through Payload.");
+    }
+    Ok(())
 }
 
 pub fn check(
@@ -149,6 +227,16 @@ pub fn check(
     content: &Content,
     name: &str,
     mime_type: &str,
+) -> Result<Option<FileType>> {
+    check_with_boxes(upload, content, name, mime_type, None)
+}
+
+pub fn check_with_boxes(
+    upload: &Upload,
+    content: &Content,
+    name: &str,
+    mime_type: &str,
+    are_boxes_valid: Option<bool>,
 ) -> Result<Option<FileType>> {
     let mut errors = Vec::new();
     let mut detected = detect(content)?;
@@ -166,8 +254,8 @@ pub fn check(
         }
     }
     let detected_type = detected.map(|file_type| file_type.mime_type);
-    if detected_type.is_some_and(|mime_type| ISO_MEDIA.contains(&mime_type))
-        && !has_valid_boxes(content)?
+    if detected_type.is_some_and(is_box_type)
+        && !are_boxes_valid.map_or_else(|| has_valid_boxes(content), Ok)?
     {
         errors.push("Invalid or corrupted ISO base media file.".into());
     }
@@ -265,6 +353,39 @@ mod tests {
             ),
             "Invalid PDF file."
         );
+    }
+
+    #[test]
+    fn files_uploaded_from_the_browser_need_a_valid_name_and_type() {
+        let refusal = |name: &str, mime_type: &str, allow_restricted_file_types: bool| {
+            let upload = Upload {
+                allow_restricted_file_types,
+                ..Upload::default()
+            };
+            let result = check_client_upload(&upload, name, mime_type);
+            result.err().map(|error| error.message.clone())
+        };
+        let name = "A valid filename is required for client uploads.";
+        let mime_type = "A valid MIME type is required for client uploads.";
+        let svg = "SVG and XML files must be uploaded through Payload.";
+        assert_eq!(refusal("a.mp4", "video/mp4; codecs=avc1", false), None);
+        assert_eq!(refusal("..", "video/mp4", false).unwrap(), name);
+        assert_eq!(refusal(" ", "video/mp4", false).unwrap(), name);
+        for wrong in [
+            "",
+            " video/mp4",
+            "video",
+            "video/",
+            "a/b;",
+            "a/b\n",
+            "a b/c",
+        ] {
+            assert_eq!(refusal("a.mp4", wrong, false).unwrap(), mime_type);
+        }
+        assert_eq!(refusal("a.mp4", "", true), None);
+        assert_eq!(refusal("a.svg", "video/mp4", false).unwrap(), svg);
+        assert_eq!(refusal("a.txt", "text/xml", false).unwrap(), svg);
+        assert_eq!(refusal("a.svg", "image/svg+xml", true), None);
     }
 
     #[test]

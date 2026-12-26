@@ -302,8 +302,13 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
             .cloned()
             .partition(|item| kept.contains(&item.name));
         let (by_hand, written) = (joined(&by_hand), joined(&written));
-        new.uses
-            .retain(&|name| is_trait_used(name, &written).unwrap_or(true));
+        let known = old.uses.names();
+        let used_in_written = used_names(&written);
+        new.uses.retain(&|name| {
+            let is_known = known.iter().any(|own| own == name);
+            is_trait_used(name, &written)
+                .unwrap_or_else(|| !is_known || used_in_written.contains(name))
+        });
         let keep = |name: &str| {
             if name == "LocalApi" && may_call_local_api(&by_hand) {
                 return true;
@@ -465,6 +470,24 @@ fn banner() {
 
 fn picked() {
     near(code::pick())
+}
+";
+        assert_eq!(merge(new, Some(edited), &lock, &[]).text, edited);
+    }
+
+    #[test]
+    fn a_function_is_not_imported_with_its_module() {
+        let new = "use crate::app::shared::prove;
+
+fn config() {
+    prove::handle()
+}
+";
+        let lock = merge(new, None, &Hashes::new(), &[]).hashes;
+        let edited = "use crate::app::shared::prove::prove;
+
+fn config() {
+    prove()
 }
 ";
         assert_eq!(merge(new, Some(edited), &lock, &[]).text, edited);

@@ -1,5 +1,5 @@
 use cargohold::{
-    AccessArgs, BeforeChangeArgs, Collection, Document, Error, Result, Upload, document,
+    AccessArgs, BeforeChangeArgs, Collection, Document, Upload, document,
     js::{Header, Js},
     text,
 };
@@ -23,17 +23,6 @@ pub fn videos() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: storage-s3/upload-sessions/collections/Videos.ts:15
-//
-// async ({ data }) => {
-//   if (data?.title === slowSaveTitle) {
-//     await waitWhileSaveIsHeld()
-//   }
-//
-//   return data
-// }
-pub fn videos_before_change(_: BeforeChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "storage-s3/upload-sessions/collections/Videos.ts:15",
-    ))
+pub fn videos_before_change(_: BeforeChangeArgs) -> Option<Document> {
+    None
 }

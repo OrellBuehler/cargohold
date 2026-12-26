@@ -926,7 +926,7 @@
     "posts_collection": "e4adbc84"
   },
   "email/config.rs": {
-    "config": "cac81b7d"
+    "config": "03f62d55"
   },
   "email/globals/menu.rs": {
     "menu_global": "0b40be43"
@@ -934,11 +934,11 @@
   "email/globals/mod.rs": {},
   "email/mod.rs": {},
   "email_nodemailer/config.rs": {
-    "config": "ff77ef7e"
+    "config": "d63a4bcb"
   },
   "email_nodemailer/mod.rs": {},
   "email_resend/config.rs": {
-    "config": "abad56df"
+    "config": "53de0122"
   },
   "email_resend/mod.rs": {},
   "embed/config.rs": {
@@ -1559,7 +1559,7 @@
   },
   "helpers/shared/mod.rs": {},
   "helpers/shared/prove_source_hash_transformer.rs": {
-    "handle_request": "6239aa28"
+    "handle_request": "removed"
   },
   "hierarchy/automatic_contents_config.rs": {
     "config": "192a1dae"
@@ -2786,7 +2786,7 @@
     "simple": "880e94a0"
   },
   "queues/config_crash_worker.rs": {
-    "config": "c53adc57",
+    "config": "77bf4459",
     "posts": "0f752062",
     "simple": "880e94a0",
     "update_post_json_workflow_handler": "a42f14c1"
@@ -3094,14 +3094,14 @@
     "media_video_allow_list": "44171568",
     "media_with_doc_prefix": "90961748",
     "media_with_prefix": "8213043d",
-    "transform_file": "2b41104b",
-    "transform_file_2": "47411ce6",
-    "transform_file_3": "2ea01986"
+    "transform_file": "removed",
+    "transform_file_2": "removed",
+    "transform_file_3": "removed"
   },
   "storage_azure/client_uploads/mod.rs": {},
   "storage_azure/client_uploads/ranged_poster_transformer.rs": {
-    "init": "9bb531f5",
-    "transform_variant": "6c996bf2"
+    "init": "removed",
+    "transform_variant": "removed"
   },
   "storage_azure/collections/media.rs": {
     "media": "5858c057",

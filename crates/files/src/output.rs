@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 
 use bytes::Bytes;
 use cargohold_contracts::{
-    Document, DocumentExt, File, FileContent, FileToSave, Id, ImageNameArgs, ImageSize, Req,
-    Result, SanitizedCollection, Upload, Value, db, document, field,
+    Document, DocumentExt, File, FileContent, FileRole, FileToSave, Id, ImageNameArgs, ImageSize,
+    ProviderOriginal, Req, Result, SanitizedCollection, Upload, Value, db, document, field,
 };
 
 use crate::{
@@ -15,12 +15,40 @@ use crate::{
     names::{can_resize, extension, extension_of_type, is_image, next_name, parts, safe_name},
     plan::Planner,
     probe::{Dimensions, dimensions},
+    received::provider_reference,
     run::{Transformed, VariantResult},
     serve::with_filename,
-    stored::{file_url, is_built_on_request},
+    sessions::is_reserved,
+    signed::uuid,
+    stored::{api_path, file_url, is_built_on_request, is_managed},
     svg::inspect,
     variants::{hook_owners, owners},
 };
+
+pub struct Storage {
+    pub can_store_original: bool,
+    pub is_managed: bool,
+    pub provider_original: Option<ProviderOriginal>,
+    pub stages_files: bool,
+}
+
+impl Storage {
+    pub fn of(upload: &Upload, file: Option<&File>) -> Self {
+        let is_managed = upload.file_store.is_some();
+        let is_at_provider = file.is_some_and(|file| provider_reference(file).is_some());
+        let provider_original = file.and_then(|file| file.provider_original.clone());
+        let provider_original = provider_original.filter(|_| upload.adapter.is_some());
+        let stages_files = is_managed && !is_at_provider;
+        Self {
+            can_store_original: !upload.disable_local_storage
+                || stages_files
+                || provider_original.is_some(),
+            is_managed,
+            provider_original,
+            stages_files,
+        }
+    }
+}
 
 pub struct Output<'a> {
     pub current: &'a Document,
@@ -34,6 +62,7 @@ pub struct Output<'a> {
     pub planner: Planner<'a>,
     pub prefix: Option<String>,
     pub retained: Option<&'a Document>,
+    pub storage: Storage,
     pub transformed: Option<Transformed>,
     pub transforms: &'a Value,
     pub upload: &'a Upload,
@@ -52,6 +81,7 @@ struct Description {
 }
 
 struct Planned {
+    identity: Document,
     names: HashSet<String>,
     variants: HashMap<String, Bytes>,
 }
@@ -65,7 +95,7 @@ pub struct Names<'a> {
 }
 
 impl Names<'_> {
-    async fn is_taken(&self, name: &str, checks_folder: bool) -> Result<bool> {
+    pub async fn is_taken(&self, name: &str, checks_folder: bool) -> Result<bool> {
         let mut filter = with_filename(self.collection, name);
         let mut fields = self.collection.fields.iter();
         if let Some(prefix) = self.prefix
@@ -98,7 +128,9 @@ impl Names<'_> {
         can_use: impl Fn(&str) -> bool,
     ) -> Result<String> {
         loop {
-            while self.is_taken(&name, checks_folder).await? {
+            while self.is_taken(&name, checks_folder).await?
+                || is_reserved(self.req, &self.collection.slug, &name).await?
+            {
                 name = next_name(&name);
             }
             if can_use(&name) {
@@ -146,6 +178,21 @@ impl Names<'_> {
         }
         Ok(entries)
     }
+}
+
+fn object_key_of(key: Option<String>) -> Document {
+    Document::from_iter(key.map(|key| ("_objectKey".to_owned(), Value::from(key))))
+}
+
+fn prefix_of(original: &ProviderOriginal) -> Document {
+    let prefix = original.prefix.clone();
+    Document::from_iter(prefix.map(|prefix| ("prefix".to_owned(), Value::from(prefix))))
+}
+
+fn identity_of(original: &ProviderOriginal) -> Document {
+    let mut identity = object_key_of(original.object_key.clone());
+    identity.extend(prefix_of(original));
+    identity
 }
 
 async fn read_all(file: &File) -> Result<Bytes> {
@@ -249,9 +296,20 @@ impl Output<'_> {
         let upload = self.upload;
         let is_local = !upload.disable_local_storage;
         let prefix = self.prefix.clone();
+        let Storage {
+            can_store_original,
+            is_managed: has_file_store,
+            stages_files,
+            ..
+        } = self.storage;
+        let provider_original = self.storage.provider_original.take();
+        let own_id = self.planner.document_id.clone();
+        let own_id = own_id
+            .filter(|_| has_file_store)
+            .and_then(|id| Id::from_value(&id));
         let names = Names {
             collection,
-            own_id: None,
+            own_id: own_id.as_ref(),
             prefix: prefix.as_deref(),
             req,
             upload,
@@ -328,53 +386,88 @@ impl Output<'_> {
         set_size(&mut data, described.size);
         let filename = match reused.and_then(|original| original.text("filename")) {
             Some(name) => name.into(),
-            None if !self.overwrites || is_local => {
+            None if !self.overwrites || is_local || stages_files && self.retained.is_some() => {
                 names.free(described.name, true, |_| true).await?
             }
             None => described.name,
         };
         data.insert("filename".into(), filename.as_str().into());
-        if let Some(original) = reused {
-            data.extend(copy(original, &["_objectKey", "prefix", "url"]));
+        let has_generated = bytes.is_some() || variants.iter().any(|one| one.file.is_some());
+        let object_key = match has_file_store
+            && (stages_files || provider_original.is_some() && has_generated)
+        {
+            true => Some(uuid()?),
+            false => None,
+        };
+        let provider_main = provider_original.as_ref().filter(|_| bytes.is_none());
+        match (reused, provider_main) {
+            (Some(original), _) => {
+                data.extend(copy(original, &["_objectKey", "prefix", "url"]));
+            }
+            (None, Some(original)) => data.extend(identity_of(original)),
+            (None, None) => data.extend(object_key_of(object_key.clone())),
         }
 
         let mut files = Vec::new();
-        if is_local {
-            let original = match self.retained {
-                Some(original) => original.clone(),
-                None => {
-                    let is_other = |name: &str| name != filename;
-                    let name = match &bytes {
+        if can_store_original {
+            let original = match (self.retained, &provider_original) {
+                (Some(original), _) => original.clone(),
+                (None, Some(original)) => {
+                    let details = self.describe_original(&original.filename);
+                    let mut details = details.await?;
+                    details.extend(identity_of(original));
+                    details
+                }
+                (None, None) => {
+                    let is_other = |name: &str| object_key.is_some() || name != filename;
+                    let (name, key) = match &bytes {
                         Some(_) => {
                             let name = safe_name(&self.file.name, None)?;
                             let name = names.free(name, true, is_other).await?;
-                            let data = read_all(&self.file).await?;
-                            files.push(FileToSave::new(name.as_str(), data));
-                            name
+                            let mut file =
+                                FileToSave::new(name.as_str(), read_all(&self.file).await?);
+                            file.role = Some(FileRole::Original);
+                            files.push(file);
+                            let key = object_key.as_ref().map(|_| uuid()).transpose()?;
+                            (name, key)
                         }
-                        None => filename.clone(),
+                        None => (filename.clone(), object_key.clone()),
                     };
-                    self.describe_original(&name).await?
+                    let mut details = self.describe_original(&name).await?;
+                    details.extend(object_key_of(key));
+                    details
                 }
             };
+            if provider_main.is_some() {
+                data.extend(copy(&original, &["filename"]));
+            }
             data.insert("original".into(), original.into());
         }
 
         let mut own_file = None;
-        if let Some(bytes) = bytes {
-            files.push(FileToSave::new(filename.as_str(), bytes.clone()));
-            own_file = Some(self.with_data(bytes));
-        } else if reused.is_none() {
-            match temp_path(&self.file) {
-                Some(path) if is_local => files.push(FileToSave {
-                    filename: filename.clone(),
-                    role: None,
-                    content: FileContent::Path(path.into()),
+        let mut save = |content: FileContent| {
+            files.push(FileToSave {
+                filename: filename.clone(),
+                role: Some(match self.is_applied_at_request {
+                    true => FileRole::Original,
+                    false => FileRole::Default,
                 }),
+                content,
+            });
+        };
+        if let Some(bytes) = bytes {
+            save(FileContent::Bytes(bytes.clone()));
+            own_file = Some(File {
+                upload_reference: None,
+                ..self.with_data(bytes)
+            });
+        } else if reused.is_none() && provider_main.is_none() {
+            match temp_path(&self.file) {
+                Some(path) if is_local || stages_files => save(FileContent::Path(path.into())),
                 Some(_) => {}
                 None if is_complete(&self.file) => {
                     let bytes = self.file.data.clone();
-                    files.push(FileToSave::new(filename.as_str(), bytes.clone()));
+                    save(FileContent::Bytes(bytes.clone()));
                     own_file = Some(self.with_data(bytes));
                 }
                 None => {}
@@ -383,7 +476,14 @@ impl Output<'_> {
 
         let mut entries = Document::new();
         if !variants.is_empty() {
+            let prefix = match &provider_original {
+                Some(original) => prefix_of(original),
+                None => copy(self.current, &["prefix"]),
+            };
+            let mut identity = object_key_of(object_key);
+            identity.extend(prefix);
             let mut planned = Planned {
+                identity,
                 names: kept.values().filter_map(filename_of).collect(),
                 variants: HashMap::new(),
             };
@@ -419,6 +519,13 @@ impl Output<'_> {
         if let Some(original) = &original {
             self.add_variants_at_request(&names, original, &owners_run, &mut data)
                 .await?;
+        } else if is_managed(self.current) {
+            let identity = ["_objectKey", "prefix", "url"];
+            let details = ["filename", "filesize", "height", "mimeType", "width"];
+            let names = identity.into_iter().chain(details);
+            let none: Document = names.map(|name| (name.into(), Value::Null)).collect();
+            data.insert("original".into(), none.into());
+            data.insert("_objectKey".into(), Value::Null);
         }
         Ok(Built {
             data,
@@ -432,7 +539,7 @@ impl Output<'_> {
             collection, req, ..
         } = &self.planner;
         let file = &self.file;
-        let url = file_url(&req.cms.config.routes.api, &collection.slug, name, false);
+        let url = file_url(&api_path(&req.cms.config), &collection.slug, name, false);
         let mut original = document! {
             "filename": name, "filesize": file.size, "mimeType": file.mimetype, "url": url,
         };
@@ -469,17 +576,16 @@ impl Output<'_> {
         if stored.is_some_and(is_built_on_request) {
             entry.insert("_stored".into(), Value::Null);
         }
-        let prefix = copy(self.current, &["prefix"]);
         let Some(file) = variant.file else {
             if stored.is_some() {
-                entry.extend(prefix);
+                entry.extend(planned.identity.clone());
             }
             for name in ["filename", "filesize", "height", "mimeType", "url", "width"] {
                 entry.insert(name.into(), Value::Null);
             }
             return Ok(entry);
         };
-        entry.extend(prefix);
+        entry.extend(planned.identity.clone());
 
         let data = read_all(&file).await?;
         let main_type = main_type.to_owned();
@@ -542,9 +648,10 @@ impl Output<'_> {
         };
         let can_use =
             |name: &str| !planned.names.contains(name) || planned.variants.get(name) == Some(&data);
-        let name = match self.upload.disable_local_storage {
-            false => names.free(name, true, can_use).await?,
-            true => {
+        let is_local = !self.upload.disable_local_storage;
+        let name = match is_local || self.storage.stages_files {
+            true => names.free(name, is_local, can_use).await?,
+            false => {
                 let mut name = name;
                 while !can_use(&name) {
                     name = next_name(&name);
@@ -563,7 +670,11 @@ impl Output<'_> {
         planned.names.insert(name.clone());
         if !planned.variants.contains_key(&name) {
             planned.variants.insert(name.clone(), data.clone());
-            files.push(FileToSave::new(name, data));
+            files.push(FileToSave {
+                filename: name,
+                role: Some(FileRole::Variant(variant.name)),
+                content: FileContent::Bytes(data),
+            });
         }
         Ok(entry)
     }

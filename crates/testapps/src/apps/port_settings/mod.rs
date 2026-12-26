@@ -4,4 +4,5 @@
     clippy::needless_bool
 )]
 
-pub mod src;
+pub mod collections;
+pub mod payload_config;

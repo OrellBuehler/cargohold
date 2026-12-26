@@ -1,7 +1,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::Command,
 };
 
@@ -24,6 +24,8 @@ pub struct Graph {
     pub configs: Vec<Loaded>,
     #[serde(default)]
     pub decisions: BTreeSet<SiteId>,
+    #[serde(default)]
+    pub environment: Vec<(String, String)>,
     pub nodes: Vec<Node>,
     pub used: usize,
     #[serde(default)]
@@ -106,6 +108,7 @@ pub enum NodeKind {
 struct Input<'a> {
     entries: &'a [PathBuf],
     files: BTreeMap<String, String>,
+    root: &'a Path,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -115,20 +118,46 @@ pub enum Item<'g> {
     Node(NodeIndex, &'g Node),
 }
 
+const MAX_COMMON: usize = 5;
 const MAX_DEPTH: usize = 20;
 
 impl Graph {
-    pub fn read(entries: &[PathBuf], files: BTreeMap<String, String>) -> Result<Self> {
+    pub fn holds_environment(&self, value: &Value) -> bool {
+        match value {
+            Value::Array(items) => items.iter().any(|item| self.holds_environment(item)),
+            Value::Object(object) => object.values().any(|item| self.holds_environment(item)),
+            Value::String(text) => self
+                .environment
+                .iter()
+                .any(|(_, own)| own.len() > MAX_COMMON && text.contains(own)),
+            _ => false,
+        }
+    }
+
+    pub fn read(
+        root: &Path,
+        entries: &[PathBuf],
+        files: BTreeMap<String, String>,
+        start: &Path,
+    ) -> Result<Self> {
         let folder = std::env::temp_dir().join(format!("cargohold-port-{}", std::process::id()));
         fs::create_dir_all(&folder)?;
         let reader = folder.join("read.mjs");
         let input = folder.join("input.json");
         let output = folder.join("output.json");
         fs::write(&reader, READER)?;
-        fs::write(&input, serde_json::to_vec(&Input { entries, files })?)?;
+        fs::write(
+            &input,
+            serde_json::to_vec(&Input {
+                entries,
+                files,
+                root,
+            })?,
+        )?;
         let status = Command::new("node")
             .args(["--no-deprecation", "--max-old-space-size=4096"])
             .args([&reader, &input, &output])
+            .current_dir(start)
             .status()
             .map_err(|error| format!("Node could not be started: {error}"))?;
         let graph = fs::read(&output);

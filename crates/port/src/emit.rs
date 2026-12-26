@@ -18,7 +18,7 @@ use crate::{
     components::relative,
     graph::{Graph, Item, Node, NodeIndex, NodeKind, Plugin},
     json::key,
-    migrations::{self, Migrations},
+    migrations::Migrations,
     module::{Definition, Module},
     packages::{Packages, packages},
     project::{FileId, Project, Resolved, Site, SiteId},
@@ -26,8 +26,8 @@ use crate::{
     shapes::{
         self, BLOCK_SHAPE, COLLECTION_SHAPE, CONFIG, DB_NAME, DEFAULT_VALUE, FIELD, FILTER_BLOCKS,
         FILTER_OPTIONS, FILTER_SELECT, GLOBAL_SHAPE, JSON_SCHEMA, JSON_SCHEMA_OPTIONS, Kind, LABEL,
-        PLUGIN, POOL, POSTGRES, Prop, SHARP, SHARP_COLLECTION, Shape, Signature, TIMEZONE,
-        UPLOAD_TRANSFORMER, WITH_METADATA,
+        PLUGIN, Prop, SHARP, SHARP_COLLECTION, Shape, Signature, TIMEZONE, UPLOAD_TRANSFORMER,
+        WITH_METADATA,
     },
     translate::{Constant, Helper, constants, mentions, replaced, translate},
 };
@@ -159,6 +159,7 @@ pub struct Counts {
     pub converted_short_functions: usize,
 }
 
+mod adapters;
 mod editor;
 mod environment;
 
@@ -206,7 +207,7 @@ pub struct Emitter<'e, 'a> {
     reason: Option<String>,
     chosen: Vec<(SiteId, bool)>,
     settled: HashSet<SiteId>,
-    variables: Vec<String>,
+    variables: HashSet<String>,
 }
 
 struct Shared {
@@ -282,7 +283,11 @@ impl<'e, 'a> Emitter<'e, 'a> {
             reason: None,
             chosen: Vec::new(),
             settled: HashSet::new(),
-            variables: project.known_values(),
+            variables: project
+                .variables()
+                .into_keys()
+                .filter(|name| name != closure::NODE_ENV)
+                .collect(),
         }
     }
 
@@ -340,7 +345,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
     }
 
     fn module_of(&mut self, file: FileId) -> ModuleId {
-        let path = module_path(&self.project.files[file].name);
+        let path = module_path(self.project.name_of(file));
         self.module(path)
     }
 
@@ -487,7 +492,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
             }
             Given::Choice(site) => {
                 self.choose(scope, site, parent, path, out, |this, value, out| {
-                    if value.is_object() || this.fits(&prop.kind, value) {
+                    let is_given = !value.is_null() || takes_null(&prop.kind);
+                    if value.is_object() || is_given && this.fits(&prop.kind, value) {
                         this.set(scope, prop, value, parent, path, out);
                     }
                 });
@@ -534,6 +540,12 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 }
             }
             Kind::Database => self.database(scope, item, parent, path, out),
+            Kind::Email => self.email(scope, item, parent, path, out),
+            Kind::KeyValue => self.key_value(scope, item, parent, path, out),
+            Kind::SmtpLogin => self.smtp_login(scope, item, path, out),
+            Kind::SmtpOptions => self.smtp(scope, item, path, out),
+            Kind::SmtpService => self.smtp_service(scope, item, parent, path, out),
+            Kind::SmtpTransport => self.smtp_transport(scope, item, parent, path, out),
             Kind::Flag => match item {
                 Value::Bool(true) => set(String::new()),
                 Value::Bool(false) | Value::Null => {}
@@ -1019,36 +1031,55 @@ impl<'e, 'a> Emitter<'e, 'a> {
         let mut out = String::from(shape.name);
         if matches!(shape.name, "CollectionAccess" | "GlobalAccess") {
             out.push_str("::default()");
-        } else if shape.name == "lexical_admin" {
-            out.push_str("()");
         } else {
             let arguments: Vec<String> = shape
                 .new
                 .iter()
                 .map(|(name, kind)| {
-                    let item = self.graph.get(value, name).unwrap_or(&Value::Null);
-                    match self.environment(kind, value, name, item) {
-                        Given::Code(code) => return code,
-                        Given::Optional(code) => return format!("{code}.unwrap_or_default()"),
-                        _ => {}
-                    }
-                    match self.fits(kind, item) {
-                        true => match kind {
-                            Kind::List(_) => self.exact(scope, kind, item, name, path),
-                            _ => self.argument(scope, kind, item, name, path),
-                        },
-                        false => None,
-                    }
-                    .unwrap_or_else(|| "\"\"".into())
+                    let argument = self.positional(scope, kind, value, name, path);
+                    argument.unwrap_or_else(|| "\"\"".into())
                 })
                 .collect();
-            out.push_str(&format!("::new({})", arguments.join(", ")));
+            let arguments = arguments.join(", ");
+            out.push_str(&match shape.name.starts_with(char::is_lowercase) {
+                true => format!("({arguments})"),
+                false => format!("::new({arguments})"),
+            });
         }
         let length = out.len();
         let skip: Vec<&str> = shape.new.iter().map(|(name, _)| *name).collect();
         self.setters(scope, shape.props, value, path, &skip, &mut out);
         let is_plain = out.len() == length;
         Some((out, is_plain))
+    }
+
+    fn positional(
+        &mut self,
+        scope: &Scope,
+        kind: &'static Kind,
+        parent: &'e Value,
+        name: &str,
+        path: &str,
+    ) -> Option<String> {
+        let item = self.graph.get(parent, name).unwrap_or(&Value::Null);
+        match self.environment(kind, parent, name, item) {
+            Given::Code(code) => return Some(code),
+            Given::Optional(code) => {
+                let variable = code.strip_suffix(".ok()").unwrap_or(&code);
+                return Some(format!("{variable}.unwrap_or_default()"));
+            }
+            Given::Unclear => {
+                self.leave_unclear(scope, parent, &join(path, name), name);
+                return None;
+            }
+            Given::Kept => self.leave_kept(scope, parent, &join(path, name), name),
+            Given::Choice(_) | Given::Unused => {}
+        }
+        match kind {
+            _ if !self.fits(kind, item) => None,
+            Kind::List(_) => self.exact(scope, kind, item, name, path),
+            _ => self.argument(scope, kind, item, name, path),
+        }
     }
 
     fn literal(
@@ -1304,183 +1335,6 @@ impl<'e, 'a> Emitter<'e, 'a> {
         format!("[{}]", texts.join(", "))
     }
 
-    fn database(
-        &mut self,
-        scope: &Scope,
-        item: &'e Value,
-        parent: &'e Value,
-        path: &str,
-        out: &mut String,
-    ) {
-        let call = match self.graph.item(item) {
-            Item::Node(_, node) => node.call.as_ref(),
-            _ => None,
-        };
-        let adapter = call.map(|call| self.callee(call.site));
-        let environment = match adapter.as_deref() {
-            Some("postgresAdapter") => "DATABASE_URL",
-            Some("vercelPostgresAdapter") => "POSTGRES_URL",
-            _ => return self.leave(scope, parent, path, "db", "has no counterpart yet"),
-        };
-        let options = call.and_then(|call| call.args.first()).unwrap_or(item);
-        let pool = self.graph.get(options, "pool").unwrap_or(item);
-        let url = match self.property(pool, "connectionString") {
-            Some((file, _, expression)) => closure::address(self.project, file, expression),
-            None => Some(closure::variable_or_empty(environment)),
-        };
-        let Some(url) = url else {
-            let reason = "depends on environment variables";
-            return self.leave(scope, pool, "db.pool", "connectionString", reason);
-        };
-        let mut database = format!("postgres({url})");
-        self.setters(
-            scope,
-            POOL,
-            pool,
-            path,
-            &["connectionString"],
-            &mut database,
-        );
-        let skip = [
-            "afterSchemaInit",
-            "beforeSchemaInit",
-            "generateSchemaOutputFile",
-            "logger",
-            "migrationDir",
-            "pg",
-            "pool",
-            "prodMigrations",
-            "query",
-            "readReplicas",
-        ];
-        self.setters(scope, POSTGRES, options, path, &skip, &mut database);
-        self.replicas(scope, options, path, &mut database);
-        self.operator_handlers(scope, options, path, &mut database);
-        for (name, reason) in [
-            ("afterSchemaInit", "changes tables, use `after_schema_init`"),
-            (
-                "beforeSchemaInit",
-                "changes tables, use `after_schema_init`",
-            ),
-            ("logger", "is `LOG_LEVEL=trace` now"),
-        ] {
-            let is_empty = |value: &Value| {
-                value.is_null()
-                    || value == &Value::Bool(false)
-                    || self.graph.array(value).is_some_and(<[Value]>::is_empty)
-            };
-            if self
-                .graph
-                .get(options, name)
-                .is_some_and(|value| !is_empty(value))
-            {
-                self.leave(scope, options, path, name, reason);
-            }
-        }
-        self.migrate(scope, options, path, &mut database);
-        out.push_str(&format!("\n.db({database})"));
-    }
-
-    fn replicas(&mut self, scope: &Scope, options: &'e Value, path: &str, out: &mut String) {
-        let name = "readReplicas";
-        if self.graph.get(options, name).is_none_or(Value::is_null) {
-            return;
-        }
-        let urls: Option<Vec<String>> = match self.property(options, name) {
-            Some((file, _, expression)) => match expression.get_inner_expression() {
-                Expression::ArrayExpression(urls) => urls
-                    .elements
-                    .iter()
-                    .map(|url| closure::address(self.project, file, url.as_expression()?))
-                    .collect(),
-                _ => None,
-            },
-            None => None,
-        };
-        let Some(urls) = urls else {
-            return self.leave(
-                scope,
-                options,
-                path,
-                name,
-                "depends on environment variables",
-            );
-        };
-        for url in urls {
-            out.push_str(&format!("\n.read_replica({url})"));
-        }
-    }
-
-    fn operator_handlers(
-        &mut self,
-        scope: &Scope,
-        options: &'e Value,
-        path: &str,
-        out: &mut String,
-    ) {
-        let Some(query) = self.graph.get(options, "query") else {
-            return;
-        };
-        let handlers = self.graph.get(query, "operatorHandlers");
-        for handler in handlers
-            .and_then(|list| self.graph.array(list))
-            .into_iter()
-            .flatten()
-        {
-            let call = match self.graph.item(handler) {
-                Item::Node(_, node) => node.call.as_ref(),
-                _ => None,
-            };
-            match call.map(|call| self.callee(call.site)).as_deref() {
-                Some("postgresUnaccent") => {
-                    out.push_str("\n.operator_handler(postgres_unaccent())")
-                }
-                _ => self.leave(scope, query, path, "operatorHandlers", "is written in SQL"),
-            }
-        }
-    }
-
-    fn migrate(&mut self, scope: &Scope, options: &'e Value, path: &str, out: &mut String) {
-        let root = &self.project.root;
-        let own = self.graph.text(options, "migrationDir");
-        let production = self.graph.get(options, "prodMigrations");
-        let Some(folder) = migrations::find(root, own) else {
-            return;
-        };
-        let Ok(place) = folder.strip_prefix(root) else {
-            return self.leave(
-                scope,
-                options,
-                path,
-                "migrationDir",
-                "is outside of the app",
-            );
-        };
-        let place = place.to_string_lossy();
-        let module = module_path(&place);
-        if !self.migrations.contains_key(&folder) {
-            let list = match migrations::read(root, &folder) {
-                Ok(list) => list,
-                Err(error) => {
-                    eprintln!("{error}");
-                    return self.leave(scope, options, path, "migrationDir", "could not be read");
-                }
-            };
-            let module = module.clone();
-            self.migrations.insert(folder, Migrations { module, list });
-        }
-        let id = self.module(module.clone());
-        let base = self.base.replace("::", "/").replacen("crate", "src", 1);
-        out.push_str(&format!(
-            "\n.migrations({})\n.migration_dir({})",
-            reference(id, "all()"),
-            quote(&format!("{base}/{}", module.join("/")))
-        ));
-        if production.is_some_and(|list| self.graph.array(list).is_some()) {
-            out.push_str("\n.migrate_on_start(true)");
-        }
-    }
-
     fn transformers(&mut self, scope: &Scope, list: &'e Value, path: &str) -> Option<String> {
         let mut transformers = Vec::new();
         for item in self.graph.array(list)? {
@@ -1559,7 +1413,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                     .all(|(_, language)| self.graph.text(language, "dateFNSKey").is_some())
             }),
             Kind::Handler(_) => is_function() || is_array() || value.is_string(),
-            Kind::Int | Kind::Count | Kind::Milliseconds => value.is_i64(),
+            Kind::Int | Kind::Count | Kind::Milliseconds | Kind::Port => value.is_i64(),
             Kind::Float => value.is_number(),
             Kind::Function(_) => is_function(),
             Kind::List(kind) => self
@@ -1603,7 +1457,14 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Kind::DbName => value.is_string() || is_function(),
             Kind::Locale => value.is_string() || is_object(),
             Kind::Cors => value.is_string() || is_array() || is_object(),
-            Kind::Database => true,
+            Kind::Database
+            | Kind::Email
+            | Kind::KeyValue
+            | Kind::SmtpLogin
+            | Kind::SmtpOptions
+            | Kind::SmtpService
+            | Kind::SmtpTransport => true,
+            Kind::Present => is_object() || value == &Value::Bool(false),
             Kind::Transformers => is_array(),
             Kind::WithMetadata => value.is_boolean() || is_function(),
             Kind::Concurrency => is_function() || is_object(),
@@ -1655,9 +1516,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
             }
             Kind::Bool | Kind::WithMetadata => value.as_bool()?.to_string(),
             Kind::Transformers => self.transformers(scope, value, path)?,
-            Kind::Int | Kind::Count => integer(value),
+            Kind::Int | Kind::Count | Kind::Port => integer(value),
             Kind::Milliseconds => format!("Duration::from_millis({})", integer(value)),
             Kind::Not => (!value.as_bool()?).to_string(),
+            Kind::Present => value.is_object().to_string(),
             Kind::Float => value.to_string(),
             Kind::Json => self.plain(scope, value),
             Kind::Label => match value {
@@ -2937,7 +2799,7 @@ fn module_path(file: &str) -> Vec<String> {
     path
 }
 
-pub fn group_left(left: &[Left]) -> BTreeMap<&str, usize> {
+pub fn group_left(left: &[Left]) -> BTreeMap<&'static str, usize> {
     let mut counts = BTreeMap::new();
     for entry in left {
         *counts.entry(entry.reason).or_default() += 1;

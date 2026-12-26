@@ -3,10 +3,20 @@
 Converts a Payload 4 app to Rust. Node has to be installed on the machine that runs it, and the app's packages too.
 
 ```sh
-cargohold-port <folder> <config>... --out <folder> [--module crate::apps] [--panel <folder>] [--data <folder>]
+cargohold port ../my-app my-new-app
 ```
 
-`<folder>` is the root of the original source, each `<config>` a file in it that exports a config. The result is one Rust file for each original file, `port-report.md` with everything that is left to do, and `port.lock.json`, which belongs into version control.
+This creates an app like `cargohold new` and writes one Rust file for each original file to `src/app`, with the same folders but without the original's `src`. Next to them are `port-report.md` with everything that is left to do, and `port.lock.json`, which belongs into version control. The config is found through `tsconfig.json` like in Payload, or named with `--config`. Run the command again after a change of the original: what you changed in Rust stays.
+
+`.env` gets a new secret, the address of a new database, and the names of the app's other variables. Their values are not copied, so that nobody changes the tables of the original database by accident. When the port is done, give it the original's `PAYLOAD_SECRET` and database: Cargohold uses the same tables, and passwords and API keys go on working.
+
+To add an app to an existing program, use the tool behind it:
+
+```sh
+cargohold-port <folder> [<config>...] --out <folder> [--module crate::apps] [--panel <folder>] [--data <folder>]
+```
+
+The tool runs the config once in Node, with the app's `.env` files like Next.js in development. It neither opens the database nor sends anything.
 
 ## Functions
 
@@ -89,7 +99,7 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `rows: while (…) { continue rows }`, `for (let at = 0; at < 10; at += 2)` | `'rows: while … { continue 'rows; }`, `for at in (0..10).step_by(2)` |
 | `try { … } finally { await unlock() }` | the last steps run after an error too, then it goes on |
 
-[`example`](example/src), [`store`](store/src) and [`booking`](booking/src) are small apps with such functions. Their ports are part of the test apps, such as [the one of `booking`](../testapps/src/apps/port_booking/src).
+[`example`](example/src), [`store`](store/src) and [`booking`](booking/src) are small apps with such functions. Their ports are part of the test apps, such as [the one of `booking`](../testapps/src/apps/port_booking).
 
 A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that returns its arguments or its result as they are becomes `Ok(None)`.
 
@@ -189,6 +199,67 @@ Features that the app made with `createServerFeature` have to be written by hand
 
 A transformer that the app made itself becomes an `UploadTransformer`. Simple rules in `canTransform` are converted, the functions that work on files are stubs.
 
+## Email and key-value store
+
+```ts
+email: nodemailerAdapter({
+  defaultFromAddress: 'shop@example.com',
+  defaultFromName: 'Shop',
+  transportOptions: {
+    auth: { pass: process.env.SMTP_PASSWORD, user: process.env.SMTP_USER },
+    host: process.env.SMTP_HOST,
+    port: Number(process.env.SMTP_PORT),
+  },
+}),
+kv: redisKVAdapter({ keyPrefix: 'shop:' }),
+```
+
+```rust
+.email(
+    smtp_email("shop@example.com", "Shop")
+        .credentials(
+            env::var("SMTP_USER").unwrap_or_default(),
+            env::var("SMTP_PASSWORD").unwrap_or_default(),
+        )
+        .when_some(env::var("SMTP_HOST").ok(), |options, value| options.host(value))
+        .port(env::var("SMTP_PORT").ok().to_number() as u16),
+)
+.kv(redis_kv().key_prefix("shop:"))
+```
+
+`nodemailer.createTransport` with options, with the name of a common mail service or with an address such as `smtp://user:password@host` works too, and so does `resendAdapter`. `nodemailerAdapter()` without a mail server opens a test account on the internet in Payload. Here it becomes `console_email()`, which writes to the log. Other transports need an adapter of your own.
+
+## A website with Next.js
+
+The website keeps its pages in a cache and has to learn which ones changed. Hooks that call `revalidatePath` or `revalidateTag` still do:
+
+```rust
+revalidate_path(&args.req, &path);
+revalidate_tag_as(&args.req, "pages-sitemap", "max");
+```
+
+With `REVALIDATE_URL` set, each call sends `POST` with `{"path": "/about"}` or `{"tag": "pages-sitemap", "profile": "max"}` to that address, and `REVALIDATE_SECRET` as `authorization: Bearer …`. It does so once the change is saved, and not at all when it is undone. The save waits for the answer, at most five seconds, so the page is new when an editor opens it. If the website does not answer, the log says so and the document is saved all the same. Without the variable, the calls only write to the log. The website needs a route that calls the functions of `next/cache`:
+
+```ts
+import { revalidatePath, revalidateTag } from 'next/cache'
+
+export const POST = async (request: Request) => {
+  const secret = process.env.REVALIDATE_SECRET
+  if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
+    return new Response(null, { status: 401 })
+  }
+  const { path, profile, tag, type } = await request.json()
+  if (path) {
+    revalidatePath(path, type)
+  } else {
+    revalidateTag(tag, profile ?? 'max')
+  }
+  return new Response()
+}
+```
+
+`cargohold generate:types` writes the TypeScript types for the website. The report says where the original had them, and `TypescriptConfig::output_file` can point there.
+
 ## After the first run
 
 Look for `Not ported yet` in the code, or go through the report. A function that was not converted looks like this:
@@ -209,7 +280,7 @@ Write the body, name the argument and remove the comment. Keep the name of the f
 
 ## Database and migrations
 
-`db: postgresAdapter({ … })` becomes `.db(postgres(env::var("DATABASE_URL")…))` with the options of the adapter, including read replicas, extensions and `postgresUnaccent()`. Hooks that change the tables (`beforeSchemaInit`, `afterSchemaInit`) and own operator handlers are written with Drizzle, so they stay in the report. Other databases do too.
+`db: postgresAdapter({ … })` becomes `.db(postgres(env::var("DATABASE_URL")…))` with the options of the adapter, including read replicas, extensions and `postgresUnaccent()`. `sqliteAdapter` becomes `sqlite(…)` with its options, for a file on the server. Hooks that change the tables (`beforeSchemaInit`, `afterSchemaInit`) and own operator handlers are written with Drizzle, so they stay in the report. Other databases do too.
 
 The migrations of the app come along, one Rust file for each, with their snapshots and the list that Cargohold runs. The SQL is copied as it is:
 
@@ -280,5 +351,6 @@ cargo run -p cargohold-testapps -- --replay target/recordings [<app>]
 | `shapes` | Tables of Payload's options: which setter each one becomes and how its value is written |
 | `emit`, `closure`, `module` | Write the Rust code: one module for each file, names, imports, stubs, and the editors of rich text fields |
 | `migrations`, `packages`, `components` | Convert migrations, list the packages and the admin components of an app |
+| `tool` | Runs all steps, for `cargohold port` and `cargohold-port` |
 | `translate` | Convert functions. `members` lists what each kind of argument offers |
 | `merge`, `output`, `rust` | Format, keep what was changed by hand, write files, report and lock file |
