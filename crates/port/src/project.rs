@@ -1,6 +1,6 @@
 use std::{
     collections::{BTreeMap, HashMap, HashSet, VecDeque},
-    env, fs,
+    fs,
     path::{Path, PathBuf},
 };
 
@@ -19,7 +19,7 @@ use oxc::{
     syntax::operator::{LogicalOperator, UnaryOperator},
 };
 
-use crate::{Result, closure::NODE_ENV, json};
+use crate::{Result, json};
 
 const ENVIRONMENT: &str = "process.env";
 
@@ -33,6 +33,7 @@ pub struct Project<'a> {
     by_path: HashMap<PathBuf, FileId>,
     aliases: Aliases,
     changed: HashSet<Resolved>,
+    is_in_src: bool,
 }
 
 pub struct File<'a> {
@@ -159,7 +160,9 @@ fn is_change(nodes: &AstNodes<'_>, reference: NodeId) -> bool {
 impl<'a> Project<'a> {
     pub fn load(allocator: &'a Allocator, root: &Path, entries: &[PathBuf]) -> Result<Self> {
         let aliases = Aliases::read(root)?;
+        let source = root.join("src");
         let mut project = Self {
+            is_in_src: entries.iter().all(|entry| entry.starts_with(&source)),
             root: root.to_path_buf(),
             files: Vec::new(),
             sites: Vec::new(),
@@ -206,6 +209,17 @@ impl<'a> Project<'a> {
         project.aliases = aliases;
         project.changed = project.find_changed();
         Ok(project)
+    }
+
+    pub fn name_of(&self, file: FileId) -> &str {
+        self.within(&self.files[file].name)
+    }
+
+    pub fn within<'n>(&self, name: &'n str) -> &'n str {
+        match name.strip_prefix("src/") {
+            Some(inner) if self.is_in_src => inner,
+            _ => name,
+        }
     }
 
     pub fn is_changed(&self, place: &Resolved) -> bool {
@@ -339,15 +353,6 @@ impl<'a> Project<'a> {
     pub fn is_run_later(&self, site: SiteId) -> bool {
         let Site { file, node, .. } = self.sites[site];
         is_in_function(self.files[file].semantic.nodes(), node)
-    }
-
-    pub fn known_values(&self) -> Vec<String> {
-        let names = self.variables().into_keys();
-        names
-            .filter(|name| name != NODE_ENV)
-            .filter_map(|name| env::var(name).ok())
-            .filter(|value| value.len() > 5)
-            .collect()
     }
 
     pub fn reads_environment(&self, file: FileId, span: Span) -> bool {

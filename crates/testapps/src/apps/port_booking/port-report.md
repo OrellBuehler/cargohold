@@ -16,16 +16,11 @@ Written by `cargohold-port`, do not edit.
 
 ## Left to do
 
-- 1 times: has no counterpart yet
 - 1 times: needs to be written by hand
 
-### src/endpoints/rooms
+### endpoints/rooms
 
 - `export_bookings` needs to be written by hand because it calls `toCSV`, which contains a function, `src/endpoints/rooms.ts:38`
-
-### src/payload_config
-
-- `db (sqliteAdapter)` has no counterpart yet, `src/payload.config.ts:37`
 
 ## Plugins
 
@@ -35,7 +30,7 @@ Written by `cargohold-port`, do not edit.
 
 | Package | What to do | Used in |
 | --- | --- | --- |
-| `@payloadcms/db-sqlite` | choose a database in the config, such as `cargohold::postgres` | `src/payload.config.ts` |
+| `@payloadcms/db-sqlite` | done, the config uses `cargohold::sqlite` | `src/payload.config.ts` |
 | `node:crypto` | hashes, signatures and random values are in `cargohold::js` | `src/lib/notify.ts` |
 | `node:path` | part of Node, use Rust's standard library | `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/payload.config.ts` |
@@ -44,10 +39,7 @@ Written by `cargohold-port`, do not edit.
 
 The Rust code reads the same variables as the app:
 
+- `DATABASE_URL`
 - `MAX_BOOKINGS`
 - `PAYLOAD_SECRET`
 - `WEBSITE_URL`
-
-The app reads these variables too, but the Rust code does not:
-
-- `DATABASE_URL`, `src/payload.config.ts:37`

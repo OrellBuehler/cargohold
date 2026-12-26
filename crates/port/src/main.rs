@@ -88,14 +88,14 @@ fn run() -> Result<()> {
     let allocator = Allocator::default();
     let project = Project::load(&allocator, root, entries)?;
     let files = instrument(&project, &Captures(captures));
-    let graph = Graph::read(entries, files)?;
+    let graph = Graph::read(root, entries, files)?;
     for config in &graph.configs {
         if let Some(error) = &config.error {
             eprintln!("{} could not be read: {error}", config.entry.display());
         }
     }
     if graph.configs.iter().all(|config| config.error.is_some()) {
-        return Err("No config could be read. Install the app's packages, then try again.".into());
+        return Err("No config could be read. Install the app's packages and set the variables it needs in .env, then try again.".into());
     }
     let mut emitted = Emitter::new(&project, &graph, edited(&target)?, &target.base).emit();
     if let Some(folder) = data {

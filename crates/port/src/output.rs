@@ -80,7 +80,7 @@ fn write_all(
         };
         files.insert(name, module.render(id, &emitted.modules, &target.base));
     }
-    let top: Vec<String> = emitted
+    let mut top: Vec<String> = emitted
         .modules
         .iter()
         .filter(|module| module.path.len() == 1)
@@ -150,25 +150,25 @@ fn write_all(
         new_lock.insert(name.clone(), merged.hashes);
         by_hand.insert(name, merged.kept);
     }
-    for (name, hashes) in lock {
-        if files.contains_key(&name) {
+    for (name, hashes) in &lock {
+        if files.contains_key(name) {
             continue;
         }
-        let path = target.folder.join(&name);
+        let path = target.folder.join(name);
         let Ok(old) = fs::read_to_string(&path) else {
             continue;
         };
-        let merged = merge("", Some(&old), &hashes, &[]);
+        let merged = merge("", Some(&old), hashes, &[]);
         match merged.kept.is_empty() {
             true => fs::remove_file(&path)?,
             false => kept.push(format!("{name} is no longer in the app")),
         }
     }
-    write(
-        &target.folder.join("mod.rs"),
-        &root_module(emitted, target, top),
-    )?;
-    format(&target.folder.join("mod.rs"))?;
+    let path = target.folder.join("mod.rs");
+    let old = fs::read_to_string(&path).ok();
+    top.extend(own_modules(old.as_deref(), &path, &target.folder, &lock));
+    write(&path, &root_module(emitted, target, top))?;
+    format(&path)?;
     for (name, hashes) in &mut new_lock {
         if !files.contains_key(name) {
             continue;
@@ -271,6 +271,7 @@ fn root_module(emitted: &Emitted, target: &Target, mut top: Vec<String>) -> Stri
         }
     }
     top.sort();
+    top.dedup();
     let visibility = if target.is_list { "" } else { "pub " };
     let mut text = String::from(
         "#![allow(clippy::collapsible_if, clippy::module_inception, clippy::needless_bool)]\n\n",

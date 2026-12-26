@@ -8,6 +8,8 @@ cargohold-port <folder> <config>... --out <folder> [--module crate::apps] [--pan
 
 `<folder>` is the root of the original source, each `<config>` a file in it that exports a config. The result is one Rust file for each original file, `port-report.md` with everything that is left to do, and `port.lock.json`, which belongs into version control.
 
+The tool runs the config once in Node, with the app's `.env` files like Next.js in development. It neither opens the database nor sends anything.
+
 ## Functions
 
 Access rules, conditions, hooks, validation, labels, URLs, filters and endpoints that only read their arguments become Rust by rules:
@@ -89,7 +91,7 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `rows: while (…) { continue rows }`, `for (let at = 0; at < 10; at += 2)` | `'rows: while … { continue 'rows; }`, `for at in (0..10).step_by(2)` |
 | `try { … } finally { await unlock() }` | the last steps run after an error too, then it goes on |
 
-[`example`](example/src), [`store`](store/src) and [`booking`](booking/src) are small apps with such functions. Their ports are part of the test apps, such as [the one of `booking`](../testapps/src/apps/port_booking/src).
+[`example`](example/src), [`store`](store/src) and [`booking`](booking/src) are small apps with such functions. Their ports are part of the test apps, such as [the one of `booking`](../testapps/src/apps/port_booking).
 
 A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that returns its arguments or its result as they are becomes `Ok(None)`.
 
@@ -189,6 +191,36 @@ Features that the app made with `createServerFeature` have to be written by hand
 
 A transformer that the app made itself becomes an `UploadTransformer`. Simple rules in `canTransform` are converted, the functions that work on files are stubs.
 
+## Email and key-value store
+
+```ts
+email: nodemailerAdapter({
+  defaultFromAddress: 'shop@example.com',
+  defaultFromName: 'Shop',
+  transportOptions: {
+    auth: { pass: process.env.SMTP_PASSWORD, user: process.env.SMTP_USER },
+    host: process.env.SMTP_HOST,
+    port: Number(process.env.SMTP_PORT),
+  },
+}),
+kv: redisKVAdapter({ keyPrefix: 'shop:' }),
+```
+
+```rust
+.email(
+    smtp_email("shop@example.com", "Shop")
+        .credentials(
+            env::var("SMTP_USER").unwrap_or_default(),
+            env::var("SMTP_PASSWORD").unwrap_or_default(),
+        )
+        .when_some(env::var("SMTP_HOST").ok(), |options, value| options.host(value))
+        .port(env::var("SMTP_PORT").ok().to_number() as u16),
+)
+.kv(redis_kv().key_prefix("shop:"))
+```
+
+`nodemailer.createTransport` with options, with the name of a common mail service or with an address such as `smtp://user:password@host` works too, and so does `resendAdapter`. `nodemailerAdapter()` without a mail server opens a test account on the internet in Payload. Here it becomes `console_email()`, which writes to the log. Other transports need an adapter of your own.
+
 ## After the first run
 
 Look for `Not ported yet` in the code, or go through the report. A function that was not converted looks like this:
@@ -209,7 +241,7 @@ Write the body, name the argument and remove the comment. Keep the name of the f
 
 ## Database and migrations
 
-`db: postgresAdapter({ … })` becomes `.db(postgres(env::var("DATABASE_URL")…))` with the options of the adapter, including read replicas, extensions and `postgresUnaccent()`. Hooks that change the tables (`beforeSchemaInit`, `afterSchemaInit`) and own operator handlers are written with Drizzle, so they stay in the report. Other databases do too.
+`db: postgresAdapter({ … })` becomes `.db(postgres(env::var("DATABASE_URL")…))` with the options of the adapter, including read replicas, extensions and `postgresUnaccent()`. `sqliteAdapter` becomes `sqlite(…)` with its options, for a file on the server. Hooks that change the tables (`beforeSchemaInit`, `afterSchemaInit`) and own operator handlers are written with Drizzle, so they stay in the report. Other databases do too.
 
 The migrations of the app come along, one Rust file for each, with their snapshots and the list that Cargohold runs. The SQL is copied as it is:
 

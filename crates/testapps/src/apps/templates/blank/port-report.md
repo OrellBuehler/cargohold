@@ -19,7 +19,7 @@ Written by `cargohold-port`, do not edit.
 - 1 times: has no counterpart yet
 - 1 times: is not ported
 
-### src/payload_config
+### payload_config
 
 - `db (mongooseAdapter)` has no counterpart yet, `src/payload.config.ts:30`
 - `plugins (mcpPlugin)` is not ported, `src/payload.config.ts:38`
@@ -31,7 +31,7 @@ Written by `cargohold-port`, do not edit.
 | `@payloadcms/db-mongodb` | choose a database in the config, such as `cargohold::postgres` | `src/payload.config.ts` |
 | `@payloadcms/plugin-mcp` | use Cargohold's version of the plugin | `src/payload.config.ts` |
 | `@payloadcms/richtext-lexical` | use Cargohold's rich text | `src/payload.config.ts` |
-| `@payloadcms/transformer-sharp` | use Cargohold's own adapter | `src/payload.config.ts` |
+| `@payloadcms/transformer-sharp` | done, the config uses `cargohold::sharp_transformer` | `src/payload.config.ts` |
 | `node:path` | part of Node, use Rust's standard library | `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/payload.config.ts` |
 

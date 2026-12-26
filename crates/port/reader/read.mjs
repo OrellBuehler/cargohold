@@ -1,8 +1,18 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import module from 'node:module'
+import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const { entries, files } = JSON.parse(readFileSync(process.argv[2], 'utf8'))
+const { entries, files, root } = JSON.parse(readFileSync(process.argv[2], 'utf8'))
+
+const mode = process.env.NODE_ENV || 'development'
+for (const name of [`.env.${mode}.local`, '.env.local', `.env.${mode}`, '.env']) {
+  const file = join(root, name)
+  if (existsSync(file)) {
+    process.loadEnvFile(file)
+  }
+}
+const environment = Object.entries(process.env)
 
 const origins = new WeakMap()
 const calls = new WeakMap()
@@ -383,7 +393,15 @@ for (const [site, choice] of choices) {
 
 const used = nodes.length
 const known = loadedFiles.map(([id, environment]) => [id, entriesOf(environment())])
-const graph = { choices: chosen, configs, decisions: [...decisions], files: known, nodes, used }
+const graph = {
+  choices: chosen,
+  configs,
+  decisions: [...decisions],
+  environment,
+  files: known,
+  nodes,
+  used,
+}
 
 writeFileSync(process.argv[3], JSON.stringify(graph))
 process.exit(0)

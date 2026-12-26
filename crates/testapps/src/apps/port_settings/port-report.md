@@ -23,6 +23,10 @@ Nothing.
 | Package | What to do | Used in |
 | --- | --- | --- |
 | `@payloadcms/db-postgres` | done, the config uses `cargohold::postgres` | `src/payload.config.ts` |
+| `@payloadcms/db-sqlite` | done, the config uses `cargohold::sqlite` | `src/payload.config.ts` |
+| `@payloadcms/email-nodemailer` | done, the config uses `cargohold::smtp_email` | `src/payload.config.ts` |
+| `@payloadcms/email-resend` | done, the config uses `cargohold::resend_email` | `src/payload.config.ts` |
+| `@payloadcms/kv-redis` | done, the config uses `cargohold::redis_kv` | `src/payload.config.ts` |
 | `node:path` | part of Node, use Rust's standard library | `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/payload.config.ts` |
 
@@ -35,18 +39,27 @@ The Rust code reads the same variables as the app:
 - `CONNECTIONS`
 - `COOKIE_DOMAIN`
 - `COOKIE_PREFIX`
+- `DATABASE_FILE`
 - `DATABASE_URL`
 - `DEFAULT_TITLE`
 - `DEPTH`
 - `DRAFTS`
 - `LOCK_MINUTES`
+- `MAIL_FROM`
 - `NODE_ENV`
 - `ORIGINS`
 - `PAYLOAD_SECRET`
 - `PREVIEW_SECRET`
+- `REDIS_URL`
+- `RESEND_API_KEY`
 - `SERVER_URL`
 - `SESSION`
 - `SHOP_URL`
+- `SMTP_HOST`
+- `SMTP_PASSWORD`
+- `SMTP_PORT`
+- `SMTP_SECURE`
+- `SMTP_USER`
 - `SUPPORT_EMAIL`
 - `UPLOAD_MB`
 - `WITH_PRICES`

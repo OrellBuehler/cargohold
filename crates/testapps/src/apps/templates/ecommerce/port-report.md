@@ -19,7 +19,7 @@ Written by `cargohold-port`, do not edit.
 - 1 times: has no counterpart yet
 - 3 times: is not ported
 
-### src/payload_config
+### payload_config
 
 - `db (mongooseAdapter)` has no counterpart yet, `src/payload.config.ts:60`
 - `plugins (ecommercePlugin)` is not ported, `src/plugins/index.ts:71`

@@ -29,7 +29,7 @@ for folder in "${templates[@]}"; do
       --panel "$root/packages/panel"
   )
   mv "$data/templates/$template/src/payload.config.json" "$data/templates/$folder.json"
-  own+=(--app "templates/$folder=templates::$template::src::payload_config::config")
+  own+=(--app "templates/$folder=templates::$template::payload_config::config")
 done
 
 for folder in example booking store settings samples; do
@@ -40,7 +40,7 @@ for folder in example booking store settings samples; do
       --module "crate::apps::port_$folder" --data "$data/port-$folder"
   )
   mv "$data/port-$folder/src/payload.config.json" "$data/port-$folder.json"
-  own+=(--app "port-$folder=port_$folder::src::payload_config::config")
+  own+=(--app "port-$folder=port_$folder::payload_config::config")
 done
 
 mapfile -t configs < <(sed 's#^#test/#' "$root/crates/port/testapps.txt")
@@ -48,9 +48,10 @@ PAYLOAD_DATABASE=postgres "$port" test "${configs[@]}" --capture buildConfigWith
   --out "$apps" --module crate::apps --data "$data" --list "${own[@]}"
 
 cd "$root/crates/port/settings"
-others=(API_KEYS=true AUTO_LOGIN=true CONNECTIONS=4 COOKIE_DOMAIN=example.com DEFAULT_TITLE=New
-  DRAFTS=off NODE_ENV=production ORIGINS=https://a.example.com,https://b.example.com
-  PREVIEW_SECRET=secret SERVER_URL=https://example.com SESSION=long
+others=(API_KEYS=true AUTO_LOGIN=true CONNECTIONS=4 COOKIE_DOMAIN=example.com DATABASE_ADAPTER=sqlite
+  DATABASE_FILE=file:./shop.db DEFAULT_TITLE=New DRAFTS=off NODE_ENV=production
+  ORIGINS=https://a.example.com,https://b.example.com PREVIEW_SECRET=secret
+  RESEND_API_KEY=re_123456 SERVER_URL=https://example.com SESSION=long
   SUPPORT_EMAIL=help@example.com UPLOAD_MB=7 WITH_NOTES=1 WITH_PRICES=1 WITH_REPORTS=1)
 rm -rf "$data-others"
 env "${others[@]}" "$port" . src/payload.config.ts --out "$data-others/apps" \

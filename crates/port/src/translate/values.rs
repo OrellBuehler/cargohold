@@ -449,7 +449,12 @@ impl<'a> Translator<'_, 'a> {
             )
         };
         Ok(Term::new(
-            format!("(if {test} {{ {yes} }} else {{ {no} }})"),
+            match bare(&no) {
+                inner if inner.starts_with("if ") && inner.ends_with('}') => {
+                    format!("(if {test} {{ {} }} else {inner})", bare(&yes))
+                }
+                inner => format!("(if {test} {{ {} }} else {{ {inner} }})", bare(&yes)),
+            },
             kind,
         ))
     }

@@ -19,12 +19,13 @@ Written by `cargohold-port`, do not edit.
 - 2 times: changes a field that Payload adds
 - 1 times: depends on environment variables and has the value from the port
 - 2 times: has an unknown form
-- 43 times: has no counterpart yet
+- 39 times: has no counterpart yet
 - 4 times: is `LOG_LEVEL=trace` now
 - 55 times: is not ported
 - 3 times: is written in SQL
+- 1 times: needs an adapter of your own
 - 34 times: needs to be written by hand
-- 14 times: was decided by an environment variable while porting
+- 10 times: was decided by an environment variable while porting
 
 ### a11y/config
 
@@ -71,18 +72,9 @@ Written by `cargohold-port`, do not edit.
 - `dbAdapter && Object.keys(dbAdapters).includes(dbAdapter)` was decided by an environment variable while porting, `dbAdapters.ts:307`
 - `dbAdapter` was decided by an environment variable while porting, `dbAdapters.ts:307`
 
-### email/config
-
-- `email (nodemailerAdapter)` has no counterpart yet, `email/config.ts:25`
-
 ### email_nodemailer/config
 
-- `email (nodemailerAdapter)` has no counterpart yet, `email-nodemailer/config.ts:21`
-- `process.env.VITEST === 'true'` was decided by an environment variable while porting, `email-nodemailer/config.ts:22`
-
-### email_resend/config
-
-- `email (resendAdapter)` has no counterpart yet, `email-resend/config.ts:22`
+- `email.transport` needs an adapter of your own, `email-nodemailer/config.ts:27`
 
 ### fields/collections/array
 
@@ -324,13 +316,6 @@ Written by `cargohold-port`, do not edit.
 
 - `plugins` is not ported, `plugins/config.ts:101`
 
-### queues/config_crash_worker
-
-- `db (sqliteAdapter)` has no counterpart yet, `queues/config.crashWorker.ts:17`
-- `idType` was decided by an environment variable while porting, `queues/config.crashWorker.ts:21`
-- `process.env.PAYLOAD_DATABASE === 'sqlite-uuid'` was decided by an environment variable while porting, `queues/config.crashWorker.ts:7`
-- `process.env.PAYLOAD_DATABASE === 'sqlite-uuidv7'` was decided by an environment variable while porting, `queues/config.crashWorker.ts:9`
-
 ### queues/config_postgreslogs
 
 - `db` is `LOG_LEVEL=trace` now, `queues/config.postgreslogs.ts:14`
@@ -476,9 +461,9 @@ Written by `cargohold-port`, do not edit.
 | `@modelcontextprotocol/server` | look for a crate, or write the part you need | `plugin-mcp/config.ts` |
 | `@opennextjs/cloudflare` | look for a crate, or write the part you need | `storage-r2/config.ts` |
 | `@payloadcms/db-postgres` | done, the config uses `cargohold::postgres` | `access-control/config.postgreslogs.ts`, `database/config.postgreslogs.ts`, `databaseAdapter.js`, 3 other files |
-| `@payloadcms/db-sqlite` | choose a database in the config, such as `cargohold::postgres` | `queues/config.crashWorker.ts` |
-| `@payloadcms/email-nodemailer` | use Cargohold's own adapter | `email-nodemailer/config.ts`, `email/config.ts` |
-| `@payloadcms/email-resend` | use Cargohold's own adapter | `email-resend/config.ts` |
+| `@payloadcms/db-sqlite` | done, the config uses `cargohold::sqlite` | `queues/config.crashWorker.ts` |
+| `@payloadcms/email-nodemailer` | done, the config uses `cargohold::smtp_email` | `email-nodemailer/config.ts`, `email/config.ts` |
+| `@payloadcms/email-resend` | done, the config uses `cargohold::resend_email` | `email-resend/config.ts` |
 | `@payloadcms/graphql` | use Cargohold's version | `custom-graphql/config.ts`, `graphql/config.ts` |
 | `@payloadcms/payload-cloud` | use Cargohold's version | `payload-cloud/config.ts` |
 | `@payloadcms/plugin-cloud-storage` | use Cargohold's version of the plugin | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `upload-dynamic/config.ts`, `versions/config.ts` |
@@ -499,7 +484,7 @@ Written by `cargohold-port`, do not edit.
 | `@payloadcms/storage-r2` | use Cargohold's own adapter | `storage-r2/config.ts`, `storage-r2/upload-sessions/config.ts` |
 | `@payloadcms/storage-s3` | use Cargohold's own adapter | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `plugin-import-export/config.ts`, `storage-s3/client-uploads/config.ts`, 3 other files |
 | `@payloadcms/storage-vercel-blob` | use Cargohold's own adapter | `storage-vercel-blob/client-uploads/config.compositePrefixes.ts`, `storage-vercel-blob/client-uploads/config.ts`, `storage-vercel-blob/config.ts`, `storage-vercel-blob/upload-sessions/config.ts` |
-| `@payloadcms/transformer-sharp` | use Cargohold's own adapter | `__helpers/shared/mediaSharpTransformer.ts`, `admin/config.ts`, `buildConfigWithDefaults.ts`, 14 other files |
+| `@payloadcms/transformer-sharp` | done, the config uses `cargohold::sharp_transformer` | `__helpers/shared/mediaSharpTransformer.ts`, `admin/config.ts`, `buildConfigWithDefaults.ts`, 14 other files |
 | `@payloadcms/translations` | use Cargohold's version | `lexical/baseConfig.ts`, `localization-rtl/config.ts`, `plugin-import-export/config.ts`, `plugin-seo/config.ts` |
 | `@payloadcms/ui` | belongs to the browser or the website, not to the server | `__helpers/plugins/rbac/index.ts` |
 | `@sentry/nextjs` | look for a crate, or write the part you need | `plugin-sentry/config.ts` |
@@ -512,7 +497,7 @@ Written by `cargohold-port`, do not edit.
 | `node:os` | part of Node, use Rust's standard library | `__helpers/shared/clearAndSeed/seed.ts` |
 | `node:path` | part of Node, use Rust's standard library | `__helpers/shared/clearAndSeed/getUploadDirectories.ts`, `__helpers/shared/clearAndSeed/seed.ts`, `__helpers/shared/getTestSuiteDir.ts`, 177 other files |
 | `node:url` | part of Node, use Rust's standard library | `_community/config.ts`, `a11y/config.ts`, `access-control/getConfig.ts`, 171 other files |
-| `nodemailer` | look for a crate, or write the part you need | `email-nodemailer/config.ts` |
+| `nodemailer` | `cargohold::smtp_email` sends the emails | `email-nodemailer/config.ts` |
 | `qs-esm` | look for a crate, or write the part you need | `__helpers/shared/clearAndSeed/reInitEndpoint.ts`, `__helpers/shared/clearAndSeed/reInitializeDB.ts`, `field-error-states/collections/PrevValue/index.ts` |
 | `sharp` | look for a crate, or write the part you need | `__helpers/shared/mediaSharpTransformer.ts`, `admin/config.ts`, `buildConfigWithDefaults.ts`, 6 other files |
 | `uuid` | the most used functions are in `cargohold::js`, others are listed as left to do | `auth/seed.ts` |

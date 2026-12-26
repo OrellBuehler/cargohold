@@ -22,7 +22,7 @@ use crate::{
     json::{key, literal},
     project::{Project, Site},
     rust::quote,
-    translate::{Output, configured, holds_environment},
+    translate::{Output, configured},
 };
 
 const DEPENDS: &str = "depends on environment variables";
@@ -30,7 +30,7 @@ const KEPT: &str = "depends on environment variables and has the value from the 
 const DECIDED: &str = "was decided by an environment variable while porting";
 const MAX_DEPTH: usize = 10;
 const MAX_WIDTH: usize = 60;
-static NOTHING: Value = Value::Null;
+pub(super) static NOTHING: Value = Value::Null;
 
 pub(super) enum Step<'e> {
     Property(String, &'e Value),
@@ -79,7 +79,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         }
     }
 
-    fn followed(
+    pub(super) fn followed(
         &self,
         mut file: FileId,
         mut expression: &'a Expression<'a>,
@@ -107,7 +107,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         (file, expression)
     }
 
-    fn choice_at(&self, file: FileId, expression: &'a Expression<'a>) -> Option<SiteId> {
+    pub(super) fn choice_at(&self, file: FileId, expression: &'a Expression<'a>) -> Option<SiteId> {
         let (file, expression) = self.followed(file, expression);
         let site = self.project.site_of(file, expression.span())?;
         self.graph.choices.contains_key(&site).then_some(site)
@@ -202,9 +202,14 @@ impl<'e, 'a> Emitter<'e, 'a> {
         {
             return Given::Optional(closure::read_variable(name));
         }
+        let is_number = matches!(
+            kind,
+            Kind::Bool | Kind::Count | Kind::Float | Kind::Int | Kind::Milliseconds | Kind::Port
+        );
         let may_be_missing = matches!(kind, Kind::Maybe(_) | Kind::DefaultValue | Kind::Json);
         if (value.is_string() || value.is_null() && matches!(kind, Kind::Text))
             && !may_be_missing
+            && !is_number
             && let Some(text) = closure::variable_text(self.project, file, expression)
         {
             return Given::Code(wrap(kind, text));
@@ -277,7 +282,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 location: self.project.line(file, span.start),
                 reason,
                 detail: None,
-                file: module_path(&self.project.files[file].name).join("/"),
+                file: module_path(self.project.name_of(file)).join("/"),
             });
         }
     }
@@ -290,13 +295,16 @@ impl<'e, 'a> Emitter<'e, 'a> {
         }
         self.relative_paths(&mut data);
         let data = data.to_string();
-        self.variables.iter().any(|own| data.contains(own))
+        let mut known = self.graph.environment.iter();
+        known.any(|(name, own)| {
+            own.len() > 5 && self.variables.contains(name) && data.contains(own.as_str())
+        })
     }
 
     fn is_held(&self, value: &Value) -> bool {
         let mut data = self.graph.json(value);
         self.relative_paths(&mut data);
-        holds_environment(&data)
+        self.graph.holds_environment(&data)
     }
 
     fn setting(
@@ -314,12 +322,12 @@ impl<'e, 'a> Emitter<'e, 'a> {
             }
             Kind::Text => self.configured(file, expression, Output::String)?,
             Kind::Maybe(Kind::Text) => self.configured(file, expression, Output::OptionalString)?,
-            Kind::Int | Kind::Count => {
+            Kind::Int | Kind::Count | Kind::Port => {
                 let number = self.configured(file, expression, Output::Number)?;
-                let kind = if matches!(kind, Kind::Int) {
-                    "i64"
-                } else {
-                    "usize"
+                let kind = match kind {
+                    Kind::Count => "usize",
+                    Kind::Port => "u16",
+                    _ => "i64",
                 };
                 cast(&number, kind)
             }
@@ -396,7 +404,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         self.translated(file, expression, Output::Condition, is_opposite)
     }
 
-    fn configured(
+    pub(super) fn configured(
         &mut self,
         file: FileId,
         expression: &'a Expression<'a>,
@@ -567,6 +575,18 @@ impl<'e, 'a> Emitter<'e, 'a> {
         out: &mut String,
         mut add: impl FnMut(&mut Self, &'e Value, &mut String),
     ) {
+        self.choose_from(scope, site, parent, path, out, &mut add);
+    }
+
+    fn choose_from(
+        &mut self,
+        scope: &Scope,
+        site: SiteId,
+        parent: &'e Value,
+        path: &str,
+        out: &mut String,
+        add: &mut dyn FnMut(&mut Self, &'e Value, &mut String),
+    ) {
         let choice = &self.graph.choices[&site];
         self.settled.insert(site);
         if self.has_secrets(site) {
@@ -580,7 +600,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
             }
             let mut own = String::new();
             self.chosen.push((site, is_opposite));
-            add(self, value, &mut own);
+            match self.choice_within(site, is_opposite) {
+                Some(inner) => self.choose_from(scope, inner, parent, path, &mut own, add),
+                None => add(self, value, &mut own),
+            }
             self.chosen.pop();
             if own.is_empty() {
                 continue;
@@ -592,6 +615,16 @@ impl<'e, 'a> Emitter<'e, 'a> {
             };
             out.push_str(&format!("\n.when({test}, |{name}| {name}{own})"));
         }
+    }
+
+    fn choice_within(&self, site: SiteId, is_opposite: bool) -> Option<SiteId> {
+        let branch = match (self.project.kind(site), is_opposite) {
+            (AstKind::ConditionalExpression(choice), false) => &choice.consequent,
+            (AstKind::ConditionalExpression(choice), true) => &choice.alternate,
+            (AstKind::LogicalExpression(choice), false) => &choice.right,
+            _ => return None,
+        };
+        self.choice_at(self.project.sites[site].file, branch)
     }
 
     pub(super) fn either(

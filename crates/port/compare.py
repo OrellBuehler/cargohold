@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json
+import os
 import subprocess
 import sys
 from collections import defaultdict
@@ -56,7 +57,7 @@ def differences(want, got, path=""):
 
 def compare(file):
     app = str(file.relative_to(DATA).with_suffix(""))
-    original = {**json.loads(file.read_text()), "db": {"$adapter": "postgres"}}
+    original = {**json.loads(file.read_text()), "db": {"$adapter": os.environ.get("DATABASE_ADAPTER", "postgres")}}
     want = run("--definition", text=json.dumps(original))
     return app, list(differences(want, run(app, "--definition")))
 

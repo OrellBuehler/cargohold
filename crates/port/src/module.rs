@@ -38,11 +38,17 @@ const BUILDERS: &[&str] = &[
 ];
 
 const FUNCTIONS: &[&str] = &[
+    "console_email",
+    "database_kv",
     "json_response",
     "now_iso",
     "postgres",
     "read_data",
+    "redis_kv",
+    "resend_email",
     "sharp_transformer",
+    "smtp_email",
+    "sqlite",
 ];
 
 pub const JS_FUNCTIONS: &[&str] = &[

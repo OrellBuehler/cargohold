@@ -66,6 +66,7 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
     let graph = Graph {
         choices: Default::default(),
         decisions: Default::default(),
+        environment: Vec::new(),
         files: Vec::new(),
         configs: Vec::new(),
         used: nodes.len(),

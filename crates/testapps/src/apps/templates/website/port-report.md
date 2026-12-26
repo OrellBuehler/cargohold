@@ -19,7 +19,7 @@ Written by `cargohold-port`, do not edit.
 - 1 times: has no counterpart yet
 - 5 times: is not ported
 
-### src/payload_config
+### payload_config
 
 - `db (mongooseAdapter)` has no counterpart yet, `src/payload.config.ts:76`
 - `plugins (formBuilderPlugin)` is not ported, `src/plugins/index.ts:49`
@@ -39,7 +39,7 @@ Written by `cargohold-port`, do not edit.
 | `@payloadcms/plugin-search` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
 | `@payloadcms/plugin-seo` | use Cargohold's version of the plugin | `src/collections/Pages/index.ts`, `src/collections/Posts/index.ts`, `src/plugins/index.ts` |
 | `@payloadcms/richtext-lexical` | use Cargohold's rich text | `src/blocks/ArchiveBlock/config.ts`, `src/blocks/Banner/config.ts`, `src/blocks/CallToAction/config.ts`, 7 other files |
-| `@payloadcms/transformer-sharp` | use Cargohold's own adapter | `src/payload.config.ts` |
+| `@payloadcms/transformer-sharp` | done, the config uses `cargohold::sharp_transformer` | `src/payload.config.ts` |
 | `next` | belongs to the browser or the website, not to the server | `src/Footer/hooks/revalidateFooter.ts`, `src/Header/hooks/revalidateHeader.ts`, `src/app/(frontend)/next/preview/route.ts`, 3 other files |
 | `node:path` | part of Node, use Rust's standard library | `src/collections/Media.ts`, `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/collections/Media.ts`, `src/payload.config.ts` |

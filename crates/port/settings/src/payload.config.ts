@@ -1,6 +1,10 @@
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { postgresAdapter } from '@payloadcms/db-postgres'
+import { sqliteAdapter } from '@payloadcms/db-sqlite'
+import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
+import { resendAdapter } from '@payloadcms/email-resend'
+import { redisKVAdapter } from '@payloadcms/kv-redis'
 import { buildConfig } from 'payload'
 import { Notes, Posts, Reports, Users } from './collections'
 import { isOn, isProduction, origins, serverURL } from './environment'
@@ -25,16 +29,47 @@ export default buildConfig({
   cookiePrefix: process.env.COOKIE_PREFIX ?? 'shop',
   cors: [serverURL, process.env.SHOP_URL || ''].filter(Boolean),
   csrf: origins,
-  db: postgresAdapter({
-    pool: {
-      connectionString: process.env.DATABASE_URL || '',
-      max: parseInt(process.env.CONNECTIONS || '10', 10),
-    },
-    push: !isProduction,
-  }),
+  db: process.env.DATABASE_FILE
+    ? sqliteAdapter({
+        busyTimeout: 5000,
+        client: { url: process.env.DATABASE_FILE },
+        idType: 'uuid',
+        push: !isProduction,
+        transactionOptions: {},
+      })
+    : postgresAdapter({
+        pool: {
+          connectionString: process.env.DATABASE_URL || '',
+          max: parseInt(process.env.CONNECTIONS || '10', 10),
+        },
+        push: !isProduction,
+      }),
   debug: !isProduction,
   defaultDepth: Number(process.env.DEPTH) || 1,
+  email: process.env.RESEND_API_KEY
+    ? resendAdapter({
+        apiKey: process.env.RESEND_API_KEY,
+        defaultFromAddress: 'shop@example.com',
+        defaultFromName: 'Shop',
+      })
+    : nodemailerAdapter({
+        defaultFromAddress: process.env.MAIL_FROM || 'shop@example.com',
+        defaultFromName: 'Shop',
+        skipVerify: !isProduction,
+        transportOptions: {
+          ...(process.env.SMTP_USER && {
+            auth: { pass: process.env.SMTP_PASSWORD, user: process.env.SMTP_USER },
+          }),
+          host: process.env.SMTP_HOST,
+          port: Number(process.env.SMTP_PORT),
+          secure: process.env.SMTP_SECURE === 'true',
+        },
+      }),
   graphQL: { disable: isProduction, maxComplexity: isProduction ? 500 : 5000 },
+  kv: redisKVAdapter({
+    keyPrefix: 'shop:',
+    redisURL: process.env.REDIS_URL || 'redis://localhost:6379',
+  }),
   secret: process.env.PAYLOAD_SECRET || '',
   serverURL,
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },

@@ -35,10 +35,19 @@ fn comparison(code: &str) -> Option<Condition> {
     let is_plain = [" && ", " || ", "if ", "{"]
         .iter()
         .all(|part| !inner.contains(part));
-    let (left, right) = inner.split_once(" == ")?;
-    let is_one = !right.contains(" == ") && !inner.contains(" != ");
-    (inner.len() < code.len() && is_plain && is_one)
-        .then(|| Condition::pair(inner.into(), format!("{left} != {right}"), Level::Compare))
+    let (left, operator, right) = match (inner.split_once(" == "), inner.split_once(" != ")) {
+        (Some((left, right)), None) => (left, "!=", right),
+        (None, Some((left, right))) => (left, "==", right),
+        _ => return None,
+    };
+    let is_one = !right.contains(" == ") && !right.contains(" != ");
+    (inner.len() < code.len() && is_plain && is_one).then(|| {
+        Condition::pair(
+            inner.into(),
+            format!("{left} {operator} {right}"),
+            Level::Compare,
+        )
+    })
 }
 
 fn opposite(left: &str, operator: BinaryOperator, right: &str) -> String {

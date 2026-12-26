@@ -60,6 +60,7 @@ pub enum Kind {
     Document,
     Each(&'static Kind),
     Editor,
+    Email,
     Endpoint,
     Endpoints,
     Enumeration(&'static str, &'static [(&'static str, &'static str)]),
@@ -74,6 +75,7 @@ pub enum Kind {
     Int,
     Json,
     JsonSchema,
+    KeyValue,
     Label,
     Labels,
     Languages,
@@ -86,11 +88,17 @@ pub enum Kind {
     Or(&'static Kind, &'static Kind),
     Path,
     Plugin,
+    Port,
+    Present,
     ProcessingOrder,
     SaveToJwt,
     Select,
     Shape(&'static Shape),
     Skip,
+    SmtpLogin,
+    SmtpOptions,
+    SmtpService,
+    SmtpTransport,
     Sort,
     Struct(&'static Shape),
     Text,
@@ -1678,6 +1686,68 @@ pub static POOL: &[Prop] = &[
     prop("max", "max_connections", Kind::Count),
 ];
 
+pub static RESEND: Shape = Shape {
+    name: "resend_email",
+    new: &[
+        ("apiKey", Text),
+        ("defaultFromAddress", Text),
+        ("defaultFromName", Text),
+    ],
+    props: &[prop("overrideRecipientAddress", "override_recipient", Text)],
+};
+
+pub static SMTP_EMAIL: Shape = Shape {
+    name: "smtp_email",
+    new: &[("defaultFromAddress", Text), ("defaultFromName", Text)],
+    props: &[
+        prop("overrideRecipientAddress", "override_recipient", Text),
+        prop("skipVerify", "skip_verify", Bool),
+        prop("transport", "", Kind::SmtpTransport),
+        prop("transportOptions", "", Kind::SmtpOptions),
+    ],
+};
+
+pub static SMTP: &[Prop] = &[
+    prop("auth", "", Kind::SmtpLogin),
+    prop("debug", "", Skip),
+    prop("host", "host", Text),
+    prop("ignoreTLS", "ignore_tls", Bool),
+    prop("logger", "", Skip),
+    prop("pool", "", Skip),
+    prop("port", "port", Kind::Port),
+    prop("secure", "secure", Bool),
+    prop("service", "", Kind::SmtpService),
+];
+
+pub static REDIS_KV: Shape = Shape {
+    name: "redis_kv",
+    new: &[],
+    props: &[
+        prop("keyPrefix", "key_prefix", Text),
+        prop("redisURL", "url", Text),
+    ],
+};
+
+pub static SQLITE: &[Prop] = &[
+    prop("allowIDOnCreate", "allow_id_on_create", Bool),
+    prop("autoIncrement", "auto_increment", Bool),
+    prop("blocksAsJSON", "blocks_as_json", Bool),
+    prop("busyTimeout", "busy_timeout", Kind::Milliseconds),
+    prop(
+        "idType",
+        "id_type",
+        Kind::Enumeration(
+            "IdColumn",
+            &[("number", "Serial"), ("uuid", "Uuid"), ("uuidv7", "UuidV7")],
+        ),
+    ),
+    prop("localesSuffix", "locales_suffix", Text),
+    prop("push", "push", Bool),
+    prop("relationshipsSuffix", "relationships_suffix", Text),
+    prop("transactionOptions", "transactions", Kind::Present),
+    prop("versionsSuffix", "versions_suffix", Text),
+];
+
 pub static POSTGRES: &[Prop] = &[
     prop("allowIDOnCreate", "allow_id_on_create", Bool),
     prop("blocksAsJSON", "blocks_as_json", Bool),
@@ -1718,6 +1788,7 @@ pub static CONFIG: &[Prop] = &[
     prop("custom", "custom", Document),
     prop("db", "db", Kind::Database),
     prop("editor", "editor", Kind::Editor),
+    prop("email", "email", Kind::Email),
     prop("debug", "debug", Bool),
     prop("defaultDepth", "default_depth", Int),
     prop("defaultMaxTextLength", "default_max_text_length", Int),
@@ -1735,6 +1806,7 @@ pub static CONFIG: &[Prop] = &[
     prop("i18n", "i18n", Kind::Struct(&I18N)),
     prop("indexSortableFields", "index_sortable_fields", Bool),
     prop("jobs", "jobs", Kind::Shape(&JOBS)),
+    prop("kv", "kv", Kind::KeyValue),
     prop(
         "llmInstructions",
         "llm_instructions",

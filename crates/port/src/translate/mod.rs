@@ -1109,7 +1109,7 @@ impl<'t, 'a> Translator<'t, 'a> {
         };
         match self.graph.item(value) {
             Item::Undefined => Ok(Term::undefined()),
-            Item::Plain(Value::String(text)) if is_from_environment(text) => unknown(),
+            Item::Plain(value) if self.graph.holds_environment(value) => unknown(),
             Item::Plain(value) => Ok(Term::constant(value.clone())),
             Item::Node(
                 _,
@@ -1122,7 +1122,7 @@ impl<'t, 'a> Translator<'t, 'a> {
                 let is_fixed = !self.project.is_changed(&place);
                 if let Some((name @ ("Map" | "Set"), items)) = self.graph.collection(value)
                     && is_fixed
-                    && !holds_environment(&items)
+                    && !self.graph.holds_environment(&items)
                     && let Some(call) = constant_call(index, &place)
                 {
                     let kind = if name == "Map" { Kind::Map } else { Kind::Set };
@@ -1131,7 +1131,7 @@ impl<'t, 'a> Translator<'t, 'a> {
                 let known = self
                     .graph
                     .plain(value, 0)
-                    .filter(|known| is_fixed && !holds_environment(known));
+                    .filter(|known| is_fixed && !self.graph.holds_environment(known));
                 Ok(match (known, constant_call(index, &place)) {
                     (Some(known), _) if is_short_list(&known) => Term::constant(known),
                     (Some(known), Some(call)) => Term {
@@ -1339,7 +1339,7 @@ impl<'t, 'a> Translator<'t, 'a> {
                 let found = self.graph.get(&term.constant, key).cloned();
                 match found {
                     Some(value) if value.is_string() || value.is_number() => {
-                        if value.as_str().is_some_and(is_from_environment) {
+                        if self.graph.holds_environment(&value) {
                             return stop(format!("reads `{key}` of `{}`", term.code));
                         }
                         Ok(Term::constant(value))
@@ -1394,17 +1394,4 @@ fn is_short_list(value: &Value) -> bool {
         let is_simple = |item: &Value| !item.is_array() && !item.is_object();
         items.iter().all(is_simple) && value.to_string().len() <= MAX_LIST_LENGTH
     })
-}
-
-pub fn holds_environment(value: &Value) -> bool {
-    match value {
-        Value::Array(items) => items.iter().any(holds_environment),
-        Value::Object(object) => object.values().any(holds_environment),
-        Value::String(text) => is_from_environment(text),
-        _ => false,
-    }
-}
-
-fn is_from_environment(text: &str) -> bool {
-    std::env::vars().any(|(_, value)| value.len() > 5 && text.contains(&value))
 }
