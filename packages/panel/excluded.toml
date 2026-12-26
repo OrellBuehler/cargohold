@@ -116,3 +116,77 @@ tests = [
 server = "cargohold"
 reason = "Expects a server without the address `/api/og`, as with TanStack. Cargohold serves it, as Payload with Next.js does."
 tests = ["admin/e2e/general/e2e.spec.ts > General > metadata > og meta > should fall back to the static og:image without an og endpoint"]
+
+[[excluded]]
+database = "postgres"
+reason = "Compares an id with a text, or types it into a field for numbers. Works only with ids that are text, as in MongoDB. Real Payload fails here on Postgres too."
+tests = [
+  "fields-relationship/e2e.spec.ts > Relationship Field > existing relationships > should highlight existing relationship",
+  "fields-relationship/e2e.spec.ts > Relationship Field > existing relationships > should show id on relation in list view",
+  "fields-relationship/e2e.spec.ts > Relationship Field > existing relationships > should update relationship values on page change in list view",
+  "fields-relationship/e2e.spec.ts > Relationship Field > field relationship with many items > should update with new relationship",
+  "fields-relationship/e2e.spec.ts > Relationship Field > filterOptions > should allow dynamic async filterOptions",
+  "fields-relationship/e2e.spec.ts > Relationship Field > filterOptions > should allow dynamic filterOptions",
+  "fields-relationship/e2e.spec.ts > Relationship Field > filterOptions > should allow usage of relationTo in `filterOptions`",
+  "fields-relationship/e2e.spec.ts > Relationship Field > filterOptions > should apply `filterOptions` of nested fields to list view filter controls",
+  "fields-relationship/e2e.spec.ts > Relationship Field > filterOptions > should apply filter options within list view filter controls",
+  "fields-relationship/e2e.spec.ts > Relationship Field > relationship field in where builder > should filter on monomorphic hasMany=false relationship field - is in",
+  "fields-relationship/e2e.spec.ts > Relationship Field > relationship field in where builder > should filter on monomorphic hasMany=true relationship field - is in",
+  "fields-relationship/e2e.spec.ts > Relationship Field > relationship field in where builder > should filter on polymorphic hasMany=false relationship field - equals",
+  "fields-relationship/e2e.spec.ts > Relationship Field > relationship field in where builder > should filter on polymorphic hasMany=true relationship field - equals",
+  "fields-relationship/e2e.spec.ts > Relationship Field > should create hasMany relationship",
+  "fields-relationship/e2e.spec.ts > Relationship Field > should create relationship",
+  "fields-relationship/e2e.spec.ts > Relationship Field > should duplicate document with relationships",
+  "fields-relationship/e2e.spec.ts > Relationship Field > should only make a single request for relationship values",
+  "fields-relationship/e2e.spec.ts > Relationship Field > should paginate polymorphic relationship correctly and not send NaN page parameter",
+  "joins/e2e.spec.ts > Join Field > should refresh sibling join tables when a document is deleted through another join table",
+  "joins/e2e.spec.ts > Join Field > should refresh sibling polymorphic join tables when a document is deleted through another polymorphic join table",
+  "fields/collections/Date/e2e.spec.ts > Date > should preserve date-shaped values when changing operators on non-date fields",
+  "fields/collections/Relationship/e2e.spec.ts > relationship > should allow filtering by polymorphic hasMany relationship field / equals",
+]
+
+[[excluded]]
+database = "postgres"
+reason = "Expects what MongoDB stores or reports, or a cell that Payload does not show on Postgres. Real Payload fails here on Postgres too."
+tests = [
+  "fields/collections/Group/e2e.spec.ts > Group > Named > should display field in list view",
+  "fields/collections/Group/e2e.spec.ts > Group > Unnamed > should display field in list view deeply nested",
+  "fields/collections/Indexed/e2e.spec.ts > Radio > should display unique constraint error in ui",
+  "fields/collections/SlugField/e2e.spec.ts > SlugField > localized slugs > should generate slug for localized fields",
+  "fields/collections/Textarea/e2e.spec.ts > Textarea > should display an empty placeholder for a field with an i18n label",
+  "fields/collections/Relationship/e2e.spec.ts > relationship > should delete document within document drawer > has one",
+]
+
+[[excluded]]
+reason = "Fails with real Payload too, also where nothing depends on the server."
+tests = [
+  "fields/collections/Code/e2e.spec.ts > Code > should show Monaco suggestions outside of the editor bounds",
+  "auth-api-key/e2e.spec.ts > API key fields > should regenerate and revoke an API key",
+  "auth-api-key/e2e.spec.ts > revealable keys > should report an API key update request failure",
+]
+
+[[excluded]]
+server = "cargohold"
+reason = "Calls JavaScript functions of the app on the server. Cargohold runs none, the app calls the REST API or an endpoint of its own."
+tests = [
+  "auth/e2e.spec.ts > Auth > server functions > should log user in from login server function",
+  "auth/e2e.spec.ts > Auth > server functions > should log user out from logout server function",
+  "auth/e2e.spec.ts > Auth > server functions > should refresh user from refresh server function",
+]
+
+[[excluded]]
+database = "postgres"
+server = "cargohold"
+reason = "Looks for a lock by the number of a document only, and finds the one of another collection with the same number. Cargohold starts to count from 1 after a reset, Payload's setup goes on counting."
+tests = [
+  "locked-documents/e2e.spec.ts > Locked Documents > document locking / unlocking - one user > should unlock document on navigate away",
+  "locked-documents/e2e.spec.ts > Locked Documents > document locking / unlocking - one user > should unlock document on save / publish",
+]
+
+[[excluded]]
+database = "postgres"
+reason = "Looks for the number of the document in the whole address. Whether that finds it depends on the number of the port."
+tests = [
+  "localization/e2e.spec.ts > Localization > localized duplicate > should duplicate data for all locales",
+  "localization/e2e.spec.ts > Localization > duplicate selected locales > should duplicate document with data from selected locales",
+]

@@ -2,7 +2,7 @@ use std::env;
 
 use cargohold::{
     AutoLogin, Block, Config, TypescriptDeclare, ValidateArgs, Validity, Value, languages, radio,
-    richtext::*, text,
+    richtext::*, sharp_transformer, text,
 };
 
 const WITHOUT_DEFAULTS: &[&str] = &[
@@ -77,6 +77,9 @@ pub fn with_defaults(app: &str, mut config: Config) -> Config {
     if settings.i18n.supported_languages.is_empty() {
         settings.i18n.supported_languages =
             [languages::de(), languages::en(), languages::es()].into();
+    }
+    if settings.upload.transformers.is_empty() {
+        settings.upload.transformers = vec![sharp_transformer().into()];
     }
     if settings.typescript.declare.is_unset() {
         settings.typescript.declare = TypescriptDeclare {

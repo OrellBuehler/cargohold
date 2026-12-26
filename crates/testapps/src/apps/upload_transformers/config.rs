@@ -1,13 +1,15 @@
-use cargohold::{Config, TypescriptConfig};
+use cargohold::{Config, TypescriptConfig, UploadConfig};
 
-use crate::apps::upload_transformers::collections::{
-    contract_media, converted_variant_media, hook_variant_media, image_hook_media,
-    no_local_storage_hook_variant_media, outside_fit_media, request_variants_media,
-    resize_preview_media, several_owners_media, transformer_media, unstored_request_variants_media,
-    variant_media, versioned_hook_variant_media,
+use crate::apps::upload_transformers::{
+    collections::{
+        contract_media, converted_variant_media, hook_variant_media, image_hook_media,
+        no_local_storage_hook_variant_media, outside_fit_media, request_variants_media,
+        resize_preview_media, several_owners_media, transformer_media,
+        unstored_request_variants_media, variant_media, versioned_hook_variant_media,
+    },
+    transformers::transformers,
 };
 
-// Not ported yet: upload.transformers, upload-transformers/config.ts:83
 pub fn config(config: Config) -> Config {
     config
         .collection(transformer_media::transformer_media())
@@ -23,5 +25,6 @@ pub fn config(config: Config) -> Config {
         .collection(image_hook_media::image_hook_media())
         .collection(versioned_hook_variant_media::versioned_hook_variant_media())
         .collection(no_local_storage_hook_variant_media::no_local_storage_hook_variant_media())
+        .upload(UploadConfig::new().transformers(transformers()))
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
 }
