@@ -1,0 +1,115 @@
+{
+  "access/authenticated.rs": {
+    "authenticated": "4f281b9d",
+    "users_admin_access": "cc6b33dc"
+  },
+  "access/authenticated_or_published.rs": {
+    "authenticated_or_published": "6147eb89"
+  },
+  "access/mod.rs": {},
+  "blocks/archive_block/config.rs": {
+    "archive": "b4fa5bab"
+  },
+  "blocks/archive_block/mod.rs": {},
+  "blocks/banner/config.rs": {
+    "banner": "2b9023c1"
+  },
+  "blocks/banner/mod.rs": {},
+  "blocks/call_to_action/config.rs": {
+    "call_to_action": "1987a5ff"
+  },
+  "blocks/call_to_action/mod.rs": {},
+  "blocks/code/config.rs": {
+    "code_block": "439dc75f"
+  },
+  "blocks/code/mod.rs": {},
+  "blocks/content/config.rs": {
+    "column_fields": "f3be7a6d",
+    "content": "251a75d5"
+  },
+  "blocks/content/mod.rs": {},
+  "blocks/form/config.rs": {
+    "form_block": "2f9bbb56"
+  },
+  "blocks/form/mod.rs": {},
+  "blocks/media_block/config.rs": {
+    "media_block": "85247ab5"
+  },
+  "blocks/media_block/mod.rs": {},
+  "blocks/mod.rs": {},
+  "collections/categories.rs": {
+    "categories": "6b39a8b3"
+  },
+  "collections/media.rs": {
+    "media": "42f5b257"
+  },
+  "collections/mod.rs": {},
+  "collections/pages/hooks/mod.rs": {},
+  "collections/pages/hooks/revalidate_page.rs": {
+    "revalidate_delete": "f63fdda0",
+    "revalidate_page": "b5bf94dd"
+  },
+  "collections/pages/mod.rs": {
+    "meta": "7f71b5a1",
+    "pages": "6084aed3",
+    "pages_frontend_url": "104f2e42"
+  },
+  "collections/posts/hooks/mod.rs": {},
+  "collections/posts/hooks/populate_authors.rs": {
+    "populate_authors": "d406fb24"
+  },
+  "collections/posts/hooks/revalidate_post.rs": {
+    "revalidate_delete": "ff76914c",
+    "revalidate_post": "9ad8c82f"
+  },
+  "collections/posts/mod.rs": {
+    "meta": "7f71b5a1",
+    "posts": "c9b790d5",
+    "published_at_before_change": "59aef90c"
+  },
+  "collections/users.rs": {
+    "users": "927977d7"
+  },
+  "fields/default_lexical.rs": {
+    "default_lexical": "f862bead",
+    "url_validate": "3b102763"
+  },
+  "fields/mod.rs": {},
+  "footer/config.rs": {
+    "footer": "f57a558f"
+  },
+  "footer/hooks/mod.rs": {},
+  "footer/hooks/revalidate_footer.rs": {
+    "revalidate_footer": "271785fb"
+  },
+  "footer/mod.rs": {},
+  "header/config.rs": {
+    "header": "fd3c8d4e"
+  },
+  "header/hooks/mod.rs": {},
+  "header/hooks/revalidate_header.rs": {
+    "revalidate_header": "212c62de"
+  },
+  "header/mod.rs": {},
+  "heros/config.rs": {
+    "hero": "94fc3f18"
+  },
+  "heros/mod.rs": {},
+  "hooks/mod.rs": {},
+  "hooks/populate_published_at.rs": {
+    "populate_published_at": "4f66346e"
+  },
+  "payload_config.rs": {
+    "config": "5297b658",
+    "folders": "5201a7e7",
+    "run_2": "64f8cdfd"
+  },
+  "utilities/generate_preview_path.rs": {
+    "collection_prefix_map": "f39bdf47",
+    "generate_preview_path": "f0486ba5"
+  },
+  "utilities/get_url.rs": {
+    "get_server_side_url": "22ecfc6d"
+  },
+  "utilities/mod.rs": {}
+}

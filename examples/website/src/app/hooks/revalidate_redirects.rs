@@ -1,9 +1,10 @@
-use cargohold::{AfterChangeArgs, Document, js::log};
-
-use crate::revalidate::revalidate_tag;
+use cargohold::{
+    AfterChangeArgs, Document,
+    js::{log, revalidate_tag_as},
+};
 
 pub fn revalidate_redirects(args: AfterChangeArgs) -> Option<Document> {
     log::info("Revalidating redirects");
-    revalidate_tag(&args.req, "redirects");
+    revalidate_tag_as(&args.req, "redirects", "max");
     Some(args.doc)
 }

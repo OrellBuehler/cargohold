@@ -1,5 +1,4 @@
 mod app;
-mod revalidate;
 mod seed;
 
 use std::process::ExitCode;

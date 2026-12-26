@@ -60,7 +60,13 @@ config.plugin(redirects_plugin(
 
 Skip this step if the app has no React components of its own.
 
-`components.json` lists the app's components. In Payload some of them run on the server. Here all run in the browser, where everyone can read their code, even without a login. So the build stops until someone has looked at each of those and marked it:
+The port lists the app's components in `src/app/components.json`. Create a folder `panel` next to `src`:
+
+- Move the list there, copy the components next to it, and adapt the paths in the list.
+- Add a `package.json` with the npm packages that they use, and run `bun install`.
+- Put the app's own styles for the panel into `custom.css`.
+
+In Payload some of them run on the server. Here all run in the browser, where everyone can read their code, even without a login. So the build stops until someone has looked at each of those and marked it:
 
 ```json
 "@/components/BeforeLogin#default": {
@@ -71,7 +77,7 @@ Skip this step if the app has no React components of its own.
 
 A component that loads data or uses a secret needs a change first. Put that part into an endpoint and let the component ask it.
 
-`cargohold dev` and `cargohold build` find `panel/components.json` and build the panel with these components, and with the app's own styles in `panel/custom.css`. This needs Bun.
+`cargohold dev` and `cargohold build` find the folder and build the panel with it. This needs Bun.
 
 ## 5. Connect the website
 

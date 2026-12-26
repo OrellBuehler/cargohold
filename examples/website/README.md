@@ -52,7 +52,7 @@ It logs in every user of `compare.json`, sends the same requests to both and lis
 
 ## What was done by hand
 
-The port tool converted all 37 functions, 111 fields and the migration in 8 seconds. `port-report.md` is its report. The rest took these steps:
+`cargohold port` converted all 37 functions, 111 fields and the migration in 2 seconds. [Its report](src/app/port-report.md) lists what it left. The rest took these steps:
 
 | Step | Size |
 | --- | --- |
@@ -61,7 +61,7 @@ The port tool converted all 37 functions, 111 fields and the migration in 8 seco
 | Check two components of the panel and mark them as safe for the browser. Point the seed button at the new endpoint | 10 lines |
 | Replace the Local API in the website with `@payloadcms/sdk`, which `web/src/utilities/payload.ts` sets up | 16 new lines, 21 changed lines in 12 files |
 | Send `/admin` and `/api` from the website to Cargohold, in `web/next.config.ts` | 4 lines |
-| Replace `revalidatePath` and `revalidateTag` in hooks with a call of the website, in `src/revalidate.rs` and `web/src/app/(frontend)/next/revalidate` | 60 lines |
+| Add a route to the website that the ported hooks call instead of `revalidatePath` and `revalidateTag`, in `web/src/app/(frontend)/next/revalidate` | 24 lines |
 
 ## What is different
 
