@@ -399,6 +399,7 @@ dependencies = [
  "cargohold-app",
  "cargohold-auth",
  "cargohold-cli",
+ "cargohold-compare",
  "cargohold-contracts",
  "cargohold-db-postgres",
  "cargohold-db-sqlite",
@@ -487,6 +488,21 @@ dependencies = [
  "cargohold-services",
  "getrandom 0.4.4",
  "indexmap",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "cargohold-compare"
+version = "0.0.0"
+dependencies = [
+ "cargohold-contracts",
+ "cargohold-graphql",
+ "cargohold-js",
+ "indexmap",
+ "jiff",
+ "percent-encoding",
+ "serde",
  "serde_json",
  "tokio",
 ]
@@ -4854,6 +4870,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7265c9301c16a8711c992c2d8da90ee77ef54b1ed51482d6dfeb00dc756b1297"
 dependencies = [
  "rustls-pki-types",
+]
+
+[[package]]
+name = "website"
+version = "0.0.0"
+dependencies = [
+ "bytes",
+ "cargohold",
+ "http",
+ "serde_json",
 ]
 
 [[package]]
