@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use cargohold_contracts::{
     Block, BlockRef, DefaultValue, DisabledIn, Error, Field, FieldKind, Function, Label, Position,
     Relation, Result, SelectOption, Timezone, TimezoneOption, Toggle, ValidateArgs, Validity,
-    select,
+    Value, select,
 };
 use cargohold_fields::{clear_duplicated_slug, generate_slug};
 
@@ -19,6 +19,7 @@ pub(crate) struct Shared {
     pub is_localized: bool,
     pub relationships: HashSet<String>,
     pub timezones: Vec<TimezoneOption>,
+    pub upload_transforms: Value,
     pub users: Vec<String>,
 }
 

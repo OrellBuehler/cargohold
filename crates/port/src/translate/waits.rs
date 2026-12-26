@@ -4,8 +4,8 @@ use oxc::ast::ast::{
 };
 
 use super::{
-    Body, Kind, Local, Part, Result, Stop, Term, Translator, ends, mentions, outputs::Output, part,
-    stop, values::Property, waits,
+    Body, Kind, LATER_WAIT, Local, Part, Result, Source, Stop, Term, Translator, calls::single,
+    ends, is_whole, mentions, outputs::Output, part, stop, values::Property, waits,
 };
 
 fn only<'a>(body: Body<'a>) -> Option<&'a Expression<'a>> {
@@ -276,12 +276,194 @@ impl<'a> Translator<'_, 'a> {
                 ),
                 true,
             ),
-            false if name == "_" && catch.is_empty() => (format!("let _ = {work};"), false),
-            false if name == "_" => (format!("if {work}.is_err() {{\n{catch}\n}}"), false),
-            false => (
-                format!("if let Err({name}) = {work} {{\n{catch}\n}}"),
-                false,
-            ),
+            false => (on_error(&work, &name, &catch), false),
         })
+    }
+
+    fn bind_error(&mut self, source: &Source<'a>) -> Result<String> {
+        let name = match source.parameters.items.first() {
+            Some(parameter) => match parameter.pattern.get_identifier_name() {
+                Some(name) => self.name(name.as_str()),
+                None => return stop("takes an error apart"),
+            },
+            None => return Ok("_".into()),
+        };
+        let error = Term::place(&*name, Kind::Error);
+        for parameter in &source.parameters.items {
+            self.bind(&parameter.pattern, Ok(error.clone()));
+        }
+        Ok(name)
+    }
+
+    pub fn rescued(&mut self, work: &Expression<'a>, handler: &Expression<'a>) -> Result<Term> {
+        let term = self.awaited(work)?;
+        let Some(source) = self.function_at(handler).filter(|_| waits(&term.code)) else {
+            return stop("handles an error in an unusual way");
+        };
+        let name = self.bind_error(&source)?;
+        if let Body::Statements([Statement::ThrowStatement(statement)]) = source.body
+            && let Some(code) = term.code.strip_suffix(".await?")
+        {
+            self.must_throw()?;
+            let error = self.error(&statement.argument)?;
+            let name = if mentions(&error, &name) { &name } else { "_" };
+            let code = format!("{code}.await.map_err(|{name}| {error})?");
+            return Ok(Term { code, ..term });
+        }
+        let value = self.json_option(&term, true)?;
+        let other = match single(source.body) {
+            Some(other) => {
+                let other = self.value(other)?;
+                self.json_option(&other, true)?
+            }
+            None => self.steps_of_error(source.body)?,
+        };
+        if waits(&other) {
+            return stop("waits while it handles an error");
+        }
+        let name = if mentions(&other, &name) { &name } else { "_" };
+        Ok(Term::new(
+            format!(
+                "(match run_async(async {{ Ok({value}) }}).await {{\nOk(value) => value,\nErr({name}) => {other},\n}})"
+            ),
+            Kind::Owned,
+        ))
+    }
+
+    fn steps_of_error(&mut self, body: Body<'a>) -> Result<String> {
+        let mode = self.mode.clone();
+        let names = self.names.clone();
+        self.mode.throws = false;
+        self.mode.fills_output = false;
+        let mut code = self.body(body, Output::FieldValue);
+        let can_fail = matches!(code, Err(Stop::Throws));
+        if can_fail {
+            self.names = names;
+            self.mode.throws = true;
+            code = self.body(body, Output::FieldValue);
+        }
+        self.mode = mode;
+        let code = code?;
+        if can_fail {
+            self.must_throw()?;
+        }
+        Ok(match (can_fail, code.as_str()) {
+            (_, "None") => code,
+            (true, _) => format!("run(|| -> Result<_> {{\n{code}\n}})?"),
+            (false, _) => format!("run(|| {{\n{code}\n}})"),
+        })
+    }
+
+    pub fn rescued_effect(
+        &mut self,
+        work: &Expression<'a>,
+        handler: &Expression<'a>,
+    ) -> Result<String> {
+        let work = self.awaited_effect(work)?.unwrap_or_default();
+        let Some(source) = self.function_at(handler).filter(|_| waits(&work)) else {
+            return stop("handles an error in an unusual way");
+        };
+        let work = match work.strip_suffix(".await?;") {
+            Some(work) if !work.contains(".await") => format!("{work}.await"),
+            _ => {
+                let work = match work
+                    .strip_prefix("{\n")
+                    .and_then(|work| work.strip_suffix("\n}"))
+                {
+                    Some(inner) if is_whole(inner) => inner,
+                    _ => &work,
+                };
+                format!("run_async(async {{\n{work}\nOk(())\n}}).await")
+            }
+        };
+        let name = self.bind_error(&source)?;
+        let catch = self.quiet_steps(source.body)?;
+        let name = match mentions(&catch, &name) {
+            true => name,
+            false => "_".into(),
+        };
+        Ok(on_error(&work, &name, &catch))
+    }
+
+    fn quiet_steps(&mut self, body: Body<'a>) -> Result<String> {
+        match body {
+            Body::Value(value) => {
+                let code = match self.try_out(|own| own.value(value)) {
+                    Ok(term) if waits(&term.code) => self.awaited_effect(value)?,
+                    Ok(term) if matches!(term.kind, Kind::Constant | Kind::Undefined) => None,
+                    _ => self.effect(value)?,
+                };
+                Ok(code.unwrap_or_default())
+            }
+            Body::Statements(statements) => match statements.split_last() {
+                Some((Statement::ReturnStatement(last), rest)) => {
+                    let code = self.statements(rest, None, None)?;
+                    match &last.argument {
+                        Some(last) => {
+                            let last = self.quiet_steps(Body::Value(last))?;
+                            Ok(format!("{code}\n{last}"))
+                        }
+                        None => Ok(code),
+                    }
+                }
+                _ => self.statements(statements, None, None),
+            },
+        }
+    }
+
+    pub fn followed(&mut self, work: &Expression<'a>, next: &Expression<'a>) -> Result<String> {
+        let term = self.awaited(work)?;
+        let Some(source) = self.function_at(next).filter(|_| waits(&term.code)) else {
+            return stop("waits in an unusual way");
+        };
+        let mut lines = Vec::new();
+        match source.parameters.items.first() {
+            Some(parameter) => {
+                let term = self.declare(&parameter.pattern, Ok(term), &mut lines);
+                self.bind_here(&parameter.pattern, term, &mut lines);
+            }
+            None => lines.push(format!("{};", term.code)),
+        }
+        lines.push(self.quiet_steps(source.body)?);
+        Ok(lines.join("\n"))
+    }
+
+    pub fn started(
+        &mut self,
+        expression: &Expression<'a>,
+        call: &CallExpression<'a>,
+    ) -> Result<Option<String>> {
+        let span = call.span;
+        let first = Self::first_argument(call);
+        let is_later = match self.is_global(&call.callee) {
+            true => matches!(
+                self.snippet(&call.callee).as_str(),
+                "`queueMicrotask`" | "`setImmediate`" | "`setTimeout`"
+            ),
+            false => self.package_function(&call.callee).as_deref() == Some("after"),
+        };
+        if is_later && let Some(source) = first.and_then(|first| self.function_at(first)) {
+            let delay = call.arguments.get(1).and_then(Argument::as_expression);
+            return self
+                .in_background(delay, span, |own| match source.body {
+                    Body::Statements(statements) => {
+                        own.statements(statements, Some(Output::Unit), None)
+                    }
+                    body => own.quiet_steps(body),
+                })
+                .map(Some);
+        }
+        let code = self.in_background(None, span, |own| {
+            Ok(own.awaited_effect(expression)?.unwrap_or_default())
+        });
+        Ok(code.ok().filter(|code| code.contains(LATER_WAIT)))
+    }
+}
+
+fn on_error(work: &str, name: &str, catch: &str) -> String {
+    match (name, catch) {
+        ("_", "") => format!("let _ = {work};"),
+        ("_", _) => format!("if {work}.is_err() {{\n{catch}\n}}"),
+        _ => format!("if let Err({name}) = {work} {{\n{catch}\n}}"),
     }
 }

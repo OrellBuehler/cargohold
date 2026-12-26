@@ -71,7 +71,8 @@ fn collections() -> [Collection; 4] {
     ]
 }
 
-const DIFFERENT: [&str; 4] = [
+const DIFFERENT: [&str; 5] = [
+    "comments",
     "comments.post.title",
     "editors.boss.boss.role",
     "editors.boss.name",
@@ -192,7 +193,7 @@ fn queries_are_checked_like_in_payload() {
                     Err(error) => error.message.clone().into(),
                 };
                 let is_same = simple(&answer) == simple(expected);
-                if is_same == (is_different && !override_access) {
+                if is_same == (is_different && !override_access && expected.is_object()) {
                     different.push(format!(
                         "{override_access} {line}\n    payload {:?}\n    here    {:?}",
                         simple(expected),

@@ -14,6 +14,7 @@ use crate::apps::uploads::collections::{
     file_preview, no_files_required, relation_to_no_files_required, simple_relationship, upload1,
     upload2,
 };
+use crate::apps::uploads::sharp;
 
 fn relation() -> Collection {
     Collection::new("relation")
@@ -661,7 +662,6 @@ fn media_with_fields() -> Collection {
         .upload(Upload::new().static_dir("media"))
 }
 
-// Not ported yet: upload.transformers, uploads/config.ts:1273
 pub fn config(config: Config) -> Config {
     config
         .admin(
@@ -765,7 +765,8 @@ pub fn config(config: Config) -> Config {
         .upload(
             UploadConfig::new()
                 .abort_on_limit(true)
-                .limits(document! { "fileSize": 2000000 }),
+                .limits(document! { "fileSize": 2000000 })
+                .transformers([sharp::transformer()]),
         )
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
 }

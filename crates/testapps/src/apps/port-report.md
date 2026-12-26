@@ -10,17 +10,19 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 401 |
 | Fields | 5607 |
 | Endpoints | 35 |
-| Functions | 1165 of 1376 |
-| Others that are written by hand | 137 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1110 of 1243 |
+| Functions | 1167 of 1376 |
+| Others that are written by hand | 141 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1111 of 1243 |
 
 ## Left to do
 
 - 2 times: changes a field that Payload adds
 - 2 times: has an unknown form
-- 72 times: has no counterpart yet
+- 66 times: has no counterpart yet
+- 4 times: is `LOG_LEVEL=trace` now
 - 55 times: is not ported
-- 79 times: needs to be written by hand
+- 3 times: is written in SQL
+- 73 times: needs to be written by hand
 
 ### a11y/config
 
@@ -33,7 +35,7 @@ Written by `cargohold-port`, do not edit.
 
 ### access_control/config_postgreslogs
 
-- `db.logger` has no counterpart yet, `access-control/config.postgreslogs.ts:14`
+- `db` is `LOG_LEVEL=trace` now, `access-control/config.postgreslogs.ts:14`
 
 ### admin/config
 
@@ -59,9 +61,7 @@ Written by `cargohold-port`, do not edit.
 ### cli/config
 
 - `cli` has no counterpart yet, `cli/config.ts:23`
-- `custom_ids_update_access` needs to be written by hand because it reads `collections`, `cli/config.ts:108`
 - `db` has no counterpart yet, `cli/config.ts:129`
-- `pages_update_access` needs to be written by hand because it reads `collections`, `cli/config.ts:34`
 
 ### collections_graphql/config
 
@@ -83,7 +83,7 @@ Written by `cargohold-port`, do not edit.
 
 ### database/config_postgreslogs
 
-- `db.logger` has no counterpart yet, `database/config.postgreslogs.ts:14`
+- `db` is `LOG_LEVEL=trace` now, `database/config.postgreslogs.ts:14`
 
 ### database/row_id_migration/config
 
@@ -105,14 +105,6 @@ Written by `cargohold-port`, do not edit.
 ### fields/collections/array
 
 - `ui_field: a function in data` is not ported, `fields/collections/Array/index.ts:37`
-
-### fields/collections/radio/custom_jsx_label
-
-- `custom_jsx_label` needs to be written by hand because it uses `<svg`, `fields/collections/Radio/CustomJSXLabel.tsx:1`
-
-### fields/collections/select/custom_jsx_label
-
-- `custom_jsx_label` needs to be written by hand because it uses `<svg`, `fields/collections/Select/CustomJSXLabel.tsx:1`
 
 ### fields/config
 
@@ -142,8 +134,7 @@ Written by `cargohold-port`, do not edit.
 
 ### joins/config
 
-- `db.extensions` has no counterpart yet, `joins/config.ts:98`
-- `db.query` has no counterpart yet, `joins/config.ts:103`
+- `db` is written in SQL, `joins/config.ts:104`
 
 ### lexical/collections/array
 
@@ -352,10 +343,6 @@ Written by `cargohold-port`, do not edit.
 
 - `plugins (multiTenantPlugin)` is not ported, `plugin-multi-tenant/config.base.ts:102`
 
-### plugin_nested_docs/collections/populate_full_title
-
-- `populate_full_title` needs to be written by hand because it calls `generateFullTitle`, which counts the items of a list, `plugin-nested-docs/collections/populateFullTitle.ts:16`
-
 ### plugin_nested_docs/config
 
 - `plugins (nestedDocsPlugin)` is not ported, `plugin-nested-docs/config.ts:29`
@@ -384,7 +371,6 @@ Written by `cargohold-port`, do not edit.
 
 ### plugins/config
 
-- `plugin` needs to be written by hand because it takes `Config`, `plugins/config.ts:102`
 - `plugins` is not ported, `plugins/config.ts:101`
 
 ### query_presets/config
@@ -398,7 +384,7 @@ Written by `cargohold-port`, do not edit.
 
 ### queues/config_postgreslogs
 
-- `db.logger` has no counterpart yet, `queues/config.postgreslogs.ts:14`
+- `db` is `LOG_LEVEL=trace` now, `queues/config.postgreslogs.ts:14`
 
 ### queues/get_config
 
@@ -420,11 +406,11 @@ Written by `cargohold-port`, do not edit.
 
 ### queues/workflows/parallel_task_workflow
 
-- `parallel_task_handler` needs to be written by hand because it calls `Array.from`, `queues/workflows/parallelTaskWorkflow.ts:12`
+- `parallel_task_handler` needs to be written by hand because it runs a task that waits for `req.payload.db.create({`, `queues/workflows/parallelTaskWorkflow.ts:12`
 
 ### select/config_postgreslogs
 
-- `db.logger` has no counterpart yet, `select/config.postgreslogs.ts:14`
+- `db` is `LOG_LEVEL=trace` now, `select/config.postgreslogs.ts:14`
 
 ### sizes_to_variants/config
 

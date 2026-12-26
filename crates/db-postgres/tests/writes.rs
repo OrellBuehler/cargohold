@@ -4,7 +4,7 @@ use cargohold::{
     Block, Cms, Collection, Config, Document, DocumentExt, LocalApi, Localization, UpdateById,
     Value, array, blocks, date,
     db::{Create, DbContext, Execute, Find, UpdateJobs, UpdateMany},
-    document, json, text,
+    document, field, json, text,
 };
 use common::{start_app, with_database};
 
@@ -111,6 +111,56 @@ fn claims_jobs_once_and_appends_to_their_log() {
 }
 
 #[test]
+fn leaves_a_job_that_another_server_finished_in_the_meantime() {
+    with_database("finished_jobs", async |db| {
+        let jobs = Collection::new("payload-jobs")
+            .versions(false)
+            .field(text("processingToken"))
+            .field(date("processingUntil"))
+            .field(date("completedAt"));
+        let cms = start_app(Config::new("secret", db).collection(jobs))
+            .await
+            .unwrap();
+        let job = create(&cms, "payload-jobs", document! {}).await;
+        let ctx = DbContext::default();
+
+        let other = cms.db.begin_transaction().await.unwrap();
+        let inner = DbContext {
+            transaction: other.clone(),
+            ..DbContext::default()
+        };
+        let mut finish = UpdateJobs::new(document! { "completedAt": "2026-01-01T00:00:00.000Z" });
+        finish.filter = field("id").equals(job);
+        cms.db.update_jobs(&inner, finish).await.unwrap();
+
+        let claim = {
+            let db = cms.db.clone();
+            tokio::spawn(async move {
+                let until = "2999-01-01T00:00:00.000Z";
+                let mut args =
+                    UpdateJobs::new(document! { "processingToken": "a", "processingUntil": until });
+                args.filter = field("completedAt").exists(false);
+                db.update_jobs(&DbContext::default(), args).await
+            })
+        };
+        let blocked = "select 1 from pg_locks where not granted";
+        while cms
+            .db
+            .execute(&ctx, Execute::new(blocked))
+            .await
+            .unwrap()
+            .is_empty()
+        {
+            assert!(!claim.is_finished());
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        cms.db.commit_transaction(&other.unwrap()).await.unwrap();
+        assert_eq!(claim.await.unwrap().unwrap().unwrap().len(), 0);
+        assert!(all(&cms, "payload-jobs").await[0]["processingToken"].is_null());
+    });
+}
+
+#[test]
 fn stores_blocks_as_json() {
     with_database("blocks_as_json", async |db| {
         let note = || Block::new("note").field(text("text"));
@@ -147,5 +197,25 @@ fn stores_blocks_as_json() {
             .execute(&DbContext::default(), Execute::new(tables))
             .await;
         assert!(tables.unwrap().is_empty());
+    });
+}
+
+#[test]
+fn reads_a_shared_block_in_translated_rows() {
+    with_database("shared_block", async |db| {
+        let note = Block::new("note").field(text("text").localized());
+        let pages = Collection::new("pages")
+            .versions(false)
+            .field(blocks("layout").block("note"))
+            .field(blocks("translated").block("note").localized());
+        let config = Config::new("secret", db)
+            .localization(Localization::new(["en", "es"].map(Into::into), "en"))
+            .block(note)
+            .collection(pages);
+        let cms = start_app(config).await.unwrap();
+        let translated = json!({ "en": [{ "id": "1", "blockType": "note", "text": "one" }] });
+        create(&cms, "pages", document! { "translated": translated }).await;
+        let page = &all(&cms, "pages").await[0];
+        assert_eq!(page["translated"]["en"][0]["text"], "one");
     });
 }

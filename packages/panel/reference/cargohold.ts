@@ -35,7 +35,10 @@ const basePath = process.env.NEXT_BASE_PATH ?? ''
 const api = `${basePath}${config.routes.api}`
 const panel = `${basePath}/_serverFn/`
 
+const running = new Set<Promise<void>>()
+
 const reset = async (url: URL) => {
+  await Promise.all(running)
   await server.reset()
   await Promise.all(
     getUploadDirectories({ payload }).map((folder) => rm(folder, { force: true, recursive: true })),
@@ -83,10 +86,19 @@ const pass = (incoming: http.IncomingMessage, outgoing: http.ServerResponse) => 
       port,
     },
     (answer) => {
+      if (outgoing.destroyed) {
+        answer.resume()
+        return
+      }
       outgoing.writeHead(answer.statusCode!, answer.statusMessage, answer.rawHeaders)
       answer.pipe(outgoing)
+      outgoing.on('close', () => answer.resume())
     },
   )
+  const done = new Promise<void>((resolve) => request.on('close', resolve))
+  running.add(done)
+  void done.then(() => running.delete(done))
+  incoming.on('close', () => incoming.complete || request.destroy())
   request.on('error', (error) => {
     console.error(error)
     outgoing.headersSent ? outgoing.destroy() : outgoing.writeHead(502).end(String(error))

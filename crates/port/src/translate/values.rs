@@ -6,8 +6,8 @@ use oxc::ast::ast::{
 use serde_json::Value;
 
 use super::{
-    Kind, Part, Result, Term, Translator, changes::is_field_data, members::is_answer, part, stop,
-    texts,
+    Kind, Part, Result, Term, Translator, changes::is_field_data, is_whole, members::is_answer,
+    part, stop, texts,
 };
 use crate::{
     json,
@@ -79,7 +79,11 @@ impl<'a> Translator<'_, 'a> {
                     .arguments
                     .first()
                     .and_then(|first| first.as_expression());
-                match (self.snippet(&new.callee).as_str(), first) {
+                let name = self.snippet(&new.callee);
+                if let Some(term) = self.new_collection(&name, first)? {
+                    return Ok(term);
+                }
+                match (name.as_str(), first) {
                     ("`Date`", _) => self.date(new),
                     ("`RegExp`", _) => self.new_pattern(new),
                     ("`URLSearchParams`", None) if new.arguments.is_empty() => {
@@ -124,6 +128,10 @@ impl<'a> Translator<'_, 'a> {
                         lists.push(format!("Some({})", list(&mut items)));
                     }
                     let term = self.value(&spread.argument)?;
+                    let term = self.listed(&term);
+                    if array.elements.len() == 1 && term.kind == Kind::Item && !term.is_place {
+                        return Ok(term);
+                    }
                     lists.push(self.json_option(&term, false)?);
                 }
                 element => {
@@ -244,7 +252,7 @@ impl<'a> Translator<'_, 'a> {
         let mut arguments = Vec::new();
         for part in parts {
             if part.kind == Kind::Date {
-                return stop("writes a date in the server's time zone");
+                return stop("writes a date as a text");
             }
             if part.kind == Kind::Constant {
                 let text = constant_text(&part.constant);
@@ -376,7 +384,7 @@ impl<'a> Translator<'_, 'a> {
         let is_text = |term: &Term| term.kind == Kind::Text || term.constant.is_string();
         match binary.operator {
             BinaryOperator::Addition if left.kind == Kind::Date || right.kind == Kind::Date => {
-                stop("writes a date in the server's time zone")
+                stop("writes a date as a text")
             }
             BinaryOperator::Addition if is_text(&left) || is_text(&right) => {
                 self.concat(&[left, right])
@@ -489,13 +497,18 @@ impl<'a> Translator<'_, 'a> {
             }
             (Kind::Date | Kind::Number, _) => Ok(term.code.clone()),
             (Kind::Integer, _) => Ok(format!("({} as f64)", term.code)),
-            _ => Ok(format!("{}.to_number()", self.reference(term)?)),
+            _ => match term.code.strip_prefix("add(") {
+                Some(parts) if parts.strip_suffix(')').is_some_and(is_whole) => {
+                    Ok(format!("sum_of({parts}"))
+                }
+                _ => Ok(format!("{}.to_number()", self.reference(term)?)),
+            },
         }
     }
 
     pub fn text(&mut self, term: &Term) -> Result<String> {
         Ok(match (term.kind, &term.constant) {
-            (Kind::Date, _) => return stop("writes a date in the server's time zone"),
+            (Kind::Date, _) => return stop("writes a date as a text"),
             (Kind::Constant, value) => format!("{}.to_string()", quote(&constant_text(value))),
             (Kind::Text, _) if is_owned_text(&term.code) => term.code.clone(),
             (Kind::Integer | Kind::Params, _) => format!("{}.to_string()", term.code),
@@ -525,6 +538,7 @@ impl<'a> Translator<'_, 'a> {
             }),
             Kind::Fields(members) if is_answer(members) => Ok(format!("json!({})", term.code)),
             Kind::Address
+            | Kind::Bytes
             | Kind::Cms
             | Kind::Context
             | Kind::Cookies
@@ -538,9 +552,11 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Jobs
             | Kind::Localization
             | Kind::Logger
+            | Kind::Map
             | Kind::Query
             | Kind::Request
             | Kind::ResponseHeaders
+            | Kind::Set
             | Kind::Tasks
             | Kind::Translate => stop(format!("uses `{}` as a value", term.code)),
             _ => Ok(term.code.clone()),
