@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 
 import * as ui from '@payloadcms/ui'
 
+import { DocumentInfoProvider } from './server/DocumentInfoProvider.tsx'
 import * as panel from './server/index.ts'
 
 type Component = ComponentType<any>
@@ -13,7 +14,7 @@ const packages: Record<string, () => Promise<Module>> = {
 
 const modules = new Map<string, Module>([
   ['@cargohold/panel', panel],
-  ['@payloadcms/ui', ui],
+  ['@payloadcms/ui', { ...ui, DocumentInfoProvider }],
 ])
 
 const appComponents = new Map<string, Component>()
