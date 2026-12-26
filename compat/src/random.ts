@@ -24,6 +24,7 @@ export type Field = {
 export type Collection = {
   auth?: unknown
   fields?: Field[]
+  isGlobal?: boolean
   slug: string
   trash?: boolean
   upload?: unknown
@@ -424,7 +425,7 @@ export const withServers = async <T>(
     const collections = (config.collections as Collection[]).filter(
       ({ auth, slug, upload }) => !auth && (ownDatabases || !upload) && !slug.startsWith('payload-'),
     )
-    if (!collections.length) {
+    if (!collections.length && !(ownDatabases && config.globals?.length)) {
       return
     }
 

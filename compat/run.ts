@@ -403,7 +403,7 @@ const random = async (compare: typeof compareRandomRequests | typeof compareRand
       return report(`- not run, ${app}: Payload accepted none of the ${requests} random writes`)
     }
     const unanswered = 'unanswered' in result ? result.unanswered : 0
-    const answered = 'cases' in result ? `${accepted} of ${result.cases} creates` : accepted
+    const answered = 'cases' in result ? `${accepted} of ${result.cases} rounds` : accepted
     result.onPurpose.forEach((count, purpose) => onPurpose.set(purpose, onPurpose.get(purpose)! + count))
     await report(
       `- ${app}: ${requests} requests ${loggedIn ? '' : 'without a login '}on ${documents} documents, ${answered} answered with success by Payload${unanswered ? `, ${unanswered} not answered by it` : ''}, ${differences.length} kinds of difference`,
