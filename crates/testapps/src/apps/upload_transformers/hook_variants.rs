@@ -1,17 +1,22 @@
 use cargohold::{
     CanTransformArgs, Config, Error, File, FileSource, ImageSize, Result, TransformFileArgs,
     TransformPlan, TransformVariantArgs, TransformedFile, TransformedVariant, UploadTransformer,
-    Value, file_at, json, register_upload_variants,
+    Value, json, register_upload_variants,
 };
 
-use crate::apps::upload_transformers::transformers::renamed;
+use crate::apps::{
+    helpers::shared::test_file::test_file, upload_transformers::transformers::renamed,
+};
 
 const SVG_STAMP: &str = "<!-- svg-stamp-stage -->";
 
 type Registered = &'static [(&'static str, &'static [&'static str])];
 
 async fn png() -> Result<File> {
-    Ok(renamed("frame.png", file_at("image.png").await?))
+    Ok(renamed(
+        "frame.png",
+        test_file("upload-transformers/image.png").await?,
+    ))
 }
 
 async fn png_with(text: &str) -> Result<File> {
@@ -25,7 +30,7 @@ async fn png_with(text: &str) -> Result<File> {
 }
 
 async fn svg(path: &str, name: &str) -> Result<File> {
-    let file = file_at(path).await?;
+    let file = test_file(path).await?;
     Ok(File {
         name: name.into(),
         mimetype: "image/svg+xml".into(),
@@ -77,15 +82,15 @@ fn owner(slug: &'static str, mime_type: &str, registered: Registered) -> UploadT
 
 async fn poster(args: TransformVariantArgs) -> Result<Option<TransformedVariant>> {
     let behaviour = args.doc.get("posterBehaviour").and_then(Value::as_str);
-    let xml = "../uploads/svgWithXml.svg";
+    let xml = "uploads/svgWithXml.svg";
     let file = match behaviour {
         Some("skip") => return Ok(None),
         Some("throw") => return Err(Error::internal("poster: cannot read this video")),
         Some("no-size") => png().await?,
-        Some("pdf") => renamed("frame.pdf", file_at("../uploads/test-pdf.pdf").await?),
-        Some("svg") => svg("../uploads/image.svg", "frame.svg").await?,
+        Some("pdf") => renamed("frame.pdf", test_file("uploads/test-pdf.pdf").await?),
+        Some("svg") => svg("uploads/image.svg", "frame.svg").await?,
         Some("svg-with-xml-declaration") => svg(xml, "frame.svg").await?,
-        Some("svg-without-extension") => svg("../uploads/image.svg", "frame").await?,
+        Some("svg-without-extension") => svg("uploads/image.svg", "frame").await?,
         Some("no-file") => File::default(),
         _ => return Ok(Some(large(png().await?))),
     };

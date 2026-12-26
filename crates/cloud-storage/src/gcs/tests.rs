@@ -91,6 +91,9 @@ impl State {
         if asked.path == "/session" {
             return self.continue_upload(&asked);
         }
+        if asked.path.starts_with("/upload/storage/v1/b/missing/") {
+            return refuse(404, "notFound");
+        }
         if asked.path.starts_with("/upload/") {
             return self.upload(&asked);
         }
@@ -170,6 +173,16 @@ fn files_are_stored_at_once_or_in_parts() {
         bucket.delete("large", None).await.unwrap();
         bucket.delete("large", None).await.unwrap();
         assert!(service.read("large").is_none());
+
+        let address = service.0.lock().unwrap().address.clone();
+        let missing = Bucket::new("missing".into(), GcsConfig::new().api_endpoint(address));
+        for content in [Bytes::from("small"), large] {
+            let content = FileContent::Bytes(content);
+            let error = missing.upload("a", content, "text/plain").await;
+            let error = error.unwrap_err();
+            assert_eq!(error.status, StatusCode::NOT_FOUND);
+            assert_eq!(error.message, "Request failed with status code 404");
+        }
     });
 }
 

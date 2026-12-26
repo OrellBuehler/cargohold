@@ -898,6 +898,36 @@ async fn prefixes_are_kept_inside_the_folder_of_the_collection() {
 }
 
 #[tokio::test]
+async fn an_answer_to_a_new_file_names_the_prefix_in_every_address() {
+    let change = |cloud: &Cloud, plugin: CloudStorage| {
+        let options = CloudCollection::new().adapter(cloud.clone());
+        plugin
+            .collection("prefixed", options)
+            .use_composite_prefixes(true)
+    };
+    let options = SharpCollection::new().format_options(document! { "format": "png" });
+    let sharp = sharp_transformer().collection("prefixed", options);
+    let site = Site::with_transformer(change, [media("prefixed", false)], sharp).await;
+    let doc = site.create("prefixed", file("a.png", png(20))).await;
+    let id = doc.unwrap().id().unwrap();
+    let data = document! { "prefix": "b" };
+    let update = UpdateById::new("prefixed", id.clone(), data).file(file("b.png", png(20)));
+    let doc = site.cms.update_by_id(update.override_access(true)).await;
+    let doc = doc.unwrap();
+    let original = doc.at("original.url").and_then(Value::as_str);
+    assert_eq!(doc.text("url"), Some("/api/prefixed/file/b.png?prefix=b"));
+    assert_eq!(
+        original,
+        Some("/api/prefixed/file/b.png?original=true&prefix=b")
+    );
+
+    let update = UpdateById::new("prefixed", id, Document::new()).override_access(true);
+    let doc = site.cms.update_by_id(update).await.unwrap();
+    let original = doc.at("original.url").and_then(Value::as_str);
+    assert_eq!(original, Some("/api/prefixed/file/b.png?original=true"));
+}
+
+#[tokio::test]
 async fn a_disabled_plugin_only_adds_its_fields() {
     let options = || CloudCollection::new().prefix("media");
     let config = Config::new("secret", Memory).collection(media("single", false));

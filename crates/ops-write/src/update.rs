@@ -6,8 +6,8 @@ use cargohold_contracts::{
     OperationArgs, Req, Result, Update, UpdateById, Value, Where, db, field, js_date_string,
 };
 use cargohold_files::{
-    Downloads, FileOperation, Generate, Generated, change_files, generate, merge_stored_data,
-    replace_files, stored_remote_doc, take_upload_data,
+    Downloads, FileChange, FileOperation, Generate, Generated, change_files, generate,
+    merge_stored_data, replace_files, stored_remote_doc, take_upload_data,
 };
 use cargohold_hooks::{after_operation, before_operation};
 use cargohold_query::{
@@ -360,8 +360,8 @@ async fn update_with_files(
     args: &Update,
 ) -> Result<Document> {
     let change = change_files(collection, &id, &before, &existing, &mut generated).await?;
-    let depth = change.as_ref().map(|change| change.depth(args.depth));
-    let depth = depth.unwrap_or(args.depth);
+    let depth = change.as_ref().and_then(FileChange::depth);
+    let depth = depth.or(args.depth);
     let updated = update_document(id, collection, existing, generated, args, depth).await;
     match change {
         Some(change) => change.finish(updated).await,

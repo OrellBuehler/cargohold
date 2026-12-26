@@ -55,7 +55,7 @@ pub use plan::is_built_at_request;
 pub use provider::Downloads;
 pub use receipt::Receipt;
 pub use rename::{RenamedFiles, rename_files};
-pub use replace::{change_files, replace_files, store_files};
+pub use replace::{FileChange, Managed, change_files, replace_files, store_files};
 pub use serve::{endpoints, with_filename};
 pub use sessions::session_endpoints;
 pub use state::{transform_schema, validate_transforms};
