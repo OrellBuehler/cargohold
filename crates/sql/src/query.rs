@@ -21,6 +21,7 @@ pub(crate) struct Join {
     key: String,
     table: String,
     alias: String,
+    parent: String,
     link: Sql,
     filter: Option<Sql>,
     is_rows: bool,
@@ -406,6 +407,7 @@ impl<'a> Builder<'a> {
         self.joins.push(Join {
             key,
             table: table.into(),
+            parent: String::new(),
             link: link(&alias),
             filter: None,
             alias,
@@ -447,6 +449,7 @@ impl<'a> Builder<'a> {
                 sql.push(" = ").bind(Some(locale.into()));
                 filters.push(sql);
             }
+            join.parent = parent.into();
             join.locale = has_locale.then(|| locale_column.into());
             if !filters.is_empty() {
                 join.filter = Some(Sql::joined(" and ", filters));
@@ -793,6 +796,8 @@ impl<'a> Builder<'a> {
             return Err(invalid("Not supported"));
         };
         column.push(" = ").push(&at.doc).push(".\"id\"");
+        let start = on.joins.iter().rposition(|join| join.parent == document);
+        on.joins.drain(..start.unwrap_or(0));
         let count = on.joins.len();
         let mut link = column;
         for (index, mut join) in on.joins.into_iter().rev().enumerate() {
@@ -807,6 +812,7 @@ impl<'a> Builder<'a> {
             key: key.clone(),
             table: entity.rows.table.clone(),
             alias: document.clone(),
+            parent: String::new(),
             link,
             filter: None,
             is_rows: count == 0,
@@ -1144,6 +1150,10 @@ impl<'a> Builder<'a> {
                 Step::Entered(related, _) if used < rest.len() => {
                     start = related;
                     rest = &rest[used..];
+                }
+                Step::Entered(related, _) if operator == Operator::NotEquals => {
+                    let condition = rows.filter(&related, &Where::from(filter.clone()))?;
+                    return Ok(rows_exist(&rows.joins, condition).map(negated));
                 }
                 Step::Entered(..) => {
                     if operator != Operator::Contains {

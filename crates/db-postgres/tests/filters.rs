@@ -218,6 +218,33 @@ fn compares_with_words_that_are_no_numbers_or_dates() {
 }
 
 #[test]
+fn compares_with_infinity() {
+    with_database("infinity", async |db| {
+        let items = [
+            document! { "title": "set", "score": -1, "scores": [2.5] },
+            document! { "title": "unset" },
+        ];
+        let cms = cms(db, items).await;
+        for field in ["score", "scores"] {
+            for (operator, value, is_found) in [
+                ("less_than", "Infinity", true),
+                ("less_than_equal", "1e999", true),
+                ("greater_than", "-Infinity", true),
+                ("greater_than_equal", "-1e999", true),
+                ("greater_than", "Infinity", false),
+                ("less_than", "-Infinity", false),
+                ("equals", "Infinity", false),
+                ("in", "Infinity", false),
+            ] {
+                let found = titles(&cms, json!({ field: { operator: value } })).await;
+                let expected: &[&str] = if is_found { &["set"] } else { &[] };
+                assert_eq!(found, expected, "{field} {operator} {value}");
+            }
+        }
+    });
+}
+
+#[test]
 fn asks_every_type_of_block() {
     with_database("every_block", async |db| {
         let quote = || Block::new("quote").field(text("heading"));

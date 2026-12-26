@@ -140,7 +140,7 @@ fn operand(kind: &ColumnKind, stored: &Stored, value: &Value) -> Operand {
         }
         ColumnKind::Numeric => {
             let number = to_number(value);
-            (number.is_finite() && !matches!(value, Value::Bool(_)))
+            (!number.is_nan() && !matches!(value, Value::Bool(_)))
                 .then(|| js_number_to_string(number))
         }
         ColumnKind::Timestamp => match value {
@@ -518,6 +518,9 @@ impl Column<'_> {
             | Operator::GreaterThanEqual
             | Operator::LessThan
             | Operator::LessThanEqual => match operand(value) {
+                Operand::Text(text) if is_sqlite && self.kind == &ColumnKind::Numeric => {
+                    self.compared(operator, text.replace("Infinity", "9e999").into())
+                }
                 Operand::Text(text) => self.compared(operator, text.into()),
                 Operand::Null | Operand::Never => "false".into(),
             },
