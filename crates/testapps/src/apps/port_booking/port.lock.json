@@ -15,7 +15,7 @@
     "post_code_handler": "06323507",
     "post_menu_handler": "c33f064d",
     "post_request_handler": "9e523b1f",
-    "post_stay_handler": "03f2d209"
+    "post_stay_handler": "2e048d92"
   },
   "endpoints/rooms.rs": {
     "export_bookings": "22539590",

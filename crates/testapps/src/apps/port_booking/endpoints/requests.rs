@@ -99,12 +99,12 @@ pub async fn post_stay_handler(req: Req) -> Result<Response> {
                         .with("error", &error.message),
                 );
             }
-            return json_response(
+            json_response(
                 StatusCode::CONFLICT,
                 &Document::new()
                     .with("error", &error.message)
                     .with("name", error.name.to_string()),
-            );
+            )
         }
     }
 }

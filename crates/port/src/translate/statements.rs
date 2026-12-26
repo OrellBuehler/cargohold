@@ -41,9 +41,10 @@ impl<'a> Translator<'_, 'a> {
     ) -> Result<String> {
         let mut lines = Vec::new();
         self.declare_functions(statements);
+        let end = tail;
         for (at, statement) in statements.iter().enumerate() {
             let is_last = at + 1 == statements.len();
-            let tail = tail.filter(|_| is_last);
+            let tail = end.filter(|_| is_last);
             match statement {
                 Statement::ReturnStatement(statement) => {
                     let Some(output) = output else {
@@ -95,6 +96,7 @@ impl<'a> Translator<'_, 'a> {
                         let Some(taken) = taken else {
                             continue;
                         };
+                        let tail = if ends(taken) { end } else { tail };
                         lines.push(self.statements(taken, output, tail)?);
                         if ends(taken) || tail.is_some() {
                             return Ok(lines.join("\n"));

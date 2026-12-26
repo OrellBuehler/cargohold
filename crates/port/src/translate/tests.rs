@@ -2538,3 +2538,47 @@ fn jobs_are_run_by_the_app() {
          Ok(Some(args.data))"
     );
 }
+
+#[test]
+fn errors_are_told_apart_in_a_helper() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { APIError } from 'payload'
+            class TooMany extends Error {
+                constructor(count) {
+                    super(`Only ${count} are allowed`)
+                    this.name = 'TooMany'
+                }
+            }
+            const answer = (error) => {
+                if (error instanceof APIError) return Response.json({ a: error.message }, { status: error.status })
+                if (error instanceof Error) return Response.json({ b: error.message }, { status: 409 })
+                return Response.json({}, { status: 500 })
+            }
+            const rule = async (req) => {
+                try {
+                    const { limit } = await req.json()
+                    if (limit > 9) throw new TooMany(9)
+                    const found = await req.payload.find({ collection: 'posts', limit })
+                    return Response.json(found.docs)
+                } catch (error) {
+                    return answer(error)
+                }
+            }"
+        ),
+        "match run_async(async {\n\
+         let source = read_json(&req).await?;\n\
+         if source.prop(\"limit\").to_number() > 9.0 {\n\
+         return Err(Error::internal(\"Only 9 are allowed\").with_name(\"TooMany\"));\n}\n\
+         let found = req.cms.find(Find::new(\"posts\")\
+         .when_some(count_of(source.prop(\"limit\")), |query, own| query.limit(own))).await?;\n\
+         json_response(StatusCode::OK, &found.docs.iter().cloned().collect::<Value>())\n}).await {\n\
+         Ok(value) => Ok(value),\n\
+         Err(error) => {\n\
+         if error.is_api_error(&[\"TooMany\"]) {\n\
+         return json_response(status_code(error.status.as_u16())?, \
+         &Document::new().with(\"a\", &error.message));\n}\n\
+         json_response(StatusCode::CONFLICT, &Document::new().with(\"b\", &error.message))\n}\n}"
+    );
+}
