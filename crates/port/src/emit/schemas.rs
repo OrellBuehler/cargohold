@@ -1,9 +1,11 @@
+use cargohold_js::zod;
 use serde_json::Value;
 
 use super::{Emitter, FilterKind, ModuleId, Scope};
 use crate::{
+    graph::{Item, NodeKind},
+    project::FileId,
     rust::{json, quote},
-    schemas::is_known_format,
     shapes::{SCHEMA_CHANGE, SCHEMA_MESSAGE, SCHEMA_TEST, Signature},
     translate::{Constant, pattern_code},
 };
@@ -19,6 +21,7 @@ fn plain(value: &Value) -> String {
     match value {
         Value::Bool(value) => value.to_string(),
         Value::String(text) => quote(text),
+        Value::Number(_) => number(value),
         value => format!("json!({})", json(value)),
     }
 }
@@ -29,14 +32,29 @@ fn join(codes: impl Iterator<Item = String>) -> String {
 
 impl<'e> Emitter<'e, '_> {
     pub(super) fn schema_name(&self, constant: &Constant, value: &Value) -> Option<(String, u32)> {
+        if constant.symbol.is_some() {
+            return None;
+        }
         let mut inline = self.graph.schemas.iter();
-        let (site, _) = inline.find(|(_, own)| own == value)?;
+        let Some((site, _)) = inline.find(|(_, own)| own == value) else {
+            return self.part_name(constant.file, value);
+        };
         let start = self.project.sites[*site].span.start;
         let name = self.project.binding(*site).map(|binding| binding.name);
-        constant
-            .symbol
-            .is_none()
-            .then(|| (name.unwrap_or_else(|| "schema".into()), start))
+        Some((name.unwrap_or_else(|| "schema".into()), start))
+    }
+
+    fn part_name(&self, file: FileId, value: &Value) -> Option<(String, u32)> {
+        let scoping = self.project.files[file].semantic.scoping();
+        let (_, known) = self.graph.files.iter().find(|(id, _)| *id == file)?;
+        known.iter().find_map(|(name, own)| {
+            let mut parts = self.graph.object(own)?.iter();
+            let (key, _) = parts.find(|(_, part)| part == value)?;
+            let mut symbols = scoping.symbol_ids();
+            let symbol = symbols.find(|symbol| scoping.symbol_name(*symbol) == name)?;
+            let at = scoping.symbol_span(symbol).start;
+            Some((format!("{name}_{key}"), at))
+        })
     }
 
     pub(super) fn schema(
@@ -72,7 +90,10 @@ impl<'e> Emitter<'e, '_> {
             }
         };
         let mut code = match form {
-            "array" => format!("zod::array({})", self.schema_part(scope, name, schema, "item")),
+            "array" => format!(
+                "zod::array({})",
+                self.schema_part(scope, name, schema, "item")
+            ),
             "catch" | "default" | "prefault" => {
                 let inner = self.schema_part(scope, name, schema, "inner");
                 let other = graph.get(schema, "other");
@@ -103,7 +124,9 @@ impl<'e> Emitter<'e, '_> {
             }
             "readonly" => self.schema_part(scope, name, schema, "inner"),
             "object" => {
-                let parts = graph.get(schema, "parts").and_then(|parts| graph.array(parts));
+                let parts = graph
+                    .get(schema, "parts")
+                    .and_then(|parts| graph.array(parts));
                 let mut codes = Vec::new();
                 for part in parts.unwrap_or_default() {
                     if let Some([key, part]) = graph.array(part) {
@@ -223,12 +246,32 @@ impl<'e> Emitter<'e, '_> {
         given: Option<&'e Value>,
     ) -> String {
         let function = self.graph.get(owner, key);
+        if let Some(code) = function.and_then(|function| self.native(signature, function)) {
+            return code;
+        }
         let name = format!("{name}_{key}");
         self.checked = given;
-        let code =
-            function.and_then(|function| self.function(scope, &name, signature, function));
+        let code = function.and_then(|function| self.function(scope, &name, signature, function));
         self.checked = None;
         code.unwrap_or_else(|| format!("|_| {}", signature.fallback.unwrap_or_default()))
+    }
+
+    fn native(&self, signature: &Signature, function: &Value) -> Option<String> {
+        let Item::Node(_, node) = self.graph.item(function) else {
+            return None;
+        };
+        let NodeKind::Function { name, .. } = &node.kind else {
+            return None;
+        };
+        let value = match (name.as_str(), node.site) {
+            ("Boolean", None) => "value.is_truthy()",
+            ("Number", None) => "value.to_number()",
+            ("String", None) => "value.to_text()",
+            _ => return None,
+        };
+        let is_change = std::ptr::eq(signature, &SCHEMA_CHANGE);
+        let end = if is_change { ".to_json()" } else { "" };
+        Some(format!("|value: {}| {value}{end}", signature.args))
     }
 
     fn schema_message(&mut self, scope: &Scope, name: &str, owner: &'e Value) -> String {
@@ -306,9 +349,9 @@ impl<'e> Emitter<'e, '_> {
                 format => {
                     let own = graph.get(check, "pattern").map(|own| graph.json(own));
                     let own = own.as_ref().and_then(Value::as_str).unwrap_or_default();
-                    match is_known_format(format, own) {
-                        true => format!(".{format}()"),
-                        false => {
+                    match zod::known_format(format, own) {
+                        Some(method) => format!(".{method}()"),
+                        None => {
                             let pattern = pattern("pattern").unwrap_or_default();
                             format!(".format({}, {pattern})", quote(format))
                         }

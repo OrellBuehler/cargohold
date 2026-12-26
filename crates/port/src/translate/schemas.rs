@@ -3,15 +3,15 @@ use oxc::span::Span;
 use serde_json::Value;
 
 use super::{
-    Kind, Result, Term, Translator, callbacks::only_expressions, constant_call, members::PARSED,
-    stop, values::bare,
+    Kind, Part, Result, Term, Translator, callbacks::only_expressions, constant_call,
+    members::PARSED, part, stop, values::bare,
 };
 use crate::{
     graph::{Item, NodeIndex},
     project::Resolved,
     schemas::{
-        can_be_missing, holds_date, holds_strict_date, index_of, is_date, part_of, problem,
-        schema_of,
+        can_be_missing, holds_date, holds_strict_date, index_of, is_changed, is_date, part_of,
+        problem, schema_of,
     },
 };
 
@@ -85,10 +85,9 @@ impl<'a> Translator<'_, 'a> {
             (Some((_, method, kind)), [error]) => {
                 let error = self.value(error)?;
                 match error.kind {
-                    Kind::Error | Kind::SchemaError => Ok(Some(Term::new(
-                        format!("{}.{method}()", error.code),
-                        *kind,
-                    ))),
+                    Kind::Error | Kind::SchemaError => {
+                        Ok(Some(Term::new(format!("{}.{method}()", error.code), *kind)))
+                    }
                     _ => stop(format!("calls {}", self.snippet(&call.callee))),
                 }
             }
@@ -123,12 +122,45 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
+    pub fn schema_effect(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
+        let arguments = only_expressions(&call.arguments).unwrap_or_default();
+        let (Some(Part::Static(callee)), [value]) = (part(&call.callee), arguments.as_slice())
+        else {
+            return Ok(None);
+        };
+        match self.value(&callee.object) {
+            Ok(schema) if schema.kind == Kind::Schema => {
+                let code = self.check_call(&schema, &callee.property.name, value)?;
+                Ok(code.map(|code| format!("{code};")))
+            }
+            _ => Ok(None),
+        }
+    }
+
     fn checked_with(
         &mut self,
         schema: &Term,
         method: &str,
         value: &Expression<'a>,
     ) -> Result<Option<Term>> {
+        let Some(code) = self.check_call(schema, method, value)? else {
+            return Ok(None);
+        };
+        Ok(Some(match code.ends_with('?') {
+            true => self.with_dates(Term::new(code, Kind::Owned), &schema.constant),
+            false => Term {
+                constant: schema.constant.clone(),
+                ..Term::new(code, Kind::Fields(PARSED))
+            },
+        }))
+    }
+
+    fn check_call(
+        &mut self,
+        schema: &Term,
+        method: &str,
+        value: &Expression<'a>,
+    ) -> Result<Option<String>> {
         let throws = match method {
             "parse" | "parseAsync" => true,
             "safeParse" | "safeParseAsync" => false,
@@ -143,18 +175,10 @@ impl<'a> Translator<'_, 'a> {
             return stop("checks a date with zod");
         }
         if !throws {
-            return Ok(Some(Term {
-                constant: schema.constant.clone(),
-                ..Term::new(
-                    format!("{}.safe_parse({value})", schema.code),
-                    Kind::Fields(PARSED),
-                )
-            }));
+            return Ok(Some(format!("{}.safe_parse({value})", schema.code)));
         }
         self.must_throw()?;
-        let code = format!("{}.parse({value})?", schema.code);
-        let term = Term::new(code, Kind::Owned);
-        Ok(Some(self.with_dates(term, &schema.constant)))
+        Ok(Some(format!("{}.parse({value})?", schema.code)))
     }
 
     pub fn with_dates(&self, term: Term, schema: &Value) -> Term {
@@ -183,6 +207,9 @@ impl<'a> Translator<'_, 'a> {
         if is_date(self.project, self.graph, &object.constant) {
             return stop(format!("reads `{key}` of a date"));
         }
+        if is_changed(self.graph, &object.constant) {
+            return stop(format!("reads `{key}` of a changed value with dates"));
+        }
         let term = Term {
             is_place: object.is_place,
             ..Term::new(
@@ -195,6 +222,10 @@ impl<'a> Translator<'_, 'a> {
             None if key == "length" => return stop("reads the length of a list with dates"),
             None => term,
         })
+    }
+
+    pub fn holds_date(&self, term: &Term) -> bool {
+        holds_date(self.project, self.graph, &term.constant)
     }
 
     pub fn is_optional_date(&self, term: &Term) -> bool {

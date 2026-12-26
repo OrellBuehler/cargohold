@@ -104,6 +104,7 @@ const SCHEMA_CHANGES: &[&str] = &[
     "array",
     "catchall",
     "extend",
+    "keyof",
     "loose",
     "merge",
     "nullable",
@@ -427,7 +428,9 @@ impl<'a> Project<'a> {
         let mut schemas: Vec<(NodeId, Span)> = Vec::new();
         for node in nodes.iter() {
             if let AstKind::CallExpression(call) = node.kind()
-                && !schemas.iter().any(|(_, span)| span.contains_inclusive(call.span))
+                && !schemas
+                    .iter()
+                    .any(|(_, span)| span.contains_inclusive(call.span))
                 && is_in_function(nodes, node.id())
                 && self.makes_schema(id, call)
                 && self.can_run_first(id, call.span)

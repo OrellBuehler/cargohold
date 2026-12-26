@@ -649,6 +649,9 @@ impl<'a> Translator<'_, 'a> {
         if let Some(code) = self.params_change(call)? {
             return Ok(Some(code));
         }
+        if let Some(code) = self.schema_effect(call)? {
+            return Ok(Some(code));
+        }
         if let Some(code) = self.response_header_change(call)? {
             return Ok(Some(code));
         }

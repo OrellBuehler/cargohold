@@ -121,12 +121,7 @@ fn instrument_file(project: &Project<'_>, id: FileId, captures: &Captures) -> St
     )
 }
 
-fn instrument_part(
-    project: &Project<'_>,
-    id: FileId,
-    captures: &Captures,
-    part: Span,
-) -> String {
+fn instrument_part(project: &Project<'_>, id: FileId, captures: &Captures, part: Span) -> String {
     let file = &project.files[id];
     let mut edits = Edits(Vec::new());
     let mut sites: Vec<SiteId> = file.sites.values().flatten().copied().collect();

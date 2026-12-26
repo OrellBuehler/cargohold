@@ -8,12 +8,12 @@ macro_rules! formats {
             (stringify!($name), pattern!($pattern))
         })+
 
-        pub fn known(name: &str) -> Option<&'static Pattern> {
-            match name {
-                $(stringify!($name) => Some($name().1),)+
-                "emoji" => Some(emoji().1),
-                _ => None,
-            }
+        pub fn known(name: &str, pattern: &str) -> Option<&'static str> {
+            let known = [$((stringify!($name), $name()),)+ ("emoji", emoji()), ("uuidv4", uuidv4())];
+            let mut known = known.into_iter();
+            known
+                .find(|(_, (own, known))| *own == name && known.to_string() == pattern)
+                .map(|(method, _)| method)
         }
     };
 }
@@ -33,7 +33,6 @@ formats! {
     time: r"^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$",
     ulid: "^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$",
     uuid: "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-    uuidv4: "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
     xid: "^[0-9a-vA-V]{20}$",
 }
 
@@ -43,6 +42,13 @@ pub fn emoji() -> Format {
         "u"
     );
     ("emoji", pattern)
+}
+
+pub fn uuidv4() -> Format {
+    let pattern = pattern!(
+        "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+    );
+    ("uuid", pattern)
 }
 
 pub fn label(format: &str) -> &str {

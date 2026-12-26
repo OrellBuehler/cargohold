@@ -519,10 +519,18 @@ const describe = (value, node) => {
       open.length = 0
     }
   }
-  const schema = schemaOf(value)
-  if (schema) {
-    node.kind = 'object'
-    node.properties = entriesOf(schema)
+  try {
+    const schema = schemaOf(value)
+    if (schema) {
+      node.kind = 'object'
+      node.properties = entriesOf(schema)
+      return
+    }
+  } catch (error) {
+    if (!node.schema) {
+      throw error
+    }
+    Object.assign(node, { kind: 'other', name: 'Schema', text: String(error) })
     return
   }
   if (calls.has(value)) {

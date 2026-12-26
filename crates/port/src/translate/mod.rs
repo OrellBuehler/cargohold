@@ -68,8 +68,8 @@ pub use outputs::Output;
 pub use packages::is_known_package;
 pub use schemas::is_zod;
 pub use states::State;
-pub use texts::pattern_code;
 use states::States;
+pub use texts::pattern_code;
 
 const MAX_CLOSURE_LENGTH: usize = 200;
 const MAX_LIST_LENGTH: usize = 60;

@@ -928,8 +928,13 @@ impl<'a> Translator<'_, 'a> {
         })
     }
 
+    pub fn is_lent(&self, code: &str) -> bool {
+        let root = code.split('.').next().unwrap_or_default();
+        self.lent.contains(code) || root != self.root && self.lent.contains(root)
+    }
+
     pub fn json_option(&mut self, term: &Term, can_move: bool) -> Result<String> {
-        let is_lent = self.lent.contains(&term.code) || is_state(&term.code);
+        let is_lent = self.is_lent(&term.code) || is_state(&term.code);
         let can_move = can_move && !(term.is_place && is_lent);
         Ok(match term.kind {
             Kind::Date => self.json_option(&texts::date_value(term), can_move)?,

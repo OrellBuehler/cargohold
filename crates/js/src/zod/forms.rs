@@ -1,7 +1,7 @@
 use cargohold_contracts::{Document, Value, js_number, json};
 
 use super::{
-    Change, Schema,
+    Change, Issues, Schema,
     issue::{Issue, Outcome},
 };
 use crate::{Js, Prop, iso_date, pattern, stringify, time_of};
@@ -20,6 +20,7 @@ pub enum Form {
     },
     Default(Box<Schema>, Value),
     Defined(Box<Schema>),
+    Lazy(fn() -> &'static Schema),
     List(Box<Schema>),
     Never,
     Null,
@@ -76,6 +77,7 @@ impl Schema {
             Form::Catch(inner, _) | Form::Optional(inner) => allowed(inner),
             Form::Default(..) | Form::Prefault(..) => Absence::Filled,
             Form::Nullable(inner) | Form::Pipe(inner, _) => inner.absence(),
+            Form::Lazy(schema) => schema().absence(),
             Form::Transform(_) => Absence::Allowed,
             Form::Tagged(_, options) | Form::Union(options) => {
                 let mut options = options.iter().map(Self::absence);
@@ -94,6 +96,7 @@ impl Schema {
             Form::Catch(inner, _) | Form::Nullable(inner) | Form::Pipe(_, inner) => {
                 inner.can_be_left_out()
             }
+            Form::Lazy(schema) => schema().can_be_left_out(),
             Form::Optional(_) => true,
             Form::Tagged(_, options) | Form::Union(options) => {
                 options.iter().any(Self::can_be_left_out)
@@ -120,6 +123,7 @@ impl Schema {
                 let values = inner.known_values()?.into_iter();
                 values.filter(Option::is_some).collect()
             }
+            Form::Lazy(schema) => schema().known_values()?,
             Form::Null => vec![Some(Value::Null)],
             Form::Nullable(inner) => {
                 let values = inner.known_values()?.into_iter();
@@ -152,6 +156,7 @@ impl Schema {
                 }
                 values
             }
+            Form::Lazy(schema) => schema().values_at(key),
             Form::Pipe(inner, _) => inner.values_at(key),
             Form::Tagged(_, options) => options.iter().flat_map(|own| own.values_at(key)).collect(),
             _ => Vec::new(),
@@ -200,6 +205,7 @@ impl Schema {
                 }
                 outcome
             }
+            Form::Lazy(schema) => schema().run(value),
             Form::List(item) => {
                 let Some(Value::Array(items)) = value else {
                     return self.typed(value, false, "array");
@@ -262,7 +268,15 @@ impl Schema {
                 let is_right = matches!(value, Some(Value::String(_)));
                 self.typed(value, is_right, "string")
             }
-            Form::Transform(change) => Outcome::new(change(value.as_ref())),
+            Form::Transform(change) => {
+                let mut issues = Issues::default();
+                let mut outcome = Outcome::new(change(value.as_ref(), &mut issues));
+                for issue in issues.0 {
+                    let issue = Issue::given(issue, None);
+                    outcome.issues.push(self.issue(issue, None, value.as_ref()));
+                }
+                outcome
+            }
             Form::Tuple(items, rest) => self.tuple(items, rest.as_deref(), value),
             Form::Undefined => {
                 let is_right = value.is_none();
@@ -542,11 +556,13 @@ impl Schema {
         if let Some(option) = option {
             return option.run(value);
         }
-        let known: Value = options
-            .iter()
-            .flat_map(|option| option.values_at(key))
-            .map(Option::unwrap_or_default)
-            .collect();
+        let mut known: Vec<Value> = Vec::new();
+        for own in options.iter().flat_map(|option| option.values_at(key)) {
+            let own = own.unwrap_or_default();
+            if !known.contains(&own) {
+                known.push(own);
+            }
+        }
         self.known(value, false, || {
             let issue = json!({
                 "code": "invalid_union",

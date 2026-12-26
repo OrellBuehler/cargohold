@@ -50,6 +50,7 @@ impl<'a> Translator<'_, 'a> {
             let term = self.value(expression)?;
             return match term.kind {
                 Kind::Error => Ok(term.code),
+                Kind::SchemaError if self.is_lent(&term.code) => stop("throws a borrowed error"),
                 Kind::Failure | Kind::SchemaError => Ok(format!(
                     "{}.unwrap_or_else(|| Error::internal(\"undefined\"))",
                     term.code
@@ -68,6 +69,7 @@ impl<'a> Translator<'_, 'a> {
         if let Expression::StaticMemberExpression(_) = expression.get_inner_expression()
             && let Ok(term) = self.value(expression)
             && term.kind == Kind::SchemaError
+            && !self.is_lent(&term.code)
         {
             return Ok(format!(
                 "{}.unwrap_or_else(|| Error::internal(\"undefined\"))",
@@ -351,8 +353,14 @@ impl<'a> Translator<'_, 'a> {
             "UnverifiedEmail",
             "ValidationError",
         ];
-        if self.zod_name(class).is_some_and(|name| name.ends_with("ZodError")) {
-            return Ok(Some(format!("{}.is(\"ZodError\")", error.code)));
+        if self
+            .zod_name(class)
+            .is_some_and(|name| name.ends_with("ZodError"))
+        {
+            return Ok(Some(match error.kind {
+                Kind::Error => format!("{}.is(\"ZodError\")", error.code),
+                _ => format!("{}.issues().is_some()", error.code),
+            }));
         }
         let Expression::Identifier(class) = class.get_inner_expression() else {
             return Ok(None);

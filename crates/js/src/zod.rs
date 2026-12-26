@@ -15,7 +15,17 @@ use forms::{Form, Others};
 use issue::{Issue, Message, Outcome};
 
 type Test = Arc<dyn Fn(Option<&Value>) -> bool + Send + Sync>;
-type Change = Arc<dyn Fn(Option<&Value>) -> Option<Value> + Send + Sync>;
+type Change = Arc<dyn Fn(Option<&Value>, &mut Issues) -> Option<Value> + Send + Sync>;
+type Refine = Arc<dyn Fn(Option<&Value>, &mut Issues) + Send + Sync>;
+
+#[derive(Default)]
+pub struct Issues(Vec<Value>);
+
+impl Issues {
+    pub fn add(&mut self, issue: impl Into<Value>) {
+        self.0.push(issue.into());
+    }
+}
 
 #[derive(Clone)]
 pub struct Schema {
@@ -48,8 +58,8 @@ impl From<f64> for Limit {
     }
 }
 
-pub fn known_format(name: &str) -> Option<&'static Pattern> {
-    formats::known(name)
+pub fn known_format(name: &str, pattern: &str) -> Option<&'static str> {
+    formats::known(name, pattern)
 }
 
 pub fn any() -> Schema {
@@ -74,6 +84,10 @@ pub fn discriminated_union<const N: usize>(key: &str, options: [Schema; N]) -> S
 
 pub fn intersection(left: Schema, right: Schema) -> Schema {
     Schema::new(Form::Both(Box::new(left), Box::new(right)))
+}
+
+pub fn lazy(schema: fn() -> &'static Schema) -> Schema {
+    Schema::new(Form::Lazy(schema))
 }
 
 pub fn literal(value: impl Into<Value>) -> Schema {
@@ -105,7 +119,8 @@ pub fn preprocess(
     change: impl Fn(Option<&Value>) -> Option<Value> + Send + Sync + 'static,
     schema: Schema,
 ) -> Schema {
-    Schema::new(Form::Transform(Arc::new(change))).pipe(schema)
+    let change = Arc::new(move |value: Option<&Value>, _: &mut Issues| change(value));
+    Schema::new(Form::Transform(change)).pipe(schema)
 }
 
 pub fn record(key: Schema, value: Schema) -> Schema {
@@ -294,6 +309,13 @@ impl Schema {
         self,
         change: impl Fn(Option<&Value>) -> Option<Value> + Send + Sync + 'static,
     ) -> Self {
+        self.transform_with(move |value, _| change(value))
+    }
+
+    pub fn transform_with(
+        self,
+        change: impl Fn(Option<&Value>, &mut Issues) -> Option<Value> + Send + Sync + 'static,
+    ) -> Self {
         self.pipe(Self::new(Form::Transform(Arc::new(change))))
     }
 
@@ -302,6 +324,13 @@ impl Schema {
             test: Arc::new(test),
             path: Vec::new(),
         })
+    }
+
+    pub fn refine_with(
+        self,
+        refine: impl Fn(Option<&Value>, &mut Issues) + Send + Sync + 'static,
+    ) -> Self {
+        self.with(Rule::Refine(Arc::new(refine)))
     }
 
     pub fn min(self, limit: impl Into<Limit>) -> Self {

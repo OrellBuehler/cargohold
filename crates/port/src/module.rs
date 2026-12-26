@@ -625,6 +625,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
                     | "NumberFormat"
                     | "SearchParams"
                     | "Set"
+                    | "Parsed"
                     | "Schema"
                     | "Shared"
                     | "Slug"

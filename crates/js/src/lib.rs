@@ -90,4 +90,4 @@ pub use transaction::{commit_transaction, init_transaction, kill_transaction};
 pub use uri::{Query, SearchParams, encode_uri_component, escaped_html, search_params};
 pub use view::{Js, View, is_space};
 pub use when::When;
-pub use zod::{Schema, ZodError};
+pub use zod::{Issues, Parsed, Schema, ZodError};

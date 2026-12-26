@@ -2,7 +2,7 @@ use cargohold_contracts::{Value, js_number, json};
 use url::Url;
 
 use super::{
-    Schema, Test,
+    Issues, Refine, Schema, Test,
     forms::Form,
     issue::{Issue, Message, Outcome},
 };
@@ -34,6 +34,7 @@ pub enum Rule {
     MaxLength(usize),
     MinLength(usize),
     MultipleOf(f64),
+    Refine(Refine),
     StartsWith(String),
     Trim,
     UpperCase,
@@ -113,6 +114,16 @@ impl Schema {
     }
 
     pub(super) fn apply(&self, check: &Check, outcome: &mut Outcome) {
+        if let Rule::Refine(refine) = &check.rule {
+            let mut issues = Issues::default();
+            refine(outcome.value.as_ref(), &mut issues);
+            for issue in issues.0 {
+                let issue = Issue::given(issue, Some(!check.aborts));
+                let issue = self.issue(issue, check.message.as_ref(), outcome.value.as_ref());
+                outcome.issues.push(issue);
+            }
+            return;
+        }
         for issue in self.issues(check, outcome) {
             let goes_on = issue.goes_on.unwrap_or(!check.aborts);
             let issue = self.issue(issue, check.message.as_ref(), outcome.value.as_ref());
@@ -223,6 +234,7 @@ impl Schema {
                     "divisor": js_number(*step),
                 }))
             }),
+            Rule::Refine(_) => None,
             Rule::StartsWith(start) => (!text().as_str().starts_with(start.as_str()))
                 .then(|| format("starts_with", "prefix", start)),
             Rule::Trim => {

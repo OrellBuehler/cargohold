@@ -278,6 +278,7 @@ impl Graph {
         match self.item(value) {
             Item::Plain(Value::Object(_) | Value::Array(_)) | Item::Undefined => None,
             Item::Plain(value) => Some(value.clone()),
+            Item::Node(_, node) if node.schema.is_some() => None,
             Item::Node(_, node) => match &node.kind {
                 NodeKind::Array { items } => items
                     .iter()

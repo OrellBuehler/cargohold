@@ -26,6 +26,7 @@ impl<'a> Translator<'_, 'a> {
         if !matches!(
             term.kind,
             Kind::Constant
+                | Kind::Dated
                 | Kind::Document
                 | Kind::Item
                 | Kind::Json
@@ -37,10 +38,14 @@ impl<'a> Translator<'_, 'a> {
         }
         let names: Vec<String> = names.iter().map(|name| quote(name)).collect();
         let object = self.by_reference(term)?;
-        Ok(Term::new(
+        let others = Term::new(
             format!("without({object}, &[{}])", names.join(", ")),
             Kind::Document,
-        ))
+        );
+        Ok(match term.kind {
+            Kind::Dated => self.with_dates(others, &term.constant),
+            _ => others,
+        })
     }
 
     pub fn other_items(&mut self, term: &Term, start: usize) -> Result<Term> {

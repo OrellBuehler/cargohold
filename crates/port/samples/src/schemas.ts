@@ -122,7 +122,82 @@ const numbers = {
   within: z.number().min(0.3, 'too small').max(2.5, { error: 'too large' }),
 }
 
+enum Level {
+  Low = 1,
+  High = 'high',
+}
+
+const profile = z
+  .object({
+    birthday: z.coerce.date().min(new Date('1900-01-01'), 'Too old').max(new Date('2020-01-01')),
+    code: z.string({ error: 'Code is needed' }).trim().toLowerCase().length(4),
+    email: z.email().or(z.literal('')),
+    level: z.enum(Level),
+    links: z.array(z.union([z.url(), z.object({ label: z.string(), url: z.url() })])).nonempty(),
+    nested: z.object({ list: z.array(z.object({ on: z.boolean() })) }).prefault({ list: [{ on: true }] }),
+    nickname: z.string().nonempty({ message: 'Empty', abort: true }).regex(/^[a-z]+$/).optional(),
+    size: z.literal(['s', 'm', 1, null]),
+  })
+  .transform(({ code, email, ...rest }) => ({ ...rest, contact: email || 'none', id: `#${code}` }))
+
+const profiles = [
+  {
+    birthday: '1990-05-06',
+    code: ' ABCD ',
+    email: '',
+    level: 1,
+    links: ['https://a.example', { label: 'b', url: 'https://b.example' }],
+    nickname: 'ada',
+    size: null,
+  },
+  {
+    birthday: '1890-05-06',
+    code: 'abcde',
+    email: 'nobody',
+    level: 'low',
+    links: [],
+    nested: { list: [{ on: 'yes' }, { on: true }, 3] },
+    nickname: '',
+    size: 2,
+  },
+  { birthday: '2021-01-01T00:00:00Z', email: 'a@b.co', level: 'high', links: ['a', { label: 'c' }, 4], nickname: 'A1' },
+  { birthday: null, code: null, links: null, nested: null, size: 's' },
+]
+
+const slot = z.discriminatedUnion(
+  'kind',
+  [
+    z.object({ kind: z.enum(['day', 'week']), days: z.number().max(7) }),
+    z.object({ kind: z.literal(['hour', 'minute']), length: z.number() }).strict(),
+    z.discriminatedUnion('unit', [
+      z.object({ kind: z.literal('other'), unit: z.literal('m') }),
+      z.object({ kind: z.literal('other'), unit: z.literal('km'), far: z.boolean() }),
+    ]),
+  ],
+  { error: 'Unknown slot' },
+)
+
+const slots = [
+  { kind: 'week', days: 8 },
+  { kind: 'minute', length: 5, more: 1 },
+  { kind: 'other', unit: 'km' },
+  { kind: 'other', unit: 'cm' },
+  { kind: 'year' },
+  'day',
+]
+
 const failed = (error: any) => ({ issues: error.issues, message: error.message, name: error.name })
+
+const outcome = (result: any) =>
+  result.success ? { data: result.data } : { issues: result.error.issues }
+
+const check = (schema: any, value: unknown) => {
+  const result = schema.safeParse(value)
+  if (result.success) {
+    return { ok: true, value: result.data }
+  }
+  return { errors: z.prettifyError(result.error), ok: false }
+}
 
 export const schemas: CollectionBeforeChangeHook[] = [
   ({ data }) => {
@@ -170,15 +245,15 @@ export const schemas: CollectionBeforeChangeHook[] = [
     return data
   },
   ({ data }) => {
-    data.results = [...texts, ...others].map((value) => plain.string.safeParse(value))
+    data.results = [...texts, ...others].map((value) => outcome(plain.string.safeParse(value)))
     data.numbers = [...texts, ...others].map((value) => plain.number.safeParse(value).success)
-    data.booleans = others.map((value) => plain.boolean.safeParse(value))
+    data.booleans = others.map((value) => outcome(plain.boolean.safeParse(value)))
     return data
   },
   ({ data }) => {
-    data.dates = texts.map((value) => plain.date.safeParse(value))
-    data.times = texts.map((value) => plain.time.safeParse(value))
-    data.datetimes = texts.map((value) => plain.datetime.safeParse(value))
+    data.dates = texts.map((value) => outcome(plain.date.safeParse(value)))
+    data.times = texts.map((value) => outcome(plain.time.safeParse(value)))
+    data.datetimes = texts.map((value) => outcome(plain.datetime.safeParse(value)))
     data.offsets = texts.map((value) => plain.offset.safeParse(value).success)
     return data
   },
@@ -198,8 +273,8 @@ export const schemas: CollectionBeforeChangeHook[] = [
       uuid: z.uuid().optional(),
       uuidv4: z.uuidv4({ error: 'no id' }).optional(),
     })
-    data.results = texts.map((value) =>
-      all.safeParse({
+    data.results = texts.map((value) => {
+      const result = all.safeParse({
         cuid: value,
         cuid2: value,
         duration: value,
@@ -213,8 +288,9 @@ export const schemas: CollectionBeforeChangeHook[] = [
         url: value,
         uuid: value,
         uuidv4: value,
-      }),
-    )
+      })
+      return outcome(result)
+    })
     return data
   },
   ({ data }) => {
@@ -226,22 +302,22 @@ export const schemas: CollectionBeforeChangeHook[] = [
       .endsWith('0')
       .includes('local')
       .toUpperCase()
-    data.web = texts.map((value) => web.safeParse(value))
-    data.files = texts.map((value) => file.safeParse(value))
+    data.web = texts.map((value) => outcome(web.safeParse(value)))
+    data.files = texts.map((value) => outcome(file.safeParse(value)))
     return data
   },
   ({ data }) => {
-    data.above = others.map((value) => numbers.above.safeParse(value))
-    data.even = others.map((value) => numbers.even.safeParse(value))
-    data.int = others.map((value) => numbers.int.safeParse(value))
+    data.above = others.map((value) => outcome(numbers.above.safeParse(value)))
+    data.even = others.map((value) => outcome(numbers.even.safeParse(value)))
+    data.int = others.map((value) => outcome(numbers.int.safeParse(value)))
     data.negative = others.map((value) => numbers.negative.safeParse(value).success)
-    data.within = others.map((value) => numbers.within.safeParse(value))
+    data.within = others.map((value) => check(numbers.within, value))
     return data
   },
   ({ data }) => {
-    data.amounts = [...texts, ...others].map((value) => amount.safeParse(value))
+    data.amounts = [...texts, ...others].map((value) => outcome(amount.safeParse(value)))
     data.flags = [...texts, ...others].map((value) => z.coerce.boolean().parse(value))
-    data.words = others.map((value) => z.coerce.string().safeParse(value))
+    data.words = others.map((value) => check(z.coerce.string(), value))
     return data
   },
   ({ data }) => {
@@ -251,33 +327,33 @@ export const schemas: CollectionBeforeChangeHook[] = [
       { password: 'long secret', confirm: 'long secret', username: 'ada' },
       { password: 5, confirm: 5 },
     ]
-    data.results = accounts.map((value) => signup.safeParse(value))
+    data.results = accounts.map((value) => outcome(signup.safeParse(value)))
     return data
   },
   ({ data }) => {
-    data.shapes = shapes.map((value) => shape.safeParse(value))
-    data.either = others.map((value) => either.safeParse(value))
+    data.shapes = shapes.map((value) => outcome(shape.safeParse(value)))
+    data.either = others.map((value) => outcome(either.safeParse(value)))
     return data
   },
   ({ data }) => {
     const values = [{ ab: 1, cd: 'x', ef: null }, { a: 1 }, { ab: true }, { ab: 0.25 }, 5, []]
-    data.settings = values.map((value) => settings.safeParse(value))
+    data.settings = values.map((value) => outcome(settings.safeParse(value)))
     const lists = [[1, 2], [1], [1, 2, 'a', 'b'], [1, 2, 3], ['a'], {}]
-    data.points = lists.map((value) => point.safeParse(value))
+    data.points = lists.map((value) => outcome(point.safeParse(value)))
     return data
   },
   ({ data }) => {
     const values = [{ a: 1 }, { a: 1, b: 'x' }, { a: 1, b: 2, c: 3 }, { b: 'x' }]
-    data.strict = values.map((value) => strict.safeParse(value))
-    data.loose = values.map((value) => loose.safeParse(value))
-    data.checked = values.map((value) => checked.safeParse(value))
-    data.both = values.map((value) => both.safeParse(value))
+    data.strict = values.map((value) => outcome(strict.safeParse(value)))
+    data.loose = values.map((value) => outcome(loose.safeParse(value)))
+    data.checked = values.map((value) => outcome(checked.safeParse(value)))
+    data.both = values.map((value) => outcome(both.safeParse(value)))
     data.picked = values.map((value) => both.safeParse({ ...value, b: 'y' }).data)
     return data
   },
   ({ data }) => {
-    data.events = events.map((value) => event.safeParse(value))
-    data.ranges = events.map((value) => range.safeParse(value))
+    data.events = events.map((value) => outcome(event.safeParse(value)))
+    data.ranges = events.map((value) => outcome(range.safeParse(value)))
     return data
   },
   ({ data }) => {
@@ -294,14 +370,18 @@ export const schemas: CollectionBeforeChangeHook[] = [
     return data
   },
   ({ data }) => {
-    const item = z.object({
-      id: z.union([z.string(), z.number()]),
-      name: z.string().transform((value) => value.trim().toUpperCase()),
-      price: z.number().nonnegative().catch(0),
-      quantity: z.number().default(1),
-      slug: z.string().nullable().default(null),
-    })
-    const list = z.array(item).min(1, { message: 'Add an item' }).max(2)
+    const list = z
+      .array(
+        z.object({
+          id: z.union([z.string(), z.number()]),
+          name: z.string().transform((value) => value.trim().toUpperCase()),
+          price: z.number().nonnegative().catch(0),
+          quantity: z.number().default(1),
+          slug: z.string().nullable().default(null),
+        }),
+      )
+      .min(1, { message: 'Add an item' })
+      .max(2)
     const result = list.safeParse(data.items)
     data.items = result.success ? result.data : result.error.issues
     return data
@@ -316,9 +396,9 @@ export const schemas: CollectionBeforeChangeHook[] = [
       page: z.string().transform(Number).pipe(z.number().min(2)).optional(),
     })
     data.results = [
-      query.safeParse({ limit: '', name: data.name }),
-      query.safeParse({ limit: '5', name: 'xy', page: '1' }),
-      query.safeParse({ limit: 'a', page: '7', name: 'y' }),
+      outcome(query.safeParse({ limit: '', name: data.name })),
+      outcome(query.safeParse({ limit: '5', name: 'xy', page: '1' })),
+      check(query, { limit: 'a', page: '7', name: 'y' }),
     ]
     return data
   },
@@ -328,7 +408,7 @@ export const schemas: CollectionBeforeChangeHook[] = [
     const partial = await update.safeParseAsync({ name: data.name, note: 'n', tags: data.tags })
     data.partial = partial.success ? partial.data : z.prettifyError(partial.error)
     data.keys = contact.keyof().safeParse(data.name).success
-    data.picked = picked.safeParse(data)
+    data.picked = check(picked, data)
     return data
   },
   ({ data }) => {
@@ -342,5 +422,69 @@ export const schemas: CollectionBeforeChangeHook[] = [
   ({ data }) => {
     const parsed = z.object({ name: z.string().min(1), vat: z.number().optional() }).parse(data)
     return { ...data, ...parsed, vat: parsed.vat ?? 1 }
+  },
+  ({ data }) => {
+    data.profiles = profiles.map((value) => check(profile, value))
+    return data
+  },
+  ({ data }) => {
+    data.slots = slots.map((value) => outcome(slot.safeParse(value)))
+    data.pretty = slots.map((value) => check(slot, value))
+    return data
+  },
+  ({ data }) => {
+    const rights = z.record(z.enum(['read', 'write']), z.boolean())
+    const some = z.partialRecord(z.enum(['read', 'write']), z.boolean())
+    const values = [{ read: true }, { read: true, write: false }, { read: 1, other: true }, {}, null]
+    data.rights = values.map((value) => outcome(rights.safeParse(value)))
+    data.some = values.map((value) => outcome(some.safeParse(value)))
+    return data
+  },
+  ({ data }) => {
+    const kinds = z.object({
+      any: z.any(),
+      caught: z.object({ a: z.number() }).catch({ a: 0 }),
+      never: z.never().optional(),
+      nothing: z.undefined(),
+      nullable: z.number().nullable(),
+      sure: z.string().optional().nonoptional('Say something'),
+      unknown: z.unknown(),
+    })
+    data.kinds = [
+      kinds.safeParse({ caught: 1, nullable: null, sure: 'a' }).data,
+      z.treeifyError(kinds.safeParse({ caught: { a: 1 }, never: 1, nothing: 2, nullable: '1' }).error),
+      outcome(kinds.safeParse({ any: 1, caught: { a: 1 }, nullable: 1, sure: undefined, unknown: [] })),
+    ]
+    return data
+  },
+  ({ data }) => {
+    const trip = z
+      .object({ from: z.string().min(1), stops: z.array(z.string()).max(2), to: z.string().min(1) })
+      .refine((value) => value.from !== value.to, { error: 'Same place', path: ['to'] })
+      .refine((value) => !value.stops.includes(value.to), { abort: true, error: 'Stops at the end' })
+      .refine((value) => value.stops.length < 2, 'Too many')
+      .transform((value) => [value.from, ...value.stops, value.to].join(' - '))
+    const values = [
+      { from: 'a', stops: ['b'], to: 'c' },
+      { from: 'a', stops: ['a', 'b'], to: 'a' },
+      { from: 'a', stops: ['b', 'c'], to: 'd' },
+      { from: '', stops: ['b', 'c', 'd'], to: '' },
+      { from: 'a', stops: 'b' },
+    ]
+    data.trips = values.map((value) => outcome(trip.safeParse(value)))
+    data.trees = values.map((value) => {
+      const { error } = trip.safeParse(value)
+      return error ? z.treeifyError(error) : null
+    })
+    return data
+  },
+  ({ data }) => {
+    const merged = z.intersection(
+      z.object({ a: z.number(), b: z.object({ c: z.string() }) }),
+      z.object({ a: z.number().min(2), b: z.object({ d: z.string().default('d') }) }),
+    )
+    const values = [{ a: 2, b: { c: 'c' } }, { a: 1, b: {} }, { b: { c: 'c', d: 1 } }]
+    data.merged = values.map((value) => outcome(merged.safeParse(value)))
+    return data
   },
 ]

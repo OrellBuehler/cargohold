@@ -68,6 +68,29 @@ impl Issue {
         }
     }
 
+    pub fn given(issue: Value, goes_on: Option<bool>) -> Self {
+        let Value::Object(mut parts) = issue else {
+            let mut issue = Self::new(json!({ "message": issue, "code": "custom" }));
+            issue.message = issue.parts["message"].to_text();
+            return issue;
+        };
+        let own = parts.shift_remove("continue");
+        let goes_on = match parts.get("fatal").is_truthy() {
+            true => Some(false),
+            false => own.and_then(|own| own.as_bool()).or(goes_on),
+        };
+        if parts.get("code").is_nullish() {
+            parts.insert("code".into(), "custom".into());
+        }
+        parts.shift_remove("input");
+        Self {
+            path: parts.get("path").each().into_owned(),
+            message: parts.get("message").truthy_or("").to_text(),
+            parts,
+            goes_on,
+        }
+    }
+
     pub fn wrong_type(expected: &str) -> Self {
         Self::new(json!({ "expected": expected, "code": "invalid_type" }))
     }
@@ -104,6 +127,9 @@ impl Issue {
         own: impl Iterator<Item = &'m Message>,
         input: Option<&Value>,
     ) -> Self {
+        if !self.message.is_empty() {
+            return self;
+        }
         let given = || {
             let mut issue = self.parts.clone();
             if let Some(input) = input {

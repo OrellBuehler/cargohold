@@ -1,4 +1,3 @@
-use cargohold_js::zod;
 use serde_json::Value;
 
 use crate::{
@@ -126,7 +125,10 @@ fn date_change(project: &Project<'_>, graph: &Graph, schema: &Value) -> Option<b
     match created {
         Some(inner) if is_whole(inner) => Some(true),
         _ if !text.contains("Date") => Some(false),
-        _ => ends.iter().any(|end| result.ends_with(end)).then_some(false),
+        _ => ends
+            .iter()
+            .any(|end| result.ends_with(end))
+            .then_some(false),
     }
 }
 
@@ -233,6 +235,21 @@ fn parts<'g>(graph: &'g Graph, schema: &'g Value, own: &[&str]) -> Vec<&'g Value
     found
 }
 
+pub fn is_changed(graph: &Graph, schema: &Value) -> bool {
+    let part = |key: &str| {
+        let part = graph.get(schema, key);
+        part.is_some_and(|part| is_changed(graph, part))
+    };
+    match graph.text(schema, "form") {
+        Some(
+            "catch" | "default" | "nonoptional" | "nullable" | "optional" | "prefault" | "readonly",
+        ) => part("inner"),
+        Some("pipe") => part("next"),
+        Some("transform") => true,
+        _ => false,
+    }
+}
+
 pub fn part_of<'g>(graph: &'g Graph, schema: &'g Value, key: &str) -> Option<&'g Value> {
     match graph.text(schema, "form")? {
         "object" => {
@@ -247,10 +264,6 @@ pub fn part_of<'g>(graph: &'g Graph, schema: &'g Value, key: &str) -> Option<&'g
         "pipe" => part_of(graph, graph.get(schema, "next")?, key),
         _ => None,
     }
-}
-
-pub fn is_known_format(name: &str, pattern: &str) -> bool {
-    zod::known_format(name).is_some_and(|known| known.to_string() == pattern)
 }
 
 pub fn index_of(graph: &Graph, value: &Value) -> Option<NodeIndex> {

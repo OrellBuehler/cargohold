@@ -32,7 +32,9 @@ fn is_optional(callee: &Expression<'_>) -> bool {
 }
 
 fn happens_once(term: &Term) -> bool {
-    const STEPS: [&str; 5] = [
+    const STEPS: [&str; 7] = [
+        ".parse(",
+        ".safe_parse(",
         "Document::new()",
         "random",
         ".splice",

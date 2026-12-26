@@ -2,7 +2,7 @@ use cargohold::Collection;
 
 use crate::apps::port_samples::{
     changes, codes, counters, country, everyday, given, kept, later, lists, order, packages,
-    recursion, services, shared, values, waiting,
+    recursion, schemas, services, shared, values, waiting,
 };
 
 pub fn collections() -> Vec<Collection> {
@@ -20,6 +20,7 @@ pub fn collections() -> Vec<Collection> {
         order(),
         packages(),
         recursion(),
+        schemas(),
         services(),
         shared(),
         waiting(),
@@ -302,6 +303,37 @@ fn recursion() -> Collection {
         .before_change(recursion::recursion_before_change_7)
         .before_change(recursion::recursion_before_change_8)
         .before_change(recursion::recursion_before_change_9)
+}
+
+fn schemas() -> Collection {
+    Collection::new("schemas")
+        .before_change(schemas::schemas_before_change)
+        .before_change(schemas::schemas_before_change_2)
+        .before_change(schemas::schemas_before_change_3)
+        .before_change(schemas::schemas_before_change_4)
+        .before_change(schemas::schemas_before_change_5)
+        .before_change(schemas::schemas_before_change_6)
+        .before_change(schemas::schemas_before_change_7)
+        .before_change(schemas::schemas_before_change_8)
+        .before_change(schemas::schemas_before_change_9)
+        .before_change(schemas::schemas_before_change_10)
+        .before_change(schemas::schemas_before_change_11)
+        .before_change(schemas::schemas_before_change_12)
+        .before_change(schemas::schemas_before_change_13)
+        .before_change(schemas::schemas_before_change_14)
+        .before_change(schemas::schemas_before_change_15)
+        .before_change(schemas::schemas_before_change_16)
+        .before_change(schemas::schemas_before_change_17)
+        .before_change(schemas::schemas_before_change_18)
+        .before_change(schemas::schemas_before_change_19)
+        .before_change(schemas::schemas_before_change_20)
+        .before_change(schemas::schemas_before_change_21)
+        .before_change(schemas::schemas_before_change_22)
+        .before_change(schemas::schemas_before_change_23)
+        .before_change(schemas::schemas_before_change_24)
+        .before_change(schemas::schemas_before_change_25)
+        .before_change(schemas::schemas_before_change_26)
+        .before_change(schemas::schemas_before_change_27)
 }
 
 fn services() -> Collection {
