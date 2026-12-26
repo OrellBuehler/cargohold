@@ -447,6 +447,7 @@ dependencies = [
  "bytes",
  "cargohold-contracts",
  "cargohold-files",
+ "graviola",
  "hmac",
  "http",
  "http-body-util",

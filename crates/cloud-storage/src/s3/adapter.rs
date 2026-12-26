@@ -3,19 +3,18 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use cargohold_contracts::{
     Body, Collection, Document, Function, GenerateInstructions, Req, Response, Result,
-    UploadHandlerArgs, UploadInstructions, Value, json,
+    UploadHandlerArgs, UploadInstructions, Value,
 };
-use cargohold_files::{CloudAdapter, CloudFile, CloudFolder, CloudUpload, Reserved, serve_object};
+use cargohold_files::{CloudAdapter, CloudFile, CloudFolder, CloudUpload, serve_object};
 use http::{HeaderValue, Method, StatusCode, header::LOCATION};
 
 use super::{
     Acl, Download, SignedDownloads,
     bucket::{Bucket, Call},
     copy::copy,
-    sign::encode_path,
     upload::{acl, upload},
 };
-use crate::ClientUploads;
+use crate::{ClientUploads, access::http_instructions, canonical::encode_path};
 
 const UPLOAD_LIFETIME: u64 = 600;
 
@@ -57,13 +56,8 @@ impl S3Adapter {
         }
         let limit = req.cms.config.upload.limits.get("fileSize");
         let limit = limit.and_then(Value::as_f64).filter(|limit| *limit > 0.0);
-        let Reserved {
-            filename,
-            key,
-            upload_reference,
-            ..
-        } = folder.reserve(&req, &upload, None).await?;
-        let mut call = Call::new(Method::PUT, &key)
+        let reserved = folder.reserve(&req, &upload, None).await?;
+        let mut call = Call::new(Method::PUT, &reserved.key)
             .header("content-type", upload.mime_type.as_str())
             .header("if-none-match", "*")
             .query("x-id", "PutObject");
@@ -72,24 +66,8 @@ impl S3Adapter {
         }
         call.query.extend(acl(self.acl));
         let url = self.bucket.presign(call, UPLOAD_LIFETIME).await?;
-        Ok(json!({
-            "type": "http",
-            "file": {
-                "filename": filename,
-                "mimeType": upload.mime_type.as_str(),
-                "size": upload.filesize,
-                "uploadReference": upload_reference,
-            },
-            "request": {
-                "headers": {
-                    "Content-Length": upload.filesize.to_string(),
-                    "Content-Type": upload.mime_type.as_str(),
-                    "If-None-Match": "*",
-                },
-                "method": "PUT",
-                "url": url.as_str(),
-            },
-        }))
+        let only_new = ("If-None-Match", "*");
+        Ok(http_instructions(&upload, &reserved, &url, only_new))
     }
 }
 

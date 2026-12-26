@@ -1,7 +1,8 @@
 use std::env;
 
 use cargohold::storage::{
-    S3Storage,
+    GcsStorage, S3Storage,
+    gcs::GcsConfig,
     s3::{Credentials, S3Config},
 };
 
@@ -21,4 +22,10 @@ pub fn s3_config() -> S3Config {
 
 pub fn s3_storage() -> S3Storage {
     S3Storage::new(variable("S3_BUCKET", "payload-bucket")).config(s3_config())
+}
+
+pub fn gcs_storage() -> GcsStorage {
+    let endpoint = variable("GCS_ENDPOINT", "http://localhost:4443");
+    GcsStorage::new(variable("GCS_BUCKET", "payload-bucket"))
+        .config(GcsConfig::new().api_endpoint(endpoint))
 }

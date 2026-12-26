@@ -49,6 +49,7 @@ pub use from_url::file_from_url;
 pub use generate::{FileOperation, Generate, Generated, generate};
 pub use instructions::{root_endpoints, upload_instructions};
 pub use local::file_at;
+pub use names::encode as encode_name;
 pub use plan::is_built_at_request;
 pub use provider::Downloads;
 pub use receipt::Receipt;

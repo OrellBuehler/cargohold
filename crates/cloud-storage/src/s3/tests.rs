@@ -15,6 +15,7 @@ use super::{
     upload::upload,
 };
 use crate::{
+    canonical::hash,
     service::{Asked, Reply, Requests, reply, serve},
     xml,
 };
@@ -37,7 +38,7 @@ struct State {
 struct Service(Arc<Mutex<State>>);
 
 fn etag_of(data: &Bytes) -> String {
-    format!("\"{}\"", &super::sign::hash(data)[..8])
+    format!("\"{}\"", &hash(data)[..8])
 }
 
 fn kept(asked: &Asked) -> Vec<(String, String)> {

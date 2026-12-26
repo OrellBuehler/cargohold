@@ -5,11 +5,11 @@ use tracing::error;
 use super::{
     Acl,
     bucket::{Bucket, Call, size_of},
-    sign::{encode, encode_path, encode_query},
     upload::{Part, abort_parts, acl, complete_parts, create_parts},
 };
 use crate::{
     answer::{Answer, header},
+    canonical::{encode, encode_path, encode_query},
     xml,
 };
 

@@ -1,5 +1,6 @@
+use std::sync::Arc;
+
 use cargohold_contracts::{FileContent, Result};
-use cargohold_files::Payload;
 use http::{Method, header::CONTENT_TYPE};
 use tokio::task::JoinSet;
 use tracing::error;
@@ -8,25 +9,13 @@ use super::{
     Acl,
     bucket::{Bucket, Call},
 };
-use crate::xml::{self, escape};
-use std::sync::Arc;
+use crate::{
+    content::{part, size_of},
+    xml::{self, escape},
+};
 
 const PART: u64 = 50 * 1024 * 1024;
 const AT_ONCE: usize = 4;
-
-fn part(content: &FileContent, start: u64, length: u64) -> Payload {
-    match content {
-        FileContent::Bytes(bytes) => {
-            let start = start as usize;
-            bytes.slice(start..start + length as usize).into()
-        }
-        FileContent::Path(path) => Payload::File {
-            path: path.clone(),
-            start,
-            length,
-        },
-    }
-}
 
 pub fn acl<'a>(acl: Option<Acl>) -> Option<(&'a str, String)> {
     acl.map(|acl| ("x-amz-acl", acl.as_str().into()))
@@ -39,10 +28,7 @@ pub async fn upload(
     mime_type: &str,
     own_acl: Option<Acl>,
 ) -> Result<()> {
-    let size = match &content {
-        FileContent::Bytes(bytes) => bytes.len() as u64,
-        FileContent::Path(path) => tokio::fs::metadata(path).await?.len(),
-    };
+    let size = size_of(&content).await?;
     if size < PART {
         let mut call = Call::new(Method::PUT, key)
             .header(CONTENT_TYPE.as_str(), mime_type)

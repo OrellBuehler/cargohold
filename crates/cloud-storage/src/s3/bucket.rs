@@ -14,10 +14,11 @@ use url::{Host, Url};
 use super::{
     S3Config,
     credentials::Loader,
-    sign::{Signer, UNSIGNED, encode_path, encode_query, hash},
+    sign::{Signer, UNSIGNED},
 };
 use crate::{
     answer::{Answer, header},
+    canonical::{encode_path, encode_query, hash},
     xml,
 };
 

@@ -106,6 +106,12 @@ pub struct CloudCollection {
     pub prefix: String,
 }
 
+impl From<bool> for CloudCollection {
+    fn from(_: bool) -> Self {
+        Self::default()
+    }
+}
+
 impl CloudCollection {
     pub fn new() -> Self {
         Self::default()

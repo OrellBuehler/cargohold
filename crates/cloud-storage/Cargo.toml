@@ -17,6 +17,7 @@ base64.workspace = true
 bytes.workspace = true
 cargohold-contracts.workspace = true
 cargohold-files.workspace = true
+graviola.workspace = true
 hmac.workspace = true
 http.workspace = true
 indexmap.workspace = true

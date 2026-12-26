@@ -9,8 +9,8 @@ use serde::Deserialize;
 use tokio::sync::Mutex;
 use url::Url;
 
-use super::sign::{Credentials, encode_query};
-use crate::{answer::Answer, xml};
+use super::sign::Credentials;
+use crate::{answer::Answer, canonical::encode_query, xml};
 
 const CONTAINER: &str = "http://169.254.170.2";
 const INSTANCE: &str = "http://169.254.169.254/latest";

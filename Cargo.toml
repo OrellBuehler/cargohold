@@ -52,6 +52,7 @@ gamut-core = "4"
 gamut-webp = "1"
 getrandom = "0.4"
 hkdf = { version = "0.13", default-features = false }
+graviola = "0.4.6"
 hmac = { version = "0.13", default-features = false }
 http = "1"
 http-body-util = "0.1"

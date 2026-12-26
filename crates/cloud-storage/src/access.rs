@@ -1,4 +1,8 @@
-use cargohold_contracts::{Error, Function, IntoFunction, Req, Result};
+use cargohold_contracts::{
+    Error, Function, IntoFunction, Req, Result, UploadRequest, Value, document, json,
+};
+use cargohold_files::Reserved;
+use url::Url;
 
 #[derive(Clone, Debug)]
 pub struct ClientUpload {
@@ -47,4 +51,27 @@ impl From<bool> for ClientUploads {
             is_enabled,
         }
     }
+}
+
+pub fn http_instructions(
+    upload: &UploadRequest,
+    reserved: &Reserved,
+    url: &Url,
+    only_new: (&str, &str),
+) -> Value {
+    let mut headers = document! {
+        "Content-Length": upload.filesize.to_string(),
+        "Content-Type": upload.mime_type.as_str(),
+    };
+    headers.insert(only_new.0.into(), only_new.1.into());
+    json!({
+        "type": "http",
+        "file": {
+            "filename": reserved.filename.as_str(),
+            "mimeType": upload.mime_type.as_str(),
+            "size": upload.filesize,
+            "uploadReference": reserved.upload_reference,
+        },
+        "request": { "headers": headers, "method": "PUT", "url": url.as_str() },
+    })
 }
