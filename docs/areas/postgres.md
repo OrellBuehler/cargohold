@@ -41,9 +41,17 @@ The work below is written. Migrations and changes to existing tables are an area
 - A value that cannot be stored in the column, such as an unknown option of a select field, matches nothing. Payload answers with a database error.
 - `not_in` with `null` in the list matches the documents that have another value. Payload finds none.
 - `exists` works on point fields. Payload ignores it.
+- A condition on a field that several block types have, such as `layout.title` or `layout.id`, asks all of them. Payload asks only the first type, and it also finds documents that have such a block in another field.
+- `in` and `not_in` work with a single `true` or `false`. Payload ignores them.
+- Conditions inside JSON take any value, also with commas, brackets or quotes, and `in` works there. Payload refuses such values. `near`, `within` and `intersects` inside JSON are refused by both.
+- Conditions on a has-many field inside an array look only into that array. Payload reads the `_` in a name as "any character", so `related_sections` also finds `relatedXsections`.
 - A document that is listed twice in a has-many relationship appears once in the join field on the other side. Payload lists it twice.
-- Leaving out a field with `select` keeps the other lists of text and numbers inside arrays and blocks. Payload returns them empty.
+- Leaving out a field with `select` keeps the other lists, relationships and translated values inside arrays and blocks, and the rows of arrays inside translated groups. Payload returns them empty or leaves them out.
+- `select` of a join field inside a translated group returns it. Payload returns an empty group.
+- An `id` field inside a group is not stored, as in Payload, and a condition on it is refused. Payload answers with a database error.
+- An empty page with `limit: 0` says so. Payload leaves out `limit` when it had to look into other tables.
 - Sorting by a field inside an array, a block or a has-many relationship gives full pages. Payload gives fewer documents when several rows belong to one.
+- Sorting works for fields in blocks inside arrays and in translated tabs inside translated tabs. Payload ignores such a sort.
 - `not_equals`, `not_in` and `not_like` on `relationTo` and `blockType` negate the condition.
 - A translated group keeps a language that has only lists in it, such as a select field with several values. Payload leaves the language out of the answer.
 - Blocks with a slug such as `block_4` come back complete. Payload returns them empty.

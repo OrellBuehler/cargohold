@@ -4,7 +4,7 @@ use cargohold_contracts::{Document, Joins, Result, Select, SelectMode, Value, js
 
 use crate::{
     joins::{JoinPlace, JoinRead},
-    layout::{Entity, Node, NodeKind, Relations, Rows},
+    layout::{Entity, Node, NodeKind, Relations, Rows, Stored},
     schema::{Column, ColumnKind},
     sql::Sql,
     store::Store,
@@ -40,6 +40,22 @@ impl<'s> Selection<'s> {
                 Self::Nothing
             }
             (_, SelectMode::Exclude) => Self::All,
+        }
+    }
+
+    fn node(self, node: &Node) -> Self {
+        let is_value = match &node.kind {
+            NodeKind::Column(column) => column.stored != Stored::Choice,
+            NodeKind::Numbers | NodeKind::Related { .. } | NodeKind::Texts => true,
+            _ => false,
+        };
+        match self {
+            Self::Some(select, SelectMode::Exclude)
+                if is_value && select.contains_key(&node.name) =>
+            {
+                Self::Nothing
+            }
+            _ => self.child(&node.name),
         }
     }
 }
@@ -340,7 +356,7 @@ pub(crate) fn convert(kind: &ColumnKind, value: Value) -> Value {
 impl<'a, 's> Builder<'a, 's> {
     fn collect(&mut self, nodes: &'a [Node], selection: Selection<'s>) {
         for node in nodes {
-            let selection = selection.child(&node.name);
+            let selection = selection.node(node);
             if selection == Selection::Nothing {
                 continue;
             }
@@ -438,7 +454,7 @@ impl<'a, 's> Builder<'a, 's> {
     ) -> Result<Vec<ReadNode<'a>>> {
         let mut read = Vec::with_capacity(nodes.len());
         for node in nodes {
-            let selection = selection.child(&node.name);
+            let selection = selection.node(node);
             let is_selected = selection != Selection::Nothing;
             let mut add = |sql: Sql| {
                 plan.columns.push(sql);
@@ -685,9 +701,12 @@ impl Reader<'_, '_> {
                     Some(self.group(node, nodes, row, &format!("{path}."), place))
                 }
                 ReadKind::Join(slot, count, join) => {
-                    let count = count.map(|slot| std::mem::take(&mut row.values[slot]));
-                    let documents = std::mem::take(&mut row.values[*slot]);
-                    Some(join.value(documents, count, self.plan.locales))
+                    let mut read = |slot: usize| match place.within {
+                        Some(_) => row.values[slot].clone(),
+                        None => std::mem::take(&mut row.values[slot]),
+                    };
+                    let count = count.map(&mut read);
+                    Some(join.value(read(*slot), count, self.plan.locales))
                 }
                 ReadKind::List(is_selected) => self.list(node, *is_selected, &path, place),
             };
@@ -752,8 +771,8 @@ impl Reader<'_, '_> {
             };
             let mut group = Document::new();
             self.fields(nodes, row, place, &mut group);
-            let group = Value::Object(group);
-            (locale_row.is_some() || !has_rows || has_content(&group)).then_some((locale, group))
+            (locale_row.is_some() || !has_rows || is_stored(nodes, &group))
+                .then(|| (locale, Value::Object(group)))
         });
         groups.collect()
     }
@@ -899,6 +918,21 @@ impl Reader<'_, '_> {
         }
         items.map(|(_, value)| value).next()
     }
+}
+
+fn is_stored(nodes: &[ReadNode<'_>], values: &Document) -> bool {
+    nodes.iter().any(|ReadNode { node, kind }| {
+        let Some(value) = values.get(&node.name) else {
+            return false;
+        };
+        match (kind, value) {
+            (ReadKind::Join(..), _) => false,
+            (ReadKind::Group(nodes), Value::Object(group)) if !node.is_localized => {
+                is_stored(nodes, group)
+            }
+            _ => has_content(value),
+        }
+    })
 }
 
 fn has_content(value: &Value) -> bool {

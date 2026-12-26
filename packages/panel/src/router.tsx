@@ -15,6 +15,7 @@ import {
 } from 'react'
 
 import { boot, getLayout, getPage, type Layout, type PageView, toLayout, toPage } from './api.ts'
+import { ReturningContext } from './server/DocumentInfoProvider.tsx'
 
 type Arrival = { mode: Mode; signal: AbortSignal; target: URL; url: URL }
 
@@ -153,6 +154,7 @@ export const Navigator = ({
   initial: State
 }) => {
   const [state, setState] = useState(initial)
+  const [isReturning, setIsReturning] = useState(false)
   const controller = useRef<AbortController>(undefined)
   const pending = useRef<{ mode: Mode; scroll: boolean; signal: AbortSignal; target: URL }>(undefined)
   const current = useRef<Pick<State, 'pathname' | 'search'>>(initial)
@@ -166,6 +168,7 @@ export const Navigator = ({
     controller.current?.abort()
     const { signal } = (controller.current = new AbortController())
     pending.current = { mode, scroll, signal, target }
+    setIsReturning(mode === 'pop' && locationOf(target).pathname === current.current.pathname)
     const release = hold.current()
     try {
       const [layout, { page, url }] = await Promise.all([
@@ -185,7 +188,8 @@ export const Navigator = ({
       const position =
         mode === 'pop' ? savedScroll() : mode === 'refresh' || !scroll ? undefined : 0
       const arrival = { mode, signal, target, url }
-      startTransition(() =>
+      startTransition(() => {
+        setIsReturning(false)
         setState((previous) => ({
           ...previous,
           ...(!staysHere(arrival) && locationOf(url)),
@@ -193,8 +197,8 @@ export const Navigator = ({
           layout: layout ?? previous.layout,
           page,
           scroll: position,
-        })),
-      )
+        }))
+      })
     } catch (error) {
       if (!signal.aborted) {
         pending.current = undefined
@@ -276,6 +280,7 @@ export const Navigator = ({
       } else if (pending.current && !isCurrent(pending.current.target)) {
         controller.current?.abort()
         pending.current = undefined
+        setIsReturning(false)
       }
     }
     window.history.pushState = (data, unused, url) => {
@@ -306,7 +311,11 @@ export const Navigator = ({
     [load, refresh, setURL, state],
   )
 
-  return <NavigationContext value={value}>{children(state)}</NavigationContext>
+  return (
+    <NavigationContext value={value}>
+      <ReturningContext value={isReturning}>{children(state)}</ReturningContext>
+    </NavigationContext>
+  )
 }
 
 const Link = ({ children, href, prefetch, replace, scroll, ...rest }: LinkAdapterProps) => {

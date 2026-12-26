@@ -18,8 +18,13 @@ concurrency:
 
 jobs:
   random:
+    name: ${{ matrix.command }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        command: [random, writes]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,14 +33,14 @@ jobs:
       - run: cargo build -p cargohold-testapps --locked
       - uses: ./.github/actions/payload
       - name: random requests to Payload and Cargohold
-        run: bun compat/run.ts random --seconds 20 --seed "${SEED:-$GITHUB_RUN_ID}"
+        run: bun compat/run.ts ${{ matrix.command }} --seconds 20 --seed "${SEED:-$GITHUB_RUN_ID}"
         env:
           CARGOHOLD_TESTAPP: ${{ github.workspace }}/target/debug/cargohold-testapp
           SEED: ${{ inputs.seed }}
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: random
-          path: compat/.results/random
+          name: ${{ matrix.command }}
+          path: compat/.results/${{ matrix.command }}
           include-hidden-files: true
           retention-days: 7
