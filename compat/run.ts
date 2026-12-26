@@ -404,6 +404,9 @@ const random = async (compare: typeof compareRandomRequests | typeof compareRand
     await report(
       `- ${app}: ${requests} requests ${loggedIn ? '' : 'without a login '}on ${documents} documents, ${answered} answered with success by Payload${unanswered ? `, ${unanswered} not answered by it` : ''}, ${differences.length} kinds of difference`,
     )
+    if (accepted * 20 < ('cases' in result ? result.cases : requests)) {
+      problems.push(`${app}: Payload accepted so little that this says nothing`)
+    }
     for (const slug of 'stuck' in result ? result.stuck : []) {
       await report(`- not run, ${app}, ${slug}: Payload cannot delete its documents again or reset it`)
     }
