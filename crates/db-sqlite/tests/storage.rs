@@ -404,6 +404,26 @@ async fn compares_like_payload() {
 }
 
 #[tokio::test]
+async fn stores_true_as_the_first_document() {
+    let file = File::new("true");
+    let pages = Collection::new("pages")
+        .versions(false)
+        .field(number("count"))
+        .field(relationship("parent", "pages"))
+        .field(relationship("related", "pages").has_many(true));
+    let cms = start(Config::new("secret", file.sqlite()).collection(pages)).await;
+    let ctx = DbContext::default();
+    create(&cms, &ctx, "pages", document! {}).await;
+    let data = document! { "count": true, "parent": true, "related": [true, false] };
+    create(&cms, &ctx, "pages", data).await;
+    let found = all(&cms, "pages").await;
+    let page = found.iter().find(|page| page["id"] == 2).unwrap();
+    assert_eq!(page["parent"], 1);
+    assert_eq!(page["related"], json!([1]));
+    assert_eq!(page["count"], json!(null));
+}
+
+#[tokio::test]
 async fn finds_by_very_many_conditions() {
     let file = File::new("conditions");
     let cms = app(file.sqlite()).await;

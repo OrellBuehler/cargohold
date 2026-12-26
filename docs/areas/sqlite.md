@@ -48,6 +48,7 @@ What differs from Payload on purpose:
 - An unknown `_status` and a `createdAt` that is no date are refused, like on Postgres. Payload stores them.
 - A checkbox is compared with `true`, `false`, 1 and 0, also in lists. Payload takes every other text for true, also `0` in a URL and the `false` in `in=true,false`.
 - `not_like` on numbers and relationships means `not_equals`, like on Postgres. Payload compares `2` with `2.0`, so it finds every document that has a value.
+- `contains` on a relationship to one document means `equals`, like on Postgres. Payload looks for the text `1` in the ID, so `contains=1` also finds 10.
 - `select` returns points. Payload leaves them out.
 - A number is not less or greater than a list. Payload compares it with the text of the list, which is greater than every number.
 - With `locale=all`, a list in place of an object with languages is left out. Payload stores the places in the list as languages.

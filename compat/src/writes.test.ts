@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 
 import { type Collection, generator } from './random.ts'
-import { caseFor, normalize, readCase, richText, sameNumbers } from './writes.ts'
+import { caseFor, hasBrokenTime, normalize, readCase, richText, sameNumbers } from './writes.ts'
 
 const collections = [
   {
@@ -112,4 +112,18 @@ test('names ids inside texts', () => {
     message: 'no "/users/this document/copy"',
     slug: 'this document in capitals',
   })
+})
+
+test('names a number only where it is the id of this collection', () => {
+  const names = new Map([[4, 'this document']])
+  const docs = [{ relationTo: 'pages', value: 4 }, { relationTo: 'posts', value: 4 }]
+  expect(normalize({ list: { docs } }, names, 'posts')).toEqual({
+    list: { docs: [{ relationTo: 'pages', value: 4 }, { relationTo: 'posts', value: 'this document' }] },
+  })
+})
+
+test('finds times that are no dates', () => {
+  const broken = ['create a {"createdAt":"\\"x"}', 'create a mutation { doc: createA(data: {updatedAt: 5}) { id } }']
+  const fine = ['create a {"createdAt":"2020-01-01"}', 'create a mutation { doc: createA(data: {updatedAt: null}) { id updatedAt } }']
+  expect([...broken, ...fine].map(hasBrokenTime)).toEqual([true, true, false, false])
 })
