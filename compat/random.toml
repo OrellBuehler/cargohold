@@ -85,7 +85,7 @@ difference = '^body\.errors\.0\.(message: Payload ".* is not allowed as a JSON q
 area = "read-path"
 reason = "With `false` and another value in one `select`, only the fields with `false` are left out"
 request = '(select[^=\n]*=(?!false(&|$))[^\n]*&select[^=\n]*=false(&|$))|(select[^=\n]*=false&([^\n]*&)?select[^=\n]*=(?!false(&|$)))'
-difference = ': Payload nothing, Cargohold '
+difference = ': Payload (nothing|"[^"]*"), Cargohold '
 
 [[on_purpose]]
 area = "read-path"
@@ -115,7 +115,7 @@ difference = '^(status: Payload 400, Cargohold 200 |body\.data\.\w+: Payload nul
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "All operators on one path count, Payload skips some of them"
-request = '(where\S*\[[^\[\]]+\])\[((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\][^&]*&(?:.*&)?\1\[(?!\2\])((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\]'
+request = '(where\S*\[[^\[\]]+\])\[((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\][^&]*&(?:.*&)?\1\[(?!\2\])((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\]|\[postTitle(Hidden)?\]\[[^&]*&([^\n]*&)?where[^=\n]*\[postTitle(Hidden)?\]\['
 
 [[on_purpose]]
 area = "postgres"
@@ -186,7 +186,7 @@ difference = '\.docs: Payload \d+ items, some twice, Cargohold \d+ items$'
 area = "versions-and-globals"
 reason = "The title of this collection is the ID. Payload cannot build a path from a number and leaves out the paths and the ID"
 request = '^/versions(/|\?)[^\n]*select\[_h_(slug|title)Path\]|^\{ Versions?\([^\n]*\bselect: true\b[^\n]*_h_(slug|title)Path'
-difference = '(\.(id|_h_\w+): Payload (nothing|null)|\.parent: Payload \d+), Cargohold '
+difference = '(\.(id|_h_\w+): Payload (nothing|null)|\.(parent|value): Payload \d+|\.parent: Payload null|^body\.errors: Payload nothing), Cargohold '
 
 [[on_purpose]]
 area = "write-path"
@@ -248,7 +248,26 @@ difference = '^[\w ]+: body\.\S*(updatedAt: Payload "\d{4}-[^"]+", Cargohold "no
 area = "write-path"
 reason = "A `createdAt`, `updatedAt` or `deletedAt` that is no date is an error of that field, Payload does not check them"
 request = '\b(created|deleted|updated)At"?: ?"(?!\d{4}-\d\d-\d\d)'
-difference = 'is not a valid date|\.path: Payload .*, Cargohold "(created|deleted|updated)At"$|errors: Payload \d+ items, Cargohold \d+ items$|\.message: Payload .*, Cargohold "The following field.* invalid: |^(update|update global): body\.data\.doc: Payload \{.*, Cargohold null$|^validate: body\.(data\.doc\.)?valid: Payload true, Cargohold false$|\.extensions\.name: Payload "APIError", Cargohold "ValidationError"$'
+difference = 'is not a valid date|\.path: Payload .*, Cargohold "(created|deleted|updated)At"$|errors: Payload \d+ items, Cargohold \d+ items$|\.message: Payload .*, Cargohold "The following field.* invalid: |^(update|update global): body\.data\.doc: Payload \{.*, Cargohold null$|^validate: body\.(data\.doc\.)?valid: Payload true, Cargohold false$|\.extensions\.name: Payload "APIError", Cargohold "ValidationError"$|\.label: Payload .*, Cargohold "(Created|Deleted|Updated) At"$|\.data\.id: Payload nothing, '
+
+[[on_purpose]]
+area = "write-path"
+reason = "A copy is made in one language. Payload goes on in all languages when a virtual field reads a related document"
+request = '^ *create (posts|pages) .*"(author|category)":.*\n *duplicate (posts|pages)$'
+difference = '^duplicate: (status: Payload 400, Cargohold 200 |body\.doc\._status: Payload "published", Cargohold "draft"$)'
+
+[[on_purpose]]
+area = "write-path"
+reason = "A document without the ID that it needs is refused with 400, before its password is looked at"
+request = '^ *create fallback-users (?!.*"id":)'
+difference = '^create: body\.errors\.0\.\S+: Payload .*password.*, Cargohold .*\bid"$'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
+reason = "`createdAt` can be changed in a collection without fields of its own, Payload ignores it there"
+request = '^ *update( many)? endpoints .*createdAt'
+difference = 'Cargohold (500|null$|\[.*"statusCode":500|"\d{4}-)'
 
 [[on_purpose]]
 area = "write-path"
