@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { generator } from './random.ts'
+import { type Collection, generator } from './random.ts'
 import { caseFor, normalize, readCase, richText } from './writes.ts'
 
 const collections = [
@@ -34,6 +34,30 @@ test('starts with a create and uses every kind of write', () => {
   const kinds = new Set(all.flatMap(({ steps }) => steps.map(({ kind }) => kind)))
   expect([...kinds].sort()).toEqual(['create', 'delete', 'duplicate', 'read', 'restore', 'update', 'update many'])
   expect(JSON.stringify(all)).toContain('"type":"heading"')
+})
+
+test('logs in with the last password', () => {
+  const users: Collection = { auth: {}, fields: [{ name: 'email', type: 'email' }, { name: 'hash', type: 'text' }], slug: 'users' }
+  const random = generator(5)
+  const cases = Array.from({ length: 200 }, () => caseFor(random, [users], ids, []))
+  const steps = cases.flatMap(({ steps }) => steps)
+  expect(new Set(steps.map(({ kind }) => kind))).toContain('login')
+  expect(steps.filter(({ data }) => data?.hash).length).toBeLessThan(40)
+  for (const { steps } of cases) {
+    const accounts = steps.filter(({ data, kind }) => kind !== 'login' && data?.password)
+    const [login] = steps.slice(steps.indexOf(accounts.at(-1)!)).filter(({ kind }) => kind === 'login')
+    if (login?.data?.password && login.data.password !== 'wrong') {
+      expect(accounts.at(-1)!.data).toHaveProperty('password', login.data.password)
+    }
+  }
+})
+
+test('names the claims of a token', () => {
+  const claims = Buffer.from(JSON.stringify({ exp: 7300, iat: 100, id: 7 })).toString('base64url')
+  const token = `eyJhbGciOiJIUzI1NiJ9.${claims}.x`
+  expect(normalize({ token }, new Map([[7, 'this document']]))).toEqual({
+    token: { exp: 7200, iat: 'now', id: 'this document' },
+  })
 })
 
 test('changes globals', () => {

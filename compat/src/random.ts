@@ -426,7 +426,7 @@ export const withServers = async <T>(
 
     const config = readConfig(await (await fetch(`${cargohold.url}/__test/config`)).text())
     const collections = (config.collections as Collection[]).filter(
-      ({ auth, slug, upload }) => !auth && (ownDatabases || !upload) && !slug.startsWith('payload-'),
+      ({ slug, upload }) => (ownDatabases || !upload) && !slug.startsWith('payload-'),
     )
     if (!collections.length && !(ownDatabases && config.globals?.length)) {
       return
@@ -444,8 +444,10 @@ export const withServers = async <T>(
         }),
       ) as Promise<[any, any]>
 
-    const login = { email: 'dev@payloadcms.com', password: 'test' }
-    await call('create', () => ({ collection: config.admin.user, data: login, overrideAccess: true }))
+    const email = 'dev@payloadcms.com'
+    const { auth } = (config.collections as Collection[]).find(({ slug }) => slug === config.admin.user)!
+    const login = { ...((auth as any)?.loginWithUsername ? { username: 'dev' } : { email }), password: 'test' }
+    await call('create', () => ({ collection: config.admin.user, data: { email, ...login }, overrideAccess: true }))
     const { api } = config.routes
     const tokens = await Promise.all(
       writers.map(async ({ url }) => {
@@ -497,8 +499,8 @@ const withDocuments = async <T>(
     const ids = new Map<string, unknown[]>()
     const refused: string[] = []
     for (let round = 0; round < 15; round++) {
-      for (const { fields, slug } of collections) {
-        const data = documentFor(random, fields, ids)
+      for (const { auth, fields, slug } of collections) {
+        const data = { ...documentFor(random, fields, ids), ...(auth ? { password: 'test' } : {}) }
         const [{ error, ok, result }] = await call('create', () => ({
           collection: slug,
           data,

@@ -74,7 +74,7 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
 - **Not compared:** requests that Payload answers with status 500 or not at all. Cargohold only has to answer them.
 - **Crashes:** a server that stops or needs more than 20 seconds is started again, and the request is repeated alone before it counts. Cargohold may use 4 GB of memory.
 - **Compared without order:** the paths that a condition or sort may not use, because Payload lists them in the order in which its checks finish.
-- **Left out so far:** collections with login or uploads, GraphQL, and a document that is listed twice in one relationship. `random.toml` lists whole apps that are left out, with the reason.
+- **Left out so far:** collections with uploads, GraphQL, and a document that is listed twice in one relationship. `random.toml` lists whole apps that are left out, with the reason.
 
 ## Random writes
 
@@ -91,4 +91,5 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
 - **Not compared:** writes that fail inside Payload, new ids and the current time. Ids and times get a name, so a wrong id still shows.
 - **Globals:** a round first empties the global. When it differs already after that, an earlier round left it different, and the report says `read before`.
 - **Cleaning up:** when Payload cannot delete a document again, the rounds after it could differ because of what is left. The collection is then no longer written to, and the report says `not run`. Payload cannot delete the text ID `1.5`, so no round uses it.
-- **Left out so far:** collections with login.
+- **Login:** in collections with login a round also logs in, with the right or a wrong password, and uses the token for `me`, `refresh-token` and `logout`. The claims of a token are compared, not its text.
+- **Left out so far:** resetting a password, verifying an address, API keys and the first user.

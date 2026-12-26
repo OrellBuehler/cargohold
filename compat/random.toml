@@ -65,7 +65,13 @@ difference = ': Payload nothing, Cargohold '
 area = "read-path"
 reason = "All paths that a condition may not use are listed, Payload answers before its last checks inside `and` and `or` are done"
 request = 'where\S*\[(and|or)\]'
-difference = '^body\.errors\.0\.data: Payload \d+ items, Cargohold \d+ items$'
+difference = '^body\.errors\.0\.(data: Payload \d+ items, Cargohold \d+ items$|message: Payload "The following paths? cannot be queried: )'
+
+[[on_purpose]]
+area = "read-path"
+reason = "A filter on a join field only looks at documents that the user may read, and is refused if that is none"
+request = 'restrictedRelatedItems'
+difference = '"restrictedRelatedItems"|^body\.errors\.0\.'
 
 [[on_purpose]]
 area = "read-path"
@@ -116,7 +122,7 @@ difference = '^body\.'
 area = "postgres"
 reason = "Leaving out a field with `select` keeps the other lists, relationships and translated values, Payload empties them"
 request = '^select=(false)?$'
-difference = ': Payload (0 items|nothing|null|\{\}|\[\]), Cargohold '
+difference = ': Payload (0 items|nothing|null|\{\}|\[\]), Cargohold |\.queryRestrictedBlocks: Payload \d items, Cargohold \d items$'
 
 [[on_purpose]]
 area = "postgres"
