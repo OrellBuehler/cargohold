@@ -19,4 +19,5 @@ cargohold-query.workspace = true
 getrandom.workspace = true
 http.workspace = true
 indexmap.workspace = true
+jiff.workspace = true
 serde_json.workspace = true

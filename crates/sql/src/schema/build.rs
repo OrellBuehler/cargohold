@@ -354,6 +354,9 @@ impl<'a> Builder<'a> {
             _ => {}
         }
         match self.options.id {
+            IdColumn::Serial if self.options.dialect == Dialect::Sqlite => {
+                (Column::primary(ColumnKind::Integer), ColumnKind::Integer)
+            }
             IdColumn::Serial => (serial_id(), ColumnKind::Integer),
             IdColumn::Uuid => (
                 Column {
