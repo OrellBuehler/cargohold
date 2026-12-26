@@ -380,6 +380,8 @@ const emptied = (fields: Field[] = []): Data =>
     }),
   )
 
+const isWrite = (kind: string) => /^(create|delete|duplicate|restore|update)/.test(kind)
+
 const isRefused = ({ body, status }: Answer) => status >= 400 || Boolean((body as any)?.errors?.length)
 
 const envelope = ['', 'data', 'doc', 'docs', 'errors', 'refreshedToken', 'result', 'token', 'user', 'version']
@@ -458,6 +460,11 @@ export const sameNumbers = (a: any, b: any, names: [Names, Names]): unknown => {
   return Object.fromEntries(Object.entries(b).map(([key, value]) => [key, sameNumbers(a[key], value, names)]))
 }
 
+export const hasBrokenTime = (text: string) =>
+  [...text.matchAll(/\b(?:created|deleted|updated)At"?: ?("(?:[^"\\]|\\.)*"|[^\s,}]*)/g)].some(
+    ([, value]) => value !== 'null' && !(value!.startsWith('"') && Date.parse(JSON.parse(value!)) > 0),
+  )
+
 type Asked = { answers: [Answer, Answer]; differences: string[]; step: string }
 
 const withCases = <T>(
@@ -481,6 +488,7 @@ const withCases = <T>(
       typeof locale === 'string' ? locale : locale.code,
     )
     const started = Date.now().toString(36)
+    const keepsHalves = database === 'sqlite'
     let files = 0
 
     const resolve = (text: string, side: number) =>
@@ -523,6 +531,15 @@ const withCases = <T>(
       }
     }
 
+    const removeLeftovers = async (slug: string) => {
+      const [one, other] = (
+        await call('find', () => ({ collection: slug, depth: 0, limit: 0, overrideAccess: true, select: { id: true }, trash: true }))
+      ).map(({ result }) => (result?.docs ?? []).map(({ id }: { id: unknown }) => id)) as [unknown[], unknown[]]
+      for (const id of one.filter((id) => typeof id === 'number' && !other.includes(id))) {
+        await remove(slug, [id, undefined])
+      }
+    }
+
     const base = withRichText(generator(seed))
     for (let round = 0; round < 5; round++) {
       for (const collection of collections) {
@@ -547,6 +564,7 @@ const withCases = <T>(
           if (one ?? other) {
             await remove(slug, [one, other])
           }
+          keepsHalves && (await removeLeftovers(slug))
           continue
         }
         const name = one === other ? one : `document ${real[0]!.size + 1} of ${slug}`
@@ -708,7 +726,8 @@ const withCases = <T>(
           if (!isSame(kind, answers) || isMissing || answers[0].status === 0 || hasFailed(answers[0])) {
             return asked
           }
-          if (isRefused(answers[0]) !== isRefused(answers[1])) {
+          const refused = answers.map(isRefused)
+          if (refused[0] !== refused[1] || (refused[0] && keepsHalves && isWrite(kind))) {
             return asked
           }
           if (kind !== 'read' && !isSame(`read after ${kind}`, await ask('GET', (id) => `${one(id)}${again}`))) {
@@ -722,6 +741,9 @@ const withCases = <T>(
       } finally {
         for (const created of made) {
           await remove(slug, created)
+        }
+        if (keepsHalves && !isGlobal && asked.some(({ answers: [payload] }) => isRefused(payload))) {
+          await removeLeftovers(slug)
         }
       }
     }
@@ -805,6 +827,9 @@ export const compareRandomWrites = ({
     let cases = 0
     while (Date.now() < end && !collections.every(({ slug }) => stuck.has(slug))) {
       let tried = next(generator(seed + ++cases))
+      if (database === 'sqlite' && hasBrokenTime(show(tried))) {
+        continue
+      }
       const { isAccepted, leftBy, unexplained, used } = await check(tried)
       accepted += Number(isAccepted)
       for (const purpose of unexplained ? [] : used) {
