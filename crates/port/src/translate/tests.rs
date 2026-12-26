@@ -89,6 +89,13 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
             ));
         }
         body.push_str(&function.body);
+        for state in &function.states {
+            let name = project.files[state.file]
+                .semantic
+                .scoping()
+                .symbol_name(state.symbol);
+            body = replaced(&body, &state.lock, &format!("lock_{}", snake(name)));
+        }
         for helper in &function.helpers {
             body = replaced(&body, &helper.token, &snake(&helper.name));
         }
@@ -333,13 +340,6 @@ fn what_has_no_rule_is_left_with_a_reason() {
             "const rule = async ({ req }) => (await req.payload.count({})) > 0"
         ),
         "calls `payload.count` without `collection`"
-    );
-    assert_eq!(
-        reason(
-            &ACCESS,
-            "let count = 0\nconst rule = () => { count += 1; return true }"
-        ),
-        "uses the variable `count`, which changes"
     );
     assert_eq!(
         reason(&ACCESS, "const rule = ({ req }) => req.user == req.data"),
@@ -1636,5 +1636,165 @@ fn environment_variables_are_read_while_the_server_runs() {
          return env::var(\"SITE\").ok().to_json().unwrap_or_default();\n}\n\
          if node_env() != \"test\" { env::var(\"STAGE\").ok().defined_or(\"test\").unwrap_or_default() } \
          else { Value::from(\"none\") }"
+    );
+}
+
+#[test]
+fn values_kept_in_memory_are_locked() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "let count = 0
+            const rule = ({ data }) => { count += 1; data.number = count; return data }"
+        ),
+        "let mut count = lock_count();\n*count = Some(add(&*count, 1));\n\
+         args.data.assign(\"number\", &*count);\nSome(args.data)"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const hits = new Map()
+            const isLimited = (name: string): boolean => {
+                const count = (hits.get(name) ?? 0) + 1
+                hits.set(name, count)
+                return count > 5
+            }
+            const rule = ({ data }) => {
+                if (isLimited(data.name)) throw new APIError('Too many', 429)
+                return data
+            }"
+        ),
+        "fn is_limited(hits: &mut Map, name: Option<&Value>) -> bool {\n\
+         let count = add(hits.get(name).defined_or(0), 1);\nhits.set(name, &count);\n\
+         count.to_number() > 5.0\n}\nlet mut hits = lock_hits();\n\
+         if is_limited(&mut hits, args.data.prop(\"name\")) {\n\
+         return Err(Error::api(\"Too many\", StatusCode::TOO_MANY_REQUESTS));\n}\n\
+         Ok(Some(args.data))"
+    );
+}
+
+#[test]
+fn values_kept_in_memory_are_free_while_a_function_waits() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const cache = new Map()
+            const load = async (id, req) => {
+                if (cache.has(id)) return cache.get(id)
+                const page = await req.payload.findByID({ collection: 'pages', id, req })
+                cache.set(id, page)
+                return page
+            }
+            const rule = async ({ data, req }) => {
+                data.page = await load(data.pageId, req)
+                return data
+            }"
+        ),
+        "async fn load(id: Option<&Value>, req: &Req) -> Result<Option<Value>> {\n\
+         let cache = lock_cache();\nif cache.contains(id) {\n\
+         return Ok(cache.get(id).cloned());\n}\ndrop(cache);\n\
+         let page = req.cms.find_by_id(FindById::new(\"pages\", id.to_id()).req(req)).await?;\n\
+         let mut cache = lock_cache();\ncache.set(id, &page);\nOk(page.to_json())\n}\n\
+         let value = load(args.data.prop(\"pageId\"), &args.req).await?;\n\
+         args.data.assign(\"page\", value);\nOk(Some(args.data))"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "let isRunning = false
+            const rule = async ({ data, req }) => {
+                if (!isRunning) {
+                    isRunning = true
+                    try {
+                        await req.payload.delete({ collection: 'logs', id: 1, req })
+                    } finally {
+                        isRunning = false
+                    }
+                }
+                return data
+            }"
+        ),
+        "let mut is_running = lock_is_running();\nif !is_running.is_truthy() {\n\
+         *is_running = Some(Value::from(true));\ndrop(is_running);\n\
+         let result = run_async(async {\n\
+         args.req.cms.delete_by_id(DeleteById::new(\"logs\", 1_i64).req(&args.req)).await?;\n\
+         Ok(())\n}).await;\nlet mut is_running = lock_is_running();\n\
+         *is_running = Some(Value::from(false));\nresult?;\n}\nOk(Some(args.data))"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "let settings
+            const rule = async ({ data, req }) => {
+                settings ??= await req.payload.findGlobal({ slug: 'shop', req })
+                data.title = settings.title
+                return data
+            }"
+        ),
+        "let settings = lock_settings();\nlet settings_now = settings.clone();\ndrop(settings);\n\
+         let value = match settings_now {\nvalue if !value.is_nullish() => {\nvalue\n}\n_ => {\n\
+         args.req.cms.find_global(FindGlobal::new(\"shop\").req(&args.req)).await?.to_json()\n}\n};\n\
+         let mut settings = lock_settings();\n*settings = value;\n\
+         args.data.assign(\"title\", settings.prop(\"title\"));\nOk(Some(args.data))"
+    );
+}
+
+#[test]
+fn a_value_that_changes_while_it_is_used_is_left() {
+    assert_eq!(
+        reason(
+            &BEFORE_CHANGE,
+            "let count = 0
+            const rule = async ({ data, req }) => {
+                const { totalDocs } = await req.payload.count({ collection: 'pages', req })
+                count++
+                data.total = (await req.payload.count({ collection: 'logs', req })).totalDocs + count
+                return data
+            }"
+        ),
+        "waits while it uses `count`, which changes"
+    );
+}
+
+#[test]
+fn the_other_side_is_only_computed_when_it_is_needed() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = async ({ data, req }) => {
+                data.log = data.log || (await req.payload.create({ collection: 'logs', data: {}, req }))
+                return data
+            }"
+        ),
+        "let value = match args.data.prop(\"log\").cloned() {\n\
+         value if value.is_truthy() => value,\n\
+         _ => Some(Value::from(args.req.cms.create(Create::new(\"logs\", Document::new())\
+         .req(&args.req)).await?)),\n};\nargs.data.assign(\"log\", value);\nOk(Some(args.data))"
+    );
+}
+
+#[test]
+fn a_function_can_return_inside_of_try() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                try {
+                    if (!data.json) return data
+                    data.value = JSON.parse(data.json)
+                } catch {
+                    data.value = null
+                }
+                data.isRead = true
+                return data
+            }"
+        ),
+        "match run(|| -> Result<_> {\nif !args.data.prop(\"json\").is_truthy() {\n\
+         return Ok(Some(Some(args.data.clone())));\n}\n\
+         let value = parse_json(args.data.prop(\"json\"))?;\n\
+         args.data.assign(\"value\", value);\nOk(None)\n}) {\n\
+         Ok(Some(value)) => return value,\nOk(None) => {}\nErr(_) => {\n\
+         args.data.assign(\"value\", Value::Null);\n}\n}\n\
+         args.data.assign(\"isRead\", true);\nSome(args.data)"
     );
 }

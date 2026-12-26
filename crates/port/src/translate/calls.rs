@@ -49,6 +49,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             locals: HashMap::new(),
             aliases: HashMap::new(),
             functions: self.functions.clone(),
+            states: self.states.clone(),
             root: self.root,
             request: self.request.clone(),
             is_entry: self.is_entry,
@@ -70,6 +71,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             is_in_loop: self.is_in_loop,
             is_in_callback: self.is_in_callback,
             is_nested: false,
+            keeps_values: false,
             jumps: Jumps::default(),
             depth: self.depth + 1,
         }

@@ -440,6 +440,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         let own = own.map_err(|reason| self.reason = Some(reason)).ok()?;
         self.settle(file, expression.span());
         let mut used = Vec::new();
+        self.add_states(&own.states);
         let code = self.with_constants(&own.body, &mut used);
         let code = self.with_helpers(&code, &own.helpers);
         self.keep_constants(&used, None);

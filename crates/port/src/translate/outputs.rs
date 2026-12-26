@@ -351,6 +351,15 @@ impl<'a> Translator<'_, 'a> {
             Kind::Undefined => return self.nothing(output),
             _ => {}
         }
+        let is_default = matches!(output, Output::DefaultOperation | Output::DefaultResult);
+        if self.keeps_values
+            && !is_default
+            && term.is_place
+            && matches!(term.kind, Kind::Document | Kind::Owned)
+        {
+            let copy = Term::new(format!("{}.clone()", term.code), term.kind);
+            return self.returned(&copy, output);
+        }
         let code = &term.code;
         let code = match (output, term.kind) {
             (Output::DefaultOperation, _) if code == "args.args" => "None".into(),

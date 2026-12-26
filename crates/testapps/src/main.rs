@@ -278,7 +278,9 @@ mod tests {
             .unwrap();
         let config = app(Config::new("TEST_SECRET", postgres("")));
         let answers = concat!(env!("CARGO_MANIFEST_DIR"), "/../port/samples/answers.jsonl");
-        let runtime = tokio::runtime::Builder::new_current_thread().build()?;
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()?;
         let report = runtime.block_on(replay(config, Path::new(answers)))?;
         assert_eq!(report.differences(), 0, "{report}");
         Ok(())

@@ -12,7 +12,7 @@ use cargohold::{
     text,
 };
 
-use crate::apps::port_store::{collections, endpoints, jobs};
+use crate::apps::port_store::{collections, endpoints, endpoints::rates, jobs};
 
 async fn on_init(cms: Cms) -> Result<()> {
     let source = cms.count(Count::new("users")).await?;
@@ -101,6 +101,9 @@ pub fn config(config: Config) -> Config {
             .transactions(false))
         .editor(lexical())
         .endpoint(endpoints::contact())
+        .endpoint(rates::rate())
+        .endpoint(rates::view())
+        .endpoint(rates::sync())
         .jobs(
             Jobs::new()
                 .tasks([Task::new("remind")

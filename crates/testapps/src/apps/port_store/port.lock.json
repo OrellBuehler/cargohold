@@ -19,13 +19,30 @@
     "statuses": "685cde09",
     "users": "f5e0fe13"
   },
-  "endpoints.rs": {
+  "endpoints/mod.rs": {
     "cancel": "6dd9e648",
     "cancel_handler": "2414c92b",
     "contact": "e0ac2ae5",
     "contact_handler": "9ca4c815",
     "stats": "3ddc9531",
     "stats_handler": "e0498127"
+  },
+  "endpoints/rates.rs": {
+    "get_rate": "12ca9135",
+    "get_token": "b4e780cd",
+    "lock_expires": "23fcbb00",
+    "lock_is_syncing": "d3eff9dc",
+    "lock_product_count": "d31c8379",
+    "lock_rates": "aa321a45",
+    "lock_token": "d213b6bb",
+    "lock_views": "e22bc5c1",
+    "rate": "d2ca6f08",
+    "rate_handler": "9428bd96",
+    "save_views": "de3c0801",
+    "sync": "88d3d6b0",
+    "sync_handler": "5d38696d",
+    "view": "77e3eba5",
+    "view_handler": "11c765fb"
   },
   "hooks/mod.rs": {},
   "hooks/order.rs": {
@@ -38,11 +55,15 @@
     "remind_handler": "ff9bb70a"
   },
   "payload_config.rs": {
-    "config": "faa6c4b0",
+    "config": "41f0d994",
     "file_url": "976ed236",
     "messages": "a87d7767",
     "on_init": "c5192ce5",
     "organizations": "444ded54"
+  },
+  "utilities/limit.rs": {
+    "lock_store": "eb04c6f8",
+    "rate_limit": "0ddef235"
   },
   "utilities/mod.rs": {},
   "utilities/price.rs": {

@@ -5,6 +5,7 @@ import { gcsStorage } from '@payloadcms/storage-gcs'
 import { buildConfig } from 'payload'
 import { Downloads, Images, Memberships, Orders, Products, Users, others } from './collections'
 import { contact } from './endpoints'
+import { rate, sync, view } from './endpoints/rates'
 import { remind } from './jobs'
 
 export default buildConfig({
@@ -21,7 +22,7 @@ export default buildConfig({
     useJoinAggregations: true,
   }),
   editor: lexicalEditor(),
-  endpoints: [contact],
+  endpoints: [contact, rate, view, sync],
   jobs: { tasks: [remind], autoRun: [{ cron: '0 * * * *', queue: 'daily' }] },
   onInit: async (payload) => {
     const { totalDocs } = await payload.count({ collection: 'users' })

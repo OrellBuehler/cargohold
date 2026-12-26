@@ -1,11 +1,22 @@
-use oxc::ast::ast::{
-    Argument, ArrayExpressionElement, BindingPattern, CallExpression, CatchClause, Expression,
-    NewExpression, Statement, TryStatement,
+use oxc::{
+    ast::ast::{
+        Argument, ArrayExpressionElement, BindingPattern, CallExpression, CatchClause, Expression,
+        NewExpression, Statement, TryStatement,
+    },
+    span::Span,
 };
 
 use super::{
-    Body, Kind, LATER_WAIT, Part, Result, Source, Stop, Term, Translator, calls::single, ends,
-    is_whole, loops::CONTINUE_EACH, mentions, outputs::Output, part, stop, values::Property, waits,
+    Body, Kind, LATER_WAIT, Part, Result, Source, Stop, Term, Translator,
+    blocks::{always_leaves, before_returns, end_of, optional_returns},
+    calls::single,
+    ends, is_whole,
+    loops::CONTINUE_EACH,
+    mentions,
+    outputs::Output,
+    part, stop,
+    values::Property,
+    waits,
 };
 
 pub const WAITS_IN_CALLBACK: &str = "waits inside of a list callback";
@@ -267,11 +278,21 @@ impl<'a> Translator<'_, 'a> {
         tail: Option<Output>,
     ) -> Result<(String, bool)> {
         if let Some(last) = &statement.finalizer {
-            return self.with_last_steps(statement, &last.body);
+            return self.with_last_steps(statement, &last.body, output, tail);
         }
-        let Some(handler) = &statement.handler else {
-            return stop("uses `try` without `catch`");
-        };
+        match &statement.handler {
+            Some(handler) => self.try_or_catch(statement, handler, output, tail),
+            None => stop("uses `try` without `catch`"),
+        }
+    }
+
+    fn try_or_catch(
+        &mut self,
+        statement: &'a TryStatement<'a>,
+        handler: &'a CatchClause<'a>,
+        output: Option<Output>,
+        tail: Option<Output>,
+    ) -> Result<(String, bool)> {
         let given = output;
         let work_output = |output: Output| match (output, &self.jumps.collects) {
             (Output::Next, Some(_)) => Output::FieldValue,
@@ -286,6 +307,9 @@ impl<'a> Translator<'_, 'a> {
         if plain.is_err() {
             self.names = names;
         }
+        let keeps_values = self.keeps_values;
+        self.keeps_values |= self.returns_again(statement.block.span, handler.span);
+        let mut is_partial = false;
         let (body, returns) = match (plain, work_tail) {
             (Ok(body), _) => (Ok(format!("{body}\nOk(())")), false),
             (Err(Stop::Reason(reason)), Some(tail)) if reason == "returns early" => (
@@ -293,16 +317,26 @@ impl<'a> Translator<'_, 'a> {
                 true,
             ),
             (Err(Stop::Reason(reason)), None) if reason == "returns early" => {
-                match ends(&statement.block.body) {
-                    true => (self.statements(&statement.block.body, output, output), true),
-                    false => (stop("returns inside of `try`"), true),
+                is_partial = !ends(&statement.block.body);
+                match (is_partial, given == Some(Output::Next)) {
+                    (false, _) => (self.statements(&statement.block.body, output, output), true),
+                    (true, true) => (stop("returns inside of `try`"), true),
+                    (true, false) => {
+                        self.keeps_values = true;
+                        let body = self.statements(&statement.block.body, output, None);
+                        (body.map(|body| optional_returns(&body)), true)
+                    }
                 }
             }
             (Err(stop), _) => (Err(stop), false),
         };
         self.mode.throws = throws;
         self.jumps = jumps;
-        let body = body?;
+        self.keeps_values = keeps_values;
+        let mut body = body?;
+        if is_partial && !always_leaves(&body) {
+            body.push_str("\nOk(None)");
+        }
         let work = match waits(&body) {
             true => format!("run_async(async {{\n{body}\n}}).await"),
             false => format!("run(|| -> Result<_> {{\n{body}\n}})"),
@@ -331,6 +365,15 @@ impl<'a> Translator<'_, 'a> {
                 true,
             ));
         }
+        if is_partial {
+            let value = self.leaf("value");
+            return Ok((
+                format!(
+                    "match {work} {{\nOk(Some(value)) => return {value},\nOk(None) => {{}}\nErr({name}) => {{\n{catch}\n}}\n}}"
+                ),
+                false,
+            ));
+        }
         Ok(match returns {
             true if tail.is_none() => (
                 format!(
@@ -354,39 +397,102 @@ impl<'a> Translator<'_, 'a> {
         &mut self,
         statement: &'a TryStatement<'a>,
         last: &'a [Statement<'a>],
+        output: Option<Output>,
+        tail: Option<Output>,
     ) -> Result<(String, bool)> {
-        let is_kept = |code: &str| {
-            !["return", "break", "continue", "?"]
-                .iter()
-                .any(|word| code.contains(word))
+        if let Some(handler) = &statement.handler {
+            let end = Span::new(handler.span.end, statement.span.end);
+            let before = Span::new(statement.span.start, handler.span.end);
+            let is_again = self.returns_again(before, end);
+            let keeps_values = std::mem::replace(&mut self.keeps_values, is_again);
+            let code = self.try_or_catch(statement, handler, output, tail);
+            self.keeps_values = keeps_values;
+            let (code, is_done) = code?;
+            let last = self.statements(last, None, None)?;
+            let own = without_work(&code);
+            if own.contains('?') || own.contains("break") || own.contains("continue") {
+                return stop("leaves `catch` before `finally`");
+            }
+            let code = before_returns(&code, &last);
+            return Ok(match is_done {
+                true => {
+                    let result = self.name("result");
+                    (format!("let {result} = {code};\n{last}\n{result}"), true)
+                }
+                false => (format!("{code}\n{last}"), false),
+            });
+        }
+        self.must_throw()?;
+        let body = &statement.block.body;
+        let mut is_partial = false;
+        let (work, returns) = match self.steps_to_try(body, None, None) {
+            Err(Stop::Reason(reason))
+                if reason == "returns early" && output != Some(Output::Next) =>
+            {
+                is_partial = !ends(body);
+                let keeps_values = std::mem::replace(&mut self.keeps_values, true);
+                let work = self.steps_to_try(body, output, output.filter(|_| !is_partial));
+                self.keeps_values = keeps_values;
+                let work = match is_partial {
+                    true => optional_returns(&work?),
+                    false => work?,
+                };
+                match is_partial && !always_leaves(&work) {
+                    true => (format!("{work}\nOk(None)"), true),
+                    false => (work, true),
+                }
+            }
+            work => (format!("{}\nOk(())", work?), false),
         };
+        let work = match waits(&work) {
+            true => format!("run_async(async {{\n{work}\n}}).await"),
+            false => format!("run(|| -> Result<_> {{\n{work}\n}})"),
+        };
+        let result = self.name("result");
+        let last = self.statements(last, None, None)?;
+        let (end, is_done) = match (returns, tail) {
+            (false, _) => (format!("{result}?;"), false),
+            (true, _) if is_partial => {
+                let value = self.leaf("value");
+                let code = format!("if let Some(value) = {result}? {{\nreturn {value};\n}}");
+                (code, false)
+            }
+            (true, Some(_)) => (result.clone(), true),
+            (true, None) => (format!("return {result};"), false),
+        };
+        Ok((format!("let {result} = {work};\n{last}\n{end}"), is_done))
+    }
+
+    fn returns_again(&self, steps: Span, rest: Span) -> bool {
+        let source = self.project.files[self.file].source;
+        let rest = rest.source_text(source);
+        steps
+            .source_text(source)
+            .split("return ")
+            .skip(1)
+            .any(|value| {
+                let is_part = |letter: char| letter.is_alphanumeric() || "_$".contains(letter);
+                let name = value.split(|letter| !is_part(letter)).next();
+                name.is_some_and(|name| !name.is_empty() && mentions(rest, name))
+            })
+    }
+
+    fn steps_to_try(
+        &mut self,
+        steps: &'a [Statement<'a>],
+        output: Option<Output>,
+        tail: Option<Output>,
+    ) -> Result<String> {
         let jumps = std::mem::take(&mut self.jumps);
         let throws = std::mem::replace(&mut self.mode.throws, true);
-        let work = self.statements(&statement.block.body, None, None);
+        let names = self.names.clone();
+        let code = self.statements(steps, output, tail);
         self.mode.throws = throws;
         self.jumps = jumps;
-        let work = work?;
-        let work = match waits(&work) {
-            true => format!("run_async(async {{\n{work}\nOk(())\n}}).await"),
-            false => format!("run(|| -> Result<_> {{\n{work}\nOk(())\n}})"),
-        };
-        let Some(handler) = &statement.handler else {
-            self.must_throw()?;
-            let result = self.name("result");
-            let last = self.statements(last, None, None)?;
-            return Ok((format!("let {result} = {work};\n{last}\n{result}?;"), false));
-        };
-        let name = self.caught(handler)?;
-        let catch = self.statements(&handler.body.body, None, None)?;
-        if !is_kept(&catch) {
-            return stop("leaves `catch` before `finally`");
+        if code.is_err() {
+            self.names = names;
         }
-        let name = match mentions(&catch, &name) {
-            true => name,
-            false => "_".into(),
-        };
-        let last = self.statements(last, None, None)?;
-        Ok((format!("{}\n{last}", on_error(&work, &name, &catch)), false))
+        code
     }
 
     fn caught(&mut self, handler: &'a CatchClause<'a>) -> Result<String> {
@@ -591,6 +697,20 @@ impl<'a> Translator<'_, 'a> {
         }
         Ok(code.ok().filter(|code| code.contains(LATER_WAIT)))
     }
+}
+
+fn without_work(code: &str) -> String {
+    let mut text = String::new();
+    let mut rest = code;
+    while let Some(at) = ["run(|| ", "run_async(async "]
+        .iter()
+        .filter_map(|start| Some(rest.find(start)? + start.find('(')?))
+        .min()
+    {
+        text.push_str(&rest[..at]);
+        rest = &rest[end_of(rest, at)..];
+    }
+    text + rest
 }
 
 fn on_error(work: &str, name: &str, catch: &str) -> String {

@@ -10,11 +10,15 @@ use serde_json::Value;
 
 use super::{
     Body, Kind, Local, Output, Part, Result, Stop, Term, Translator,
+    blocks::statements,
     callbacks::only_expressions,
     ends, inside,
     loops::CONTINUE_EACH,
-    mentions, part, source_of, stop,
+    mentions, part, source_of,
+    states::has_state,
+    stop,
     values::{bare, boolean},
+    waits,
 };
 use crate::rust::{quote, snake};
 
@@ -95,7 +99,11 @@ impl<'a> Translator<'_, 'a> {
                         Some(_) => tail,
                         None => None,
                     };
+                    let locals = self.locals.clone();
                     let yes_code = self.statements(yes, output, own_tail)?;
+                    if ends(yes) {
+                        self.locals = locals;
+                    }
                     let mut code = format!("if {} {{\n{yes_code}\n}}", test.into_code());
                     if let Some(no) = no {
                         let no_code = self.statements(no, output, own_tail)?;
@@ -205,6 +213,11 @@ impl<'a> Translator<'_, 'a> {
                 Statement::WhileStatement(statement) => {
                     let test = self.condition(&statement.test)?;
                     let body = self.looped(branch(&statement.body), output)?;
+                    if test.as_constant().is_none() && waits(&body) && has_state(test.code()) {
+                        let test = self.condition(&statement.test)?.negate().into_code();
+                        lines.push(format!("loop {{\nif {test} {{\nbreak;\n}}\n{body}\n}}"));
+                        continue;
+                    }
                     if test.as_constant() == Some(true) {
                         let is_endless = !body.contains("break");
                         lines.push(format!("loop {{\n{body}\n}}"));
@@ -529,7 +542,10 @@ impl<'a> Translator<'_, 'a> {
         let code = code.map_err(|stop| inner.inside_of(call, stop))?;
         let code = inner.with_first(code);
         self.absorb(inner);
-        Ok(Some(format!("{{\n{code}\n}}")))
+        Ok(Some(match statements(&code).as_slice() {
+            [only] if !only.starts_with("let ") => only.to_string(),
+            _ => format!("{{\n{code}\n}}"),
+        }))
     }
 
     fn try_effect(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {

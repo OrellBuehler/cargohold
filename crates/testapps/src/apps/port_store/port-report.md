@@ -9,8 +9,8 @@ Written by `cargohold-port`, do not edit.
 | Globals | 0 |
 | Blocks | 1 |
 | Fields | 37 |
-| Endpoints | 3 |
-| Functions | 26 of 26 |
+| Endpoints | 6 |
+| Functions | 29 of 29 |
 | Others that are written by hand | 0 |
 | Functions of up to 15 lines without a package, a promise or a call of Payload | 17 of 17 |
 
@@ -44,8 +44,10 @@ The Rust code reads the same variables as the app:
 - `GCS_KEY`
 - `IMAGE_URL`
 - `PAYLOAD_SECRET`
+- `RATES_KEY`
+- `RATES_URL`
 - `WEBSITE_URL`
 
 The app reads these variables too, but the Rust code does not:
 
-- `GCS_PROJECT`, `src/payload.config.ts:54`
+- `GCS_PROJECT`, `src/payload.config.ts:55`

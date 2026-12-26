@@ -54,6 +54,7 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `{ slug: 'posts', ...(isOn && { versions: true }) }` | `Collection::new("posts").when(is_on, \|options\| options.versions(true))` |
 | `new Set(tags)`, `seen.has(tag)`, `[...seen]` | `Set::new(tags)`, `seen.contains(tag)`, `seen.values()` |
 | `new Map()`, `totals.set(id, 1)`, `Object.fromEntries(totals)` | `Map::default()`, `totals.set(id, 1)`, `from_entries(totals.entries())` |
+| `const hits = new Map()` at the top of a file, `hits.set(id, 1)` in a function | `static HITS: Shared<Map> = Shared::new(Map::default)`, `HITS.lock().set(id, 1)` |
 | `const { password, ...rest } = user` | `without(&user, &["password"])` |
 | `items.at(-1)`, `lists.flat()`, `tags.concat(more)` | `items.at(-1)`, `lists.flat()`, `tags.concat(more)` |
 | `for (const item of data.items) item.seen = true` | `for item in objects_mut(data.place_at(&["items"])) { item.assign("seen", true); }` |

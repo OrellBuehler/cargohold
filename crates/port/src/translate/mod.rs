@@ -1,3 +1,4 @@
+mod blocks;
 mod callbacks;
 mod calls;
 mod changes;
@@ -8,11 +9,13 @@ mod errors;
 mod functions;
 mod intl;
 mod local_api;
+mod locks;
 mod loops;
 mod members;
 mod outputs;
 mod packages;
 mod statements;
+mod states;
 mod tasks;
 #[cfg(test)]
 mod tests;
@@ -52,6 +55,8 @@ pub use functions::{HELPER, Helper};
 use members::{ADDRESS, CMS, FETCHED, Kind, LINK, Member, Parameters, REQUEST, parameters};
 pub use outputs::Output;
 pub use packages::is_known_package;
+pub use states::State;
+use states::States;
 
 const MAX_CLOSURE_LENGTH: usize = 200;
 const MAX_LIST_LENGTH: usize = 60;
@@ -92,6 +97,7 @@ pub struct Translation {
     pub is_expression: bool,
     pub waits: bool,
     pub helpers: Vec<Helper>,
+    pub states: Vec<State>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -226,6 +232,7 @@ struct Translator<'t, 'a> {
     locals: HashMap<SymbolId, Local<'a>>,
     aliases: HashMap<SymbolId, Target>,
     functions: BTreeMap<functions::Key, Function>,
+    states: States,
     root: &'static str,
     request: Option<String>,
     is_entry: bool,
@@ -244,6 +251,7 @@ struct Translator<'t, 'a> {
     is_in_loop: bool,
     is_in_callback: bool,
     is_nested: bool,
+    keeps_values: bool,
     jumps: Jumps,
     depth: usize,
 }
@@ -427,8 +435,10 @@ pub fn translate(
                 )
             };
             let (body, is_expression) = translator.function(&source, &parameters, *output)?;
+            let helpers = translator.helpers(&body);
             Ok(Translation {
-                helpers: translator.helpers(&body),
+                states: translator.states_of(&body, &helpers),
+                helpers,
                 parameter: translator.parameter(&parameters, &body),
                 output: output_type,
                 waits: waits(&body),
@@ -474,9 +484,14 @@ pub fn configured<'a>(
                 _ => translator.output(expression, output)?,
             };
             let code = translator.with_changes(translator.with_first(code));
+            if states::has_state(&code) {
+                return stop("uses a value which changes");
+            }
             let code = translator.with_functions(code);
+            let helpers = translator.helpers(&code);
             Ok(Translation {
-                helpers: translator.helpers(&code),
+                states: translator.states_of(&code, &helpers),
+                helpers,
                 parameter: String::new(),
                 output: output.rust().into(),
                 waits: waits(&code),
@@ -754,6 +769,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             locals: HashMap::new(),
             aliases: HashMap::new(),
             functions: BTreeMap::new(),
+            states: States::default(),
             root,
             request: None,
             is_entry: false,
@@ -772,6 +788,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             is_in_loop: false,
             is_in_callback: false,
             is_nested: false,
+            keeps_values: false,
             jumps: Jumps::default(),
             depth: 0,
         }
@@ -814,8 +831,10 @@ impl<'t, 'a> Translator<'t, 'a> {
         match source.body {
             Body::Value(expression) => {
                 let code = self.output(expression, output)?;
-                let code = self.with_functions(self.with_changes(self.with_first(code)));
-                if self.functions.values().any(|function| !function.is_shared) {
+                let code = self.with_changes(self.with_first(code));
+                let has_state = states::has_state(&code);
+                let code = self.with_functions(self.with_locks(code)?);
+                if has_state || self.functions.values().any(|function| !function.is_shared) {
                     return Ok((code, false));
                 }
                 Ok(match inside(&code) {
@@ -825,7 +844,8 @@ impl<'t, 'a> Translator<'t, 'a> {
             }
             Body::Statements(statements) => {
                 let code = self.block(statements, Some(output))?;
-                let code = self.with_functions(self.with_changes(self.with_first(code)));
+                let code = self.with_changes(self.with_first(code));
+                let code = self.with_functions(self.with_locks(code)?);
                 let is_expression =
                     matches!(statements, [Statement::ReturnStatement(_)]) && !code.contains('\n');
                 Ok((code, is_expression))
@@ -1015,6 +1035,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             locals: self.locals.clone(),
             aliases: self.aliases.clone(),
             functions: self.functions.clone(),
+            states: self.states.clone(),
             root: self.root,
             request: self.request.clone(),
             is_entry: self.is_entry,
@@ -1033,6 +1054,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             is_in_loop: self.is_in_loop,
             is_in_callback: self.is_in_callback,
             is_nested: true,
+            keeps_values: self.keeps_values,
             jumps: Jumps::default(),
             depth: self.depth + 1,
         }
@@ -1110,15 +1132,18 @@ impl<'t, 'a> Translator<'t, 'a> {
             None => {}
         }
         let unknown = || stop(format!("uses `{name}`"));
-        if scoping.symbol_is_mutated(symbol) {
+        let is_at_top = scoping.symbol_scope_id(symbol) == scoping.root_scope_id();
+        if scoping.symbol_is_mutated(symbol) && !is_at_top {
             return stop(format!("uses the variable `{name}`, which changes"));
         }
         let place = self.project.resolve(self.file, symbol);
         if let Resolved::Local(file, symbol) = place {
-            let own = &self.project.files[file];
-            if own.semantic.scoping().symbol_is_mutated(symbol) {
-                return stop(format!("uses the variable `{name}`, which changes"));
+            if (self.project.is_changed(&place) || self.project.is_set_later(file, symbol))
+                && let Some(term) = self.state(file, symbol, name)?
+            {
+                return Ok(term);
             }
+            let own = &self.project.files[file];
             if let Some((key, default)) = own.variable_of(symbol) {
                 let term = Term::place("env", Kind::Environment);
                 let term = self.member(&term, &key)?;

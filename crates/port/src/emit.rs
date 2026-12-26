@@ -29,7 +29,7 @@ use crate::{
         Prop, SHARP, SHARP_COLLECTION, Shape, Signature, TIMEZONE, UPLOAD_TRANSFORMER,
         WITH_METADATA,
     },
-    translate::{Constant, Helper, constants, mentions, replaced, translate},
+    translate::{Constant, Helper, State, constants, mentions, replaced, translate},
 };
 
 const LONG_FIELD: usize = 1500;
@@ -204,6 +204,8 @@ pub struct Emitter<'e, 'a> {
     folder: PathBuf,
     edited: Edited,
     constants: HashMap<Constant, (ModuleId, String)>,
+    states: BTreeMap<String, State>,
+    locks: HashMap<String, (ModuleId, String)>,
     pending: Vec<((ModuleId, String), Definition)>,
     helpers: Vec<Shared>,
     reason: Option<String>,
@@ -280,6 +282,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
             folder: project.root.clone(),
             edited,
             constants: HashMap::new(),
+            states: BTreeMap::new(),
+            locks: HashMap::new(),
             pending: Vec::new(),
             helpers: Vec::new(),
             reason: None,
@@ -2119,6 +2123,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         let mut translated = translate(self.project, self.graph, node, signature, is_positional);
         let mut used = Vec::new();
         if let Ok(function) = &mut translated {
+            self.add_states(&function.states);
             function.body = self.with_constants(&function.body, &mut used);
             function.body = self.with_helpers(&function.body, &function.helpers);
         }
@@ -2225,7 +2230,51 @@ impl<'e, 'a> Emitter<'e, 'a> {
             body = body.replace(&call, &format!("{}()", reference(module, &name)));
             used.push((module, name));
         }
+        let locks = self.states.keys().filter(|lock| mentions(&body, lock));
+        for lock in locks.cloned().collect::<Vec<_>>() {
+            let (module, name) = self.lock(&lock);
+            body = replaced(&body, &lock, &reference(module, &name));
+            used.push((module, name));
+        }
         body
+    }
+
+    fn add_states(&mut self, states: &[State]) {
+        let states = states.iter().cloned();
+        self.states
+            .extend(states.map(|state| (state.lock.clone(), state)));
+    }
+
+    fn lock(&mut self, lock: &str) -> (ModuleId, String) {
+        if let Some(found) = self.locks.get(lock) {
+            return found.clone();
+        }
+        let state = self.states[lock].clone();
+        let scoping = self.project.files[state.file].semantic.scoping();
+        let own = snake(scoping.symbol_name(state.symbol));
+        let at = scoping.symbol_span(state.symbol).start;
+        let module = self.module_of(state.file);
+        let name = self.modules[module].name(&[format!("lock_{own}")]);
+        self.pending.push((
+            (module, name.clone()),
+            Definition {
+                name: name.clone(),
+                at,
+                notes: Vec::new(),
+                original: None,
+                signature: format!("() -> Held<{}>", state.kind),
+                body: format!(
+                    "static {0}: Shared<{1}> = Shared::new({2});\n{0}.lock()",
+                    own.to_uppercase(),
+                    state.kind,
+                    state.start
+                ),
+                is_async: false,
+                is_public: false,
+            },
+        ));
+        self.locks.insert(lock.into(), (module, name.clone()));
+        (module, name)
     }
 
     fn with_helpers(&mut self, body: &str, helpers: &[Helper]) -> String {

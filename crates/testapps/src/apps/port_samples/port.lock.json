@@ -22,15 +22,17 @@
   "collections.rs": {
     "changes": "5dc159d6",
     "codes": "6f40913d",
-    "collections": "a22db8b1",
+    "collections": "05c06df0",
     "country": "7a26b656",
     "everyday": "e68b3979",
+    "kept": "5ab6d0b7",
     "later": "6433fd4c",
     "order": "faa72217",
     "packages": "87370849",
     "recursion": "ef331f5a",
     "shared": "7ac0c55b",
-    "values_collection": "e0ed41f1"
+    "values_collection": "e0ed41f1",
+    "waiting": "289780a4"
   },
   "constants.rs": {
     "colors": "7cdd8644",
@@ -68,9 +70,9 @@
     "everyday_before_change_24": "383f44e4",
     "everyday_before_change_25": "41ac884e",
     "everyday_before_change_26": "68ba89dc",
-    "everyday_before_change_27": "7dbea35e",
+    "everyday_before_change_27": "983b131b",
     "everyday_before_change_28": "7fa17a6b",
-    "everyday_before_change_29": "e6a1c50c",
+    "everyday_before_change_29": "12c78937",
     "everyday_before_change_3": "44d6eaaf",
     "everyday_before_change_30": "c7532a5e",
     "everyday_before_change_31": "8e219dd3",
@@ -113,6 +115,33 @@
     "everyday_before_change_8": "17cdbbb5",
     "everyday_before_change_9": "cf80f20a"
   },
+  "kept.rs": {
+    "is_limited": "2e4c91fc",
+    "kept_before_change": "66fce7d2",
+    "kept_before_change_10": "90a0278a",
+    "kept_before_change_11": "ce6bce4e",
+    "kept_before_change_12": "0322800a",
+    "kept_before_change_2": "b20d796e",
+    "kept_before_change_3": "ba92d51d",
+    "kept_before_change_4": "e535bcd5",
+    "kept_before_change_5": "f5becb4d",
+    "kept_before_change_6": "cc3148b8",
+    "kept_before_change_7": "b0ed5db7",
+    "kept_before_change_8": "e0b8a287",
+    "kept_before_change_9": "b317a968",
+    "lock_attempts": "66fd7cd0",
+    "lock_cache": "394d260f",
+    "lock_calls": "6af84326",
+    "lock_hits": "ce79eda7",
+    "lock_is_open": "bacf836b",
+    "lock_label": "fc616834",
+    "lock_last": "b21c612b",
+    "lock_latest": "2c72fe9f",
+    "lock_queue": "050c30ee",
+    "lock_totals": "597328c5",
+    "read": "55d9b89a",
+    "remember": "dbe931a6"
+  },
   "later.rs": {
     "check": "a4d8d6d1",
     "known": "837f049e",
@@ -127,6 +156,11 @@
     "later_before_change_8": "ca783f25",
     "later_before_change_9": "bc43d614",
     "minutes": "75abdbf3"
+  },
+  "memory.rs": {
+    "lock_count": "f278824a",
+    "lock_seen": "1d2dce53",
+    "next_number": "d45cf843"
   },
   "order.rs": {
     "names": "eafc205b",
@@ -238,5 +272,28 @@
     "values_before_change_7": "4e8803a9",
     "values_before_change_8": "84602ecf",
     "values_before_change_9": "a7e3d54e"
+  },
+  "waiting.rs": {
+    "load": "3c2074b3",
+    "lock_first": "f1808a7d",
+    "lock_is_running": "7e55de77",
+    "lock_line": "7192bcab",
+    "lock_loaded": "85e40491",
+    "lock_pending": "f9fef3ad",
+    "lock_runs": "2738752e",
+    "lock_steps": "522b858e",
+    "name_of": "7adcea6c",
+    "run_2": "e6c25f79",
+    "waiting_before_change": "968af9e9",
+    "waiting_before_change_10": "c79af2df",
+    "waiting_before_change_11": "a389f807",
+    "waiting_before_change_2": "7dbbcd49",
+    "waiting_before_change_3": "820a7f73",
+    "waiting_before_change_4": "92bb031a",
+    "waiting_before_change_5": "0b5b43a0",
+    "waiting_before_change_6": "6f63448a",
+    "waiting_before_change_7": "24fca44e",
+    "waiting_before_change_8": "b55a8bdf",
+    "waiting_before_change_9": "33fae0e2"
   }
 }

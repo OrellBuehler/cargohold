@@ -13,7 +13,7 @@ for (const { slug, hooks } of recorded.collections) {
   for (const hook of hooks.beforeChange) {
     for (const data of documents) {
       try {
-        hook({ collection: { slug }, context: {}, data: structuredClone(data), operation: 'create' })
+        await hook({ collection: { slug }, context: {}, data: structuredClone(data), operation: 'create' })
       } catch {}
     }
   }

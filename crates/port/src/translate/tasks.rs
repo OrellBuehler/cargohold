@@ -167,6 +167,7 @@ impl<'a> Translator<'_, 'a> {
             locals,
             aliases: HashMap::new(),
             functions: self.functions.clone(),
+            states: self.states.clone(),
             root: self.root,
             request: None,
             is_entry: false,
@@ -188,6 +189,7 @@ impl<'a> Translator<'_, 'a> {
             is_in_loop: false,
             is_in_callback: false,
             is_nested: false,
+            keeps_values: false,
             jumps: Jumps::default(),
             depth: self.depth,
         }
@@ -309,6 +311,7 @@ impl<'a> Translator<'_, 'a> {
             taken = inner.captures;
             changed = inner.changed;
             Ok(Translation {
+                states: Vec::new(),
                 helpers: Vec::new(),
                 parameter,
                 output: String::new(),

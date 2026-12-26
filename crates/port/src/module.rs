@@ -548,11 +548,13 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
                 "Collator"
                     | "DateFormat"
                     | "Fetch"
+                    | "Held"
                     | "Js"
                     | "Map"
                     | "NumberFormat"
                     | "SearchParams"
                     | "Set"
+                    | "Shared"
                     | "Slug"
                     | "Url"
             ) =>

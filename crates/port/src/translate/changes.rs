@@ -16,11 +16,14 @@ use oxc::{
 use serde_json::Value;
 
 use super::{
-    Capture, Kind, Local, OUTER_JOB, Part, Result, Stop, Term, Translator,
+    CONSTANT, Capture, Kind, Local, OUTER_JOB, Part, Result, Stop, Term, Translator,
     callbacks::only_expressions,
-    mentions, part, stop,
+    mentions, part,
+    states::is_state,
+    stop,
     texts::date_value,
-    values::{Property, bare, constant_value},
+    values::{Property, bare, constant_value, is_only_for_need},
+    waits,
 };
 use crate::{json, rust::quote};
 
@@ -508,6 +511,12 @@ impl<'a> Translator<'_, 'a> {
         if term.code.starts_with(OUTER_JOB) {
             return Ok(self.at_present(term));
         }
+        if is_state(&term.code) {
+            return match term.code.contains(".get(") {
+                true => stop("uses a value of the function around it"),
+                false => Ok(term),
+            };
+        }
         let end = term
             .code
             .match_indices(|letter: char| !letter.is_alphanumeric() && !matches!(letter, '_' | '.'))
@@ -632,6 +641,9 @@ impl<'a> Translator<'_, 'a> {
         if map.kind != Kind::Map || !map.is_place {
             return Ok(None);
         }
+        if map.code.starts_with(CONSTANT) {
+            return stop("changes a value of a constant");
+        }
         let key = self.value(key)?;
         let key = self.by_reference(&key)?;
         self.changed.insert(map.code.clone());
@@ -660,7 +672,7 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn apart(&mut self, value: &Term, place: &str) -> Result<(String, String)> {
-        if !mentions(&value.code, place) {
+        if !mentions(&value.code, place) && !(is_state(place) && waits(&value.code)) {
             return Ok((String::new(), self.by_reference(value)?));
         }
         let code = match value.kind {
@@ -1132,6 +1144,14 @@ impl<'a> Translator<'_, 'a> {
                     Kind::Number,
                 ))
             }
+            LogicalOr | LogicalAnd | LogicalNullish if is_only_for_need(&value.code) => {
+                let operator = match operator {
+                    LogicalOr => LogicalOperator::Or,
+                    LogicalAnd => LogicalOperator::And,
+                    _ => LogicalOperator::Coalesce,
+                };
+                self.when_needed(operator, &own, &value)
+            }
             LogicalOr | LogicalAnd | LogicalNullish => {
                 let method = match operator {
                     LogicalOr => "truthy_or",
@@ -1165,7 +1185,12 @@ impl<'a> Translator<'_, 'a> {
                         *local = Local::Unavailable(format!("reads `{name}` after it changed"));
                     }
                 }
-                return Ok(format!("{name} = {};", bare(&code)));
+                let code = bare(&code);
+                return Ok(match (is_state(&name), waits(code)) {
+                    (true, true) => format!("let value = {code};\n*{name} = value;"),
+                    (true, false) => format!("*{name} = {code};"),
+                    _ => format!("{name} = {code};"),
+                });
             }
             Target::Entry(entry, path) => {
                 let (first, value) = self.apart(&value, &entry.map)?;

@@ -97,13 +97,45 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `const textOf = (node) => node.children.map(textOf).join('')` | `fn text_of(node: Option<&Value>) -> Option<Value>` |
 | `const nameOf = async (id, day: Date, req): Promise<string> => { … }`, `await nameOf(data.page, new Date(), req)` | `async fn name_of(id: Option<&Value>, day: f64, req: &Req) -> Result<String>`, `name_of(args.data.prop("page"), now_ms(), &args.req).await?` |
 | `rows: while (…) { continue rows }`, `for (let at = 0; at < 10; at += 2)` | `'rows: while … { continue 'rows; }`, `for at in (0..10).step_by(2)` |
-| `try { … } finally { await unlock() }` | the last steps run after an error too, then it goes on |
+| `try { … } finally { await unlock() }` | the last steps run after an error or a `return` too, then it goes on |
+
+A variable, an object, a `Map` or a `Set` that changes while the app runs, such as the counters of a rate limit or a small cache, is kept in memory in Rust too:
+
+```ts
+const attempts = new Map<string, number>()
+
+export const checkLimit = async ({ data, req }) => {
+  attempts.set(data.email, (attempts.get(data.email) ?? 0) + 1)
+  if (attempts.get(data.email) > 5) {
+    await report(data.email, req)
+    throw new APIError('Too many attempts', 429)
+  }
+  return data
+}
+```
+
+```rust
+pub fn lock_attempts() -> Held<Map> {
+    static ATTEMPTS: Shared<Map> = Shared::new(Map::default);
+    ATTEMPTS.lock()
+}
+
+pub async fn check_limit(args: BeforeChangeArgs) -> Result<Option<Document>> {
+    let mut attempts = lock_attempts();
+    …
+    if attempts.get(args.data.prop("email")).to_number() > 5.0 {
+        drop(attempts);
+        report(args.data.prop("email"), &args.req).await?;
+        …
+```
+
+Other requests wait while a function holds such a value. In JavaScript they also run only while a function waits for something, so the port gives the value back before each `.await` and takes it again after.
 
 [`example`](example/src), [`store`](store/src) and [`booking`](booking/src) are small apps with such functions. Their ports are part of the test apps, such as [the one of `booking`](../testapps/src/apps/port_booking).
 
 A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that returns its arguments or its result as they are becomes `Ok(None)`.
 
-Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package without a counterpart or uses a variable or an object outside of it that changes while the app runs. The report says for each one what stopped it.
+Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package without a counterpart, or that waits in the middle of a statement that uses a value kept in memory. The report says for each one what stopped it.
 
 ## Settings from the environment
 
@@ -409,7 +441,7 @@ The report ends with the packages that the app's server code uses and what to do
 
 `crates/port/testapps.sh` converts the configs in `testapps.txt`, the small apps, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script. [`settings`](settings/src) depends on environment variables in many ways. The script converts it a second time with other values, which has to give the same Rust, and compares its settings with the original under both.
 
-[`samples`](samples/src) holds 185 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
+[`samples`](samples/src) holds 208 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
 
 To check the functions of the test configs, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 

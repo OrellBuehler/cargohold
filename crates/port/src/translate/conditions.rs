@@ -91,6 +91,10 @@ impl Condition {
         }
     }
 
+    pub fn code(&self) -> &str {
+        &self.code
+    }
+
     pub fn into_code(self) -> String {
         self.code
     }
