@@ -524,7 +524,9 @@ const services = async () => {
   ]
   await $`docker compose -f ${payloadDir}/test/docker-compose.yml -f ${compatDir}/services.yml up -d --wait --quiet-pull ${names}`
   await fetch('http://localhost:4566/payload-bucket', { method: 'PUT' })
-  await fetch('http://localhost:4443/storage/v1/b?project=test', { body: '{"name":"payload-bucket"}', method: 'POST' })
+  for (const name of ['gcs-upload-sessions', 'payload-bucket']) {
+    await fetch('http://localhost:4443/storage/v1/b?project=test', { body: JSON.stringify({ name }), method: 'POST' })
+  }
 }
 
 const commands: Record<string, () => Promise<void>> = {

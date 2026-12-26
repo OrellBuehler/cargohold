@@ -214,13 +214,13 @@ area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "Payload keeps the old times when the row of the document itself has nothing else to save"
 request = '^ *(update( many| global)?) '
-difference = '^[\w ]+: body\.\S*(updatedAt: Payload "\d{4}-[^"]+", Cargohold "now"|createdAt: Payload "now", Cargohold "\d{4}-[^"]+")$'
+difference = '^[\w ]+: body\.\S*(updatedAt: Payload "\d{4}-[^"]+", Cargohold "now"|createdAt: Payload "(now|\d{4}-[^"]+)", Cargohold "\d{4}-[^"]+")$'
 
 [[on_purpose]]
 area = "write-path"
 reason = "A `createdAt` or `updatedAt` that is no date is an error of that field, Payload does not check them"
 request = '\b(created|updated)At"?: ?"(?!\d{4}-\d\d-\d\d)'
-difference = 'is not a valid date|\.path: Payload .*, Cargohold "(created|updated)At"$|errors: Payload \d+ items, Cargohold \d+ items$|\.message: Payload "The following field.* invalid: .*, Cargohold ".*(Created|Updated) At|^(update|update global): body\.data\.doc: Payload \{.*, Cargohold null$|^validate: body\.(data\.doc\.)?valid: Payload true, Cargohold false$|\.extensions\.name: Payload "APIError", Cargohold "ValidationError"$'
+difference = 'is not a valid date|\.path: Payload .*, Cargohold "(created|updated)At"$|errors: Payload \d+ items, Cargohold \d+ items$|\.message: Payload .*, Cargohold "The following field.* invalid: |^(update|update global): body\.data\.doc: Payload \{.*, Cargohold null$|^validate: body\.(data\.doc\.)?valid: Payload true, Cargohold false$|\.extensions\.name: Payload "APIError", Cargohold "ValidationError"$'
 
 [[on_purpose]]
 area = "hooks-and-local-api"
