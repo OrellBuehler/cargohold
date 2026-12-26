@@ -87,9 +87,14 @@ export class Server {
       [app, '--port', '0', '--dir', path.dirname(configPath), '--stop-with-stdin'],
       {
         env: { ...environment(), ...changes },
-        stdio: ['pipe', 'pipe', 'inherit'],
+        stdio: ['pipe', 'pipe', 'pipe'],
       },
     )
+    let said = ''
+    child.stderr!.on('data', (text) => {
+      process.stderr.write(text)
+      said = `${said}${text}`.slice(-1000)
+    })
 
     const url = await new Promise<URL>((resolve, reject) => {
       const lines = readline.createInterface({ input: child.stdout! })
@@ -101,11 +106,13 @@ export class Server {
         clearTimeout(timer)
         reject(error)
       })
-      child.once('exit', (code) => {
+      child.once('close', (code) => {
         clearTimeout(timer)
         reject(
           new Error(
-            code === 3 ? `${app} is not ported to Rust yet` : `${app} stopped with exit code ${code}`,
+            code === 3
+              ? `${app} is not ported to Rust yet`
+              : `${app} stopped with exit code ${code}: ${said.trim().split('\n').at(-1)}`,
           ),
         )
       })

@@ -200,8 +200,13 @@ fn with_database(app: App, url: String) -> Config {
     }
 }
 
+fn drops_database() -> bool {
+    env::var("PAYLOAD_DROP_DATABASE").is_ok_and(|value| value == "true")
+}
+
 fn mongo(url: String) -> MongoDb {
-    mongodb(url).ensure_indexes(true)
+    // Indexes of the previous app can be in the way until the database is dropped
+    mongodb(url).ensure_indexes(!drops_database())
 }
 
 fn on(app: App, database: impl DatabaseAdapter + Clone + 'static) -> Config {
@@ -211,9 +216,8 @@ fn on(app: App, database: impl DatabaseAdapter + Clone + 'static) -> Config {
 async fn serve_app(options: &Options, app: App) -> Result<()> {
     log_to_stderr();
     let started = Instant::now();
-    let variable = |name: &str| env::var(name).unwrap_or_default();
     let url = env::var("DATABASE_URL").map_err(|_| Error::internal("DATABASE_URL is not set"))?;
-    let mode = match variable("PAYLOAD_DROP_DATABASE") == "true" {
+    let mode = match drops_database() {
         true => Start::Development(PushSchema {
             drop_database: true,
             ..PushSchema::default()
