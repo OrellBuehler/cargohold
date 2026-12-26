@@ -134,8 +134,8 @@ async fn set_title(
     options_slug: String,
     args: BeforeChangeArgs,
 ) -> Result<Option<Document>> {
-    let options = items_of(args.data.prop("options"));
-    if options.is_empty() {
+    let options = args.data.prop("options");
+    if options.length().unwrap_or_default() == 0 {
         return Ok(None);
     }
     let cms = &args.req.cms;
@@ -145,7 +145,7 @@ async fn set_title(
         .select(Select::include(["title", "variantTypes"]));
     let product = cms.find_by_id(product).await?;
     let mut titles = vec![product.prop("title").string()];
-    for option in options {
+    for option in items_of(options) {
         let option = FindById::new(options_slug.as_str(), option.to_id())
             .depth(0)
             .override_access(true)
@@ -164,8 +164,8 @@ async fn set_title(
 
 async fn validate_options(products_slug: String, args: ValidateArgs) -> Result<Validity> {
     let invalid = |key: &str| Ok(Validity::Invalid(args.req.t(&format!("ecommerce:{key}"))));
-    let values = args.value.list().map(Vec::as_slice).unwrap_or_default();
-    if values.is_empty() {
+    let count = args.value.length().unwrap_or_default();
+    if count == 0 {
         return invalid("variantOptionsRequired");
     }
     let product = args.data.prop("product");
@@ -191,13 +191,12 @@ async fn validate_options(products_slug: String, args: ValidateArgs) -> Result<V
         .user(args.req.user.clone());
     let product = args.req.cms.find_by_id(product).await?;
     let types = product.prop("variantTypes").list().map_or(0, Vec::len);
-    if values.len() < types {
+    if count < types {
         return invalid("variantOptionsRequiredAll");
     }
     let is_same = |variant: &cargohold_contracts::Value| {
         let options = items_of(variant.prop("options"));
-        let is_chosen = |option| values.iter().any(|value| value.is(option));
-        options.len() == values.len() && options.iter().all(is_chosen)
+        options.len() == count && options.iter().all(|option| args.value.includes(option))
     };
     let variants = items_of(product.prop("variants").prop("docs"));
     if variants.iter().any(is_same) {

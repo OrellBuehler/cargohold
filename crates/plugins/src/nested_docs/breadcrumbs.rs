@@ -100,6 +100,8 @@ pub(super) async fn populate_breadcrumbs(
             },
             (None, None) => Some(String::new()),
         };
+        let is_saved = args.doc.contains_key("id");
+        let label = label.map(Value::from).or(is_saved.then_some(Value::Null));
         let url = options.generate_url.as_ref();
         let url = url.and_then(|generate| generate.call(args.clone()));
         row.cloned()
