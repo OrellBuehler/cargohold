@@ -698,6 +698,7 @@ impl<'a> Translator<'_, 'a> {
         };
         inner.is_in_callback = false;
         inner.request = None;
+        inner.is_entry = false;
         inner.lent.clear();
         inner.given.clear();
         inner.functions = self.functions.clone();

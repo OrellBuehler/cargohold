@@ -1,8 +1,8 @@
 use oxc::{
     ast::ast::{
-        BindingPattern, CallExpression, Expression, ForInStatement, ForOfStatement, ForStatement,
-        ForStatementInit, ForStatementLeft, LabelIdentifier, LabeledStatement,
-        SimpleAssignmentTarget, Statement, SwitchStatement, UpdateOperator,
+        BindingIdentifier, BindingPattern, CallExpression, Expression, ForInStatement,
+        ForOfStatement, ForStatement, ForStatementInit, ForStatementLeft, LabelIdentifier,
+        LabeledStatement, SimpleAssignmentTarget, Statement, SwitchStatement, UpdateOperator,
     },
     syntax::operator::{AssignmentOperator, BinaryOperator},
 };
@@ -501,6 +501,11 @@ impl<'a> Translator<'_, 'a> {
             return stop("takes a result apart");
         };
         let start = self.value(start)?;
+        if let (Some(start), Body::Value(text)) = (start.constant.as_str(), source.body)
+            && is_text(text)
+        {
+            return self.reduced_text(list, (result, items), start, text);
+        }
         let start = self.json_option(&start, false)?;
         let name = self.name(result.name.as_str());
         self.variables.insert(name.clone());
@@ -523,6 +528,32 @@ impl<'a> Translator<'_, 'a> {
         Ok(Term::new(
             format!("run(|| {{\nlet {name}: Option<Value> = {start};\n{code}\n{name}\n}})"),
             Kind::Owned,
+        ))
+    }
+
+    fn reduced_text(
+        &mut self,
+        list: &Term,
+        (result, items): (&BindingIdentifier<'a>, &[&'a BindingPattern<'a>]),
+        start: &str,
+        text: &Expression<'a>,
+    ) -> Result<Term> {
+        let name = self.name(result.name.as_str());
+        let local = Local::Term(Term::place(&*name, Kind::Text));
+        self.locals.insert(result.symbol_id(), local);
+        let throws = std::mem::replace(&mut self.mode.throws, false);
+        let code = self.each(list, items, |own, _| {
+            let text = own.value(text)?;
+            Ok(format!("{name} = {};", own.string(&text)?))
+        });
+        self.mode.throws = throws;
+        let start = match start.is_empty() {
+            true => "String::new()".into(),
+            false => format!("{}.to_string()", quote(start)),
+        };
+        Ok(Term::new(
+            format!("{{\nlet mut {name} = {start};\n{}\n{name}\n}}", code?),
+            Kind::Text,
         ))
     }
 
@@ -761,4 +792,12 @@ fn name_of<'e>(pattern: Option<&'e BindingPattern<'_>>, default: &'e str) -> &'e
 fn is_empty_list(expression: &Expression<'_>) -> bool {
     matches!(expression.get_inner_expression(),
         Expression::ArrayExpression(array) if array.elements.is_empty())
+}
+
+fn is_text(expression: &Expression<'_>) -> bool {
+    match expression.get_inner_expression() {
+        Expression::TemplateLiteral(_) => true,
+        Expression::BinaryExpression(binary) => binary.operator == BinaryOperator::Addition,
+        _ => false,
+    }
 }

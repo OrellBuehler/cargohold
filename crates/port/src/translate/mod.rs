@@ -228,6 +228,7 @@ struct Translator<'t, 'a> {
     functions: BTreeMap<functions::Key, Function>,
     root: &'static str,
     request: Option<String>,
+    is_entry: bool,
     names: HashSet<String>,
     lent: HashSet<String>,
     given: HashMap<String, Given>,
@@ -416,6 +417,7 @@ pub fn translate(
             let mut translator = Translator {
                 environment,
                 request: request_in(&parameters),
+                is_entry: true,
                 ..Translator::new(
                     project,
                     graph,
@@ -437,6 +439,13 @@ pub fn translate(
         match attempt {
             Ok(mut translation) => {
                 translation.body = finished(&translation.body);
+                let block = translation.body.strip_prefix("{\n");
+                if let Some(block) = block.and_then(|block| block.strip_suffix("\n}"))
+                    && is_whole(block)
+                {
+                    translation.body = block.into();
+                    translation.is_expression = false;
+                }
                 for helper in &mut translation.helpers {
                     helper.body = finished(&helper.body);
                 }
@@ -525,7 +534,9 @@ fn attempts(
                     mode.reserved.insert(name.into());
                     continue;
                 }
-                match changed_later(&translation.body) {
+                let copied =
+                    changed_later(&translation.body).or_else(|| moved_early(&translation.body));
+                match copied {
                     Some(name) if mode.copied.insert(name.clone()) => {}
                     _ => return Ok(translation),
                 }
@@ -576,6 +587,18 @@ fn changed_later(code: &str) -> Option<String> {
             && !name.contains([':', ' ']);
         let last = places(rest, name).last()?;
         (is_place && loops::is_changed_in(&rest[..last], root)).then(|| name.to_string())
+    })
+}
+
+fn moved_early(code: &str) -> Option<String> {
+    code.match_indices(" = args.").find_map(|(at, _)| {
+        let value = &code[at + 3..];
+        let is_name = |letter: char| letter.is_alphanumeric() || letter == '_';
+        let end = value["args.".len()..].find(|letter| !is_name(letter))? + "args.".len();
+        let (place, rest) = value.split_at(end);
+        let is_moved = rest.trim_start().starts_with(".with");
+        let later = &rest[statement_end(rest)..];
+        (is_moved && places(later, place).next().is_some()).then(|| place.to_string())
     })
 }
 
@@ -733,6 +756,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             functions: BTreeMap::new(),
             root,
             request: None,
+            is_entry: false,
             names: mode.names(root),
             lent: HashSet::new(),
             given: HashMap::new(),
@@ -993,6 +1017,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             functions: self.functions.clone(),
             root: self.root,
             request: self.request.clone(),
+            is_entry: self.is_entry,
             names: self.names.clone(),
             lent: self.names.clone(),
             given: self.given.clone(),

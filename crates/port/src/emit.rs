@@ -26,7 +26,7 @@ use crate::{
     shapes::{
         self, BLOCK_SHAPE, COLLECTION_SHAPE, CONFIG, DB_NAME, DEFAULT_VALUE, FIELD, FILTER_BLOCKS,
         FILTER_OPTIONS, FILTER_SELECT, GLOBAL_SHAPE, JSON_SCHEMA, JSON_SCHEMA_OPTIONS, Kind, LABEL,
-        PLUGIN, Prop, SHARP, SHARP_COLLECTION, Shape, Signature, TIMEZONE, UPLOAD_TRANSFORMER,
+        Prop, SHARP, SHARP_COLLECTION, Shape, Signature, TIMEZONE, UPLOAD_TRANSFORMER,
         WITH_METADATA,
     },
     translate::{Constant, Helper, constants, mentions, replaced, translate},
@@ -162,6 +162,7 @@ pub struct Counts {
 mod adapters;
 mod editor;
 mod environment;
+mod plugins;
 
 use environment::{Given, Step};
 
@@ -527,6 +528,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             out.push(')');
         };
         match prop.kind {
+            Kind::Changes(change) => self.change(scope, change, item, (parent, prop, path), out),
             Kind::Skip => {}
             Kind::Editor if item.is_null() => {}
             Kind::WithMetadata if self.graph.is_function(item) => {
@@ -1206,6 +1208,12 @@ impl<'e, 'a> Emitter<'e, 'a> {
 
     fn field(&mut self, scope: &Scope, value: &'e Value) -> Option<Expr> {
         self.counts.fields += 1;
+        if let Some(text) = self.package_field(scope, value) {
+            return Some(Expr {
+                text,
+                is_exact: false,
+            });
+        }
         let kind = self.graph.text(value, "type").unwrap_or("tab");
         let name = self.graph.text(value, "name");
         let label = self
@@ -1380,25 +1388,6 @@ impl<'e, 'a> Emitter<'e, 'a> {
         text
     }
 
-    fn plugin(
-        &mut self,
-        scope: &Scope,
-        item: &'e Value,
-        list: &'e Value,
-        path: &str,
-    ) -> Option<String> {
-        if let Item::Node(_, node) = self.graph.item(item)
-            && let NodeKind::Function { .. } = node.kind
-            && node.site.is_some()
-            && node.call.is_none()
-        {
-            let plugin = self.function(scope, "plugin", &PLUGIN, item)?;
-            return Some(format!("Plugin::new({plugin})"));
-        }
-        self.leave_value(scope, item, list, path, "is not ported");
-        None
-    }
-
     fn fits(&self, kind: &Kind, value: &Value) -> bool {
         let is_object = || self.graph.object(value).is_some();
         let is_function = || self.graph.is_function(value);
@@ -1446,7 +1435,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                     || value == &Value::Bool(false)
                     || self.graph.text(value, "path").is_some()
             }
-            Kind::Components => is_array(),
+            Kind::Components => is_array() || value.is_string(),
             Kind::Sort => {
                 value.is_string()
                     || self
@@ -1477,6 +1466,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Kind::Json
             | Kind::DefaultValue
             | Kind::Block
+            | Kind::Changes(_)
             | Kind::Collection
             | Kind::Each(_)
             | Kind::Editor
@@ -1713,6 +1703,9 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 let singular = label(self, "singular");
                 let plural = label(self, "plural");
                 format!("Labels::new({singular}, {plural})")
+            }
+            Kind::Components if value.is_string() => {
+                format!("vec![{}.into()]", quote(value.as_str()?))
             }
             Kind::Components => {
                 let mut texts = Vec::new();
@@ -2430,6 +2423,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             && let Some(site) = self.project.function(file, export)
         {
             let node = Node {
+                changes: None,
                 kind: NodeKind::Function {
                     name: export.into(),
                     source: None,

@@ -15,6 +15,7 @@ pub enum Output {
     Condition,
     Date,
     Document,
+    Emails,
     DefaultOperation,
     DefaultResult,
     FieldValue,
@@ -55,6 +56,7 @@ impl Output {
             "TaskOutput" => &[Self::Task],
             "Value" => &[Self::Value],
             "Vec<SelectOption>" => &[Self::Options],
+            "Emails" => &[Self::Emails],
             "()" => &[Self::Unit],
             _ => &[],
         }
@@ -79,6 +81,7 @@ impl Output {
             Self::AccessCondition | Self::Condition => "bool",
             Self::Date => "f64",
             Self::Document => "Option<Document>",
+            Self::Emails => "Vec<EmailMessage>",
             Self::DefaultOperation => "Option<OperationArgs>",
             Self::DefaultResult => "Option<OperationResult>",
             Self::FieldValue => "Option<Value>",
@@ -152,7 +155,7 @@ impl<'a> Translator<'_, 'a> {
             Output::Next | Output::Unit => "()",
             Output::Validity => "Validity::Valid",
             Output::Value => "Value::Null",
-            Output::Date | Output::Options | Output::Response | Output::String => {
+            Output::Date | Output::Emails | Output::Options | Output::Response | Output::String => {
                 return stop("may return nothing");
             }
         }))
@@ -386,8 +389,14 @@ impl<'a> Translator<'_, 'a> {
                 Kind::Entry | Kind::Json | Kind::Owned | Kind::Scalar | Kind::Header | Kind::Item,
             ) => format!("{code}.string()"),
             (Output::String, Kind::Text) => self.string(term)?,
+            (
+                Output::String,
+                Kind::Entry | Kind::Item | Kind::Json | Kind::Owned | Kind::Scalar,
+            ) if self.is_entry => format!("{code}.to_text()"),
             (Output::Headers, Kind::Headers) => code.clone(),
             (Output::Options, _) => format!("list_of({})", self.by_reference(term)?),
+            (Output::Emails, _) if code == "args.emails.listed()" => "args.emails".into(),
+            (Output::Emails, _) => format!("emails_of({})", self.by_reference(term)?),
             (Output::Slugs, _) => format!("Some(list_of({}))", self.by_reference(term)?),
             (Output::Unit, _) => return stop("returns a value"),
             _ => return stop("returns a value of an unclear type"),
@@ -395,8 +404,11 @@ impl<'a> Translator<'_, 'a> {
         Ok(self.leaf(code))
     }
 
-    fn string(&mut self, term: &Term) -> Result<String> {
-        match term.code.starts_with("format!") || term.code.contains(".t(") {
+    pub fn string(&mut self, term: &Term) -> Result<String> {
+        let is_owned = ["format!", "{\n"]
+            .iter()
+            .any(|start| term.code.starts_with(start));
+        match is_owned || term.code.contains(".t(") {
             true => Ok(term.code.clone()),
             false => self.text(term),
         }

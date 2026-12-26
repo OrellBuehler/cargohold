@@ -1,3 +1,7 @@
+mod plugins;
+
+pub use plugins::{OfficialPlugin, PLUGIN_NAMES, PLUGINS, PRIORITY};
+
 pub struct Prop {
     pub key: &'static str,
     pub setter: &'static str,
@@ -45,9 +49,19 @@ const fn synchronous(
 }
 
 #[derive(Clone, Copy)]
+pub enum Change {
+    Blocks,
+    Collection(&'static str),
+    Fields(&'static str),
+    Priorities,
+    Select,
+}
+
+#[derive(Clone, Copy)]
 pub enum Kind {
     Block,
     Bool,
+    Changes(Change),
     Collection,
     Component,
     Components,
@@ -250,7 +264,7 @@ static BREAKPOINT: Shape = Shape {
     ],
 };
 
-static COLLECTION_ADMIN: Shape = Shape {
+pub static COLLECTION_ADMIN: Shape = Shape {
     name: "CollectionAdmin",
     new: &[],
     props: &[

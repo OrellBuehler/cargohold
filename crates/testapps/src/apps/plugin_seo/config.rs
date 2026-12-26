@@ -1,7 +1,7 @@
 use cargohold::{
-    Config, Field, FindById, I18nOptions, LocalApi, Localization, Result, TypescriptConfig,
-    document,
-    js::{Js, Prop},
+    Component, Config, Field, FieldBuilder, FieldComponents, FindById, I18nOptions, LocalApi,
+    Localization, Result, TextField, TypescriptConfig, document,
+    js::{Js, Prop, change_field},
     languages,
     plugins::seo::{GenerateArgs, SeoOptions, seo_plugin},
     text,
@@ -13,33 +13,55 @@ use crate::apps::plugin_seo::{
 };
 
 async fn generate_title(args: GenerateArgs) -> Result<String> {
-    let title = args.doc.prop("title");
     if args.doc.prop("id").is_truthy() {
-        let find = FindById::new("pages", args.doc.prop("id").to_id())
-            .disable_errors(true)
-            .override_access(true)
-            .trash(true);
-        let stored_page = args.req.cms.find_by_id(find).await?;
-        let title = stored_page.prop("title").truthy_or(title);
-        return Ok(format!("Website.com — {}", title.to_text()));
+        let stored_page = args
+            .req
+            .cms
+            .find_by_id(
+                FindById::new("pages", args.doc.prop("id").to_id())
+                    .disable_errors(true)
+                    .override_access(true)
+                    .trash(true),
+            )
+            .await?;
+        return Ok(format!(
+            "Website.com — {}",
+            stored_page
+                .prop("title")
+                .truthy_or(args.doc.prop("title"))
+                .to_text()
+        ));
     }
-    Ok(format!("Website.com — {}", title.to_text()))
+    Ok(format!(
+        "Website.com — {}",
+        args.doc.prop("title").to_text()
+    ))
 }
 
 fn generate_description(args: GenerateArgs) -> String {
-    let excerpt = args.doc.prop("excerpt");
-    excerpt.truthy_or("generated description").to_text()
+    args.doc
+        .prop("excerpt")
+        .truthy_or("generated description")
+        .to_text()
 }
 
-fn fields(mut fields: Vec<Field>) -> Vec<Field> {
-    for field in &mut fields {
-        if field.name() == Some("title") {
-            let components = &mut field.admin.components;
-            components.after_input = vec!["/components/AfterInput.js#AfterInput".into()];
-            components.before_input = vec!["/components/BeforeInput.js#BeforeInput".into()];
-            field.required = true;
-        }
-    }
+fn seo_fields(mut fields: Vec<Field>) -> Vec<Field> {
+    change_field(
+        &mut fields,
+        "title",
+        |mut field: FieldBuilder<TextField>| {
+            field.base.admin = field.base.admin.components(FieldComponents {
+                field: Some(Component::with_props(
+                    "@payloadcms/plugin-seo/client#MetaTitleComponent",
+                    document! { "hasGenerateTitleFn": true },
+                )),
+                after_input: vec!["/components/AfterInput.js#AfterInput".into()],
+                before_input: vec!["/components/BeforeInput.js#BeforeInput".into()],
+                ..FieldComponents::default()
+            });
+            field.required()
+        },
+    );
     fields.push(text("ogTitle").label("og:title").into());
     fields
 }
@@ -66,7 +88,7 @@ pub fn config(config: Config) -> Config {
         .plugin(seo_plugin(
             SeoOptions::new()
                 .collections(["pages"])
-                .fields(fields)
+                .fields(seo_fields)
                 .generate_description(generate_description)
                 .generate_image(|_| "generated-image")
                 .generate_title(generate_title)

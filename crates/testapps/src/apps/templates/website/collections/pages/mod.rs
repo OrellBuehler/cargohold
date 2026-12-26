@@ -86,7 +86,22 @@ pub fn pages() -> Collection {
                             .admin(FieldAdmin::new().init_collapsed(true)),
                     ),
                 )
-                .tab(meta()),
+                .tab(
+                    tab("meta")
+                        .label("SEO")
+                        .field(overview_field(document! {
+                            "titlePath": "meta.title",
+                            "descriptionPath": "meta.description",
+                            "imagePath": "meta.image",
+                        }))
+                        .field(meta_title_field(true))
+                        .field(meta_image_field("media", false))
+                        .field(meta_description_field(false))
+                        .field(preview_field(document! {
+                            "titlePath": "meta.title",
+                            "descriptionPath": "meta.description",
+                        })),
+                ),
         )
         .field(date("publishedAt").admin(FieldAdmin::new().position(Position::Sidebar)))
         .field(slug("slug").use_as_slug("title"))

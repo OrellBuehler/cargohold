@@ -11,6 +11,9 @@
   "access/admin_or_self.rs": {
     "admin_or_self": "bdfaa7e6"
   },
+  "access/is_admin.rs": {
+    "is_admin": "ee4b320b"
+  },
   "access/mod.rs": {},
   "blocks/archive_block/config.rs": {
     "archive": "47b6c01d"
@@ -59,8 +62,7 @@
     "revalidate_page": "0aa7552e"
   },
   "collections/pages/mod.rs": {
-    "meta": "1dcdd7bb",
-    "pages": "67831fa6",
+    "pages": "0a0a4b0b",
     "pages_frontend_url": "104f2e42",
     "published_on_before_change": "1a6e5421"
   },
@@ -83,7 +85,12 @@
   },
   "globals/mod.rs": {},
   "payload_config.rs": {
-    "config": "5c896d95"
+    "config": "6167ddae"
+  },
+  "plugins.rs": {
+    "form_submissions_overrides": "5e589006",
+    "forms_overrides": "f4430cbf",
+    "generate_title": "4a115df6"
   },
   "utilities/generate_preview_path.rs": {
     "collection_prefix_map": "ebb7b819",

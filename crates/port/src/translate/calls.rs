@@ -51,6 +51,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             functions: self.functions.clone(),
             root: self.root,
             request: self.request.clone(),
+            is_entry: self.is_entry,
             names: self.names.clone(),
             lent: self.names.clone(),
             given: self.given.clone(),

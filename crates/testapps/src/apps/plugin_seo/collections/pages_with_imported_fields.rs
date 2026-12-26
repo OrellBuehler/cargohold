@@ -1,87 +1,12 @@
 use cargohold::{
-    Collection, CollectionAdmin, CollectionVersions, Component, Field, FieldAdmin, FieldComponents,
-    Labels, Position, UrlArgs, document, group,
+    Collection, CollectionAdmin, CollectionVersions, FieldAdmin, Labels, Position, UrlArgs,
+    document, group,
     js::{Js, Prop},
-    tab, tabs, text, textarea, ui, unnamed_tab, upload,
+    plugins::seo::{
+        meta_description_field, meta_image_field, meta_title_field, overview_field, preview_field,
+    },
+    tab, tabs, text, unnamed_tab,
 };
-
-fn tabs_field() -> Field {
-    tabs()
-        .tab(
-            unnamed_tab("General")
-                .field(text("excerpt").label("Excerpt"))
-                .field(
-                    text("slug")
-                        .required()
-                        .admin(FieldAdmin::new().position(Position::Sidebar)),
-                ),
-        )
-        .tab(
-            tab("metaAndSEO")
-                .label("Meta")
-                .field(
-                    text("title")
-                        .admin(FieldAdmin::new().components(FieldComponents {
-                            field: Some(Component::with_props(
-                                "@payloadcms/plugin-seo/client#MetaTitleComponent",
-                                document! { "hasGenerateTitleFn": true },
-                            )),
-                            ..FieldComponents::default()
-                        }))
-                        .localized()
-                        .required(),
-                )
-                .field(
-                    ui("preview")
-                        .admin(FieldAdmin::new().components(FieldComponents {
-                            field: Some(Component::with_props(
-                                "@payloadcms/plugin-seo/client#PreviewComponent",
-                                document! {
-                                    "descriptionPath": "metaAndSEO.innerMeta.description",
-                                    "titlePath": "metaAndSEO.title",
-                                },
-                            )),
-                            ..FieldComponents::default()
-                        }))
-                        .label("Preview"),
-                )
-                .field(
-                    group("innerMeta").field(
-                        textarea("description")
-                            .admin(FieldAdmin::new().components(FieldComponents {
-                                field: Some(Component::with_props(
-                                    "@payloadcms/plugin-seo/client#MetaDescriptionComponent",
-                                    document! { "hasGenerateDescriptionFn": true },
-                                )),
-                                ..FieldComponents::default()
-                            }))
-                            .localized(),
-                    ),
-                )
-                .field(
-                    group("innerMedia").field(
-                        upload("image", "media")
-                            .admin(
-                                FieldAdmin::new()
-                                    .components(FieldComponents {
-                                        field: Some(Component::with_props(
-                                            "@payloadcms/plugin-seo/client#MetaImageComponent",
-                                            document! { "hasGenerateImageFn": true },
-                                        )),
-                                        ..FieldComponents::default()
-                                    })
-                                    .description(
-                                        "Maximum upload file size: 12MB. Recommended file size for images \
-        is <500KB.",
-                                    ),
-                            )
-                            .label("Meta Image")
-                            .localized(),
-                    ),
-                ),
-        )
-        .into()
-}
 
 pub fn pages_with_imported_fields() -> Collection {
     Collection::new("pagesWithImportedFields")
@@ -99,20 +24,32 @@ pub fn pages_with_imported_fields() -> Collection {
         .admin(CollectionAdmin::new().use_as_title("title"))
         .versions(CollectionVersions::new().drafts(true))
         .field(text("title").label("Title").required())
+        .field(overview_field(document! {
+            "titlePath": "metaAndSEO.title",
+            "descriptionPath": "metaAndSEO.innerMeta.description",
+            "imagePath": "metaAndSEO.innerMedia.image",
+        }))
         .field(
-            ui("overview")
-                .admin(FieldAdmin::new().components(FieldComponents {
-                    field: Some(Component::with_props(
-                        "@payloadcms/plugin-seo/client#OverviewComponent",
-                        document! {
-                            "descriptionPath": "metaAndSEO.innerMeta.description",
-                            "imagePath": "metaAndSEO.innerMedia.image",
+            tabs()
+                .tab(
+                    unnamed_tab("General")
+                        .field(text("excerpt").label("Excerpt"))
+                        .field(
+                            text("slug")
+                                .required()
+                                .admin(FieldAdmin::new().position(Position::Sidebar)),
+                        ),
+                )
+                .tab(
+                    tab("metaAndSEO")
+                        .label("Meta")
+                        .field(meta_title_field(true).required())
+                        .field(preview_field(document! {
                             "titlePath": "metaAndSEO.title",
-                        },
-                    )),
-                    ..FieldComponents::default()
-                }))
-                .label("Overview"),
+                            "descriptionPath": "metaAndSEO.innerMeta.description",
+                        }))
+                        .field(group("innerMeta").field(meta_description_field(true)))
+                        .field(group("innerMedia").field(meta_image_field("media", true))),
+                ),
         )
-        .field(tabs_field())
 }

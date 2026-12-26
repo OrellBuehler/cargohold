@@ -1,7 +1,8 @@
 use cargohold::{
     AccessArgs, Collection, Config, Document, FieldAdmin, FieldHookArgs, FieldOperation,
-    Localization, Position, TypescriptConfig, checkbox,
+    Localization, Position, TypescriptConfig, Value, checkbox,
     js::{Assign, Js, Prop, random_uuid},
+    json,
     plugins::search::{BeforeSyncArgs, Priority, SearchOptions, SkipSyncArgs, search_plugin},
     text, textarea,
 };
@@ -30,11 +31,28 @@ fn filtered_locales() -> Collection {
 fn search_overrides(collection: Collection) -> Collection {
     collection
         .delete_access(|args: AccessArgs| args.req.user.prop("email").is("dev@payloadcms.com"))
-        .field(text("id").before_change(|args: FieldHookArgs| {
-            (args.operation == Some(FieldOperation::Create)).then(|| random_uuid().into())
-        }))
+        .field(text("id").before_change(id_before_change))
         .field(textarea("excerpt").admin(FieldAdmin::new().position(Position::Sidebar)))
         .field(text("slug").localized())
+}
+
+fn id_before_change(args: FieldHookArgs) -> Option<Value> {
+    if args.operation == Some(FieldOperation::Create) {
+        return Some(Value::from(random_uuid()));
+    }
+    None
+}
+
+fn skip_sync(args: SkipSyncArgs) -> bool {
+    if args.collection_slug == "filtered-locales" && args.doc.prop("syncEnglishOnly").is_truthy() {
+        return !args.locale.is("en");
+    }
+    false
+}
+
+fn secondary_search_overrides(mut collection: Collection) -> Collection {
+    collection.slug = "secondary-search".into();
+    collection.field(text("slug").localized())
 }
 
 pub fn config(config: Config) -> Config {
@@ -51,11 +69,16 @@ pub fn config(config: Config) -> Config {
         .plugin(search_plugin(
             SearchOptions::new()
                 .before_sync(|args: BeforeSyncArgs| {
-                    let doc = &args.original_doc;
-                    let excerpt = doc.prop("excerpt");
-                    args.search_doc
-                        .with("slug", doc.prop("slug"))
-                        .with("excerpt", excerpt.truthy_or("This is a fallback excerpt"))
+                    Some(
+                        args.search_doc
+                            .with("slug", args.original_doc.prop("slug"))
+                            .with(
+                                "excerpt",
+                                args.original_doc
+                                    .prop("excerpt")
+                                    .truthy_or("This is a fallback excerpt"),
+                            ),
+                    )
                 })
                 .collections([
                     "pages",
@@ -68,32 +91,30 @@ pub fn config(config: Config) -> Config {
                 .default_priority(
                     "posts",
                     Priority::function(|doc: Document| {
-                        match doc.prop("title").is("Hello, world!") {
-                            true => 30,
-                            false => 20,
+                        if doc.prop("title").is("Hello, world!") {
+                            json!(30)
+                        } else {
+                            json!(20)
                         }
                     }),
                 )
                 .search_overrides(search_overrides)
-                .skip_sync(|args: SkipSyncArgs| {
-                    args.collection_slug == "filtered-locales"
-                        && args.doc.prop("syncEnglishOnly").is_truthy()
-                        && !args.locale.is("en")
-                }),
+                .skip_sync(skip_sync),
         ))
         .plugin(search_plugin(
             SearchOptions::new()
                 .before_sync(|args: BeforeSyncArgs| {
-                    let title = args.original_doc.prop("title").to_text();
-                    args.search_doc
-                        .with("slug", args.original_doc.prop("slug"))
-                        .with("title", format!("Secondary: {title}"))
+                    Some(
+                        args.search_doc
+                            .with("slug", args.original_doc.prop("slug"))
+                            .with(
+                                "title",
+                                format!("Secondary: {}", args.original_doc.prop("title").to_text()),
+                            ),
+                    )
                 })
                 .collections(["pages", "posts"])
-                .search_overrides(|mut collection| {
-                    collection.slug = "secondary-search".into();
-                    collection.field(text("slug").localized())
-                }),
+                .search_overrides(secondary_search_overrides),
         ))
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
 }

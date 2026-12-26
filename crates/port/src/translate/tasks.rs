@@ -169,6 +169,7 @@ impl<'a> Translator<'_, 'a> {
             functions: self.functions.clone(),
             root: self.root,
             request: None,
+            is_entry: false,
             names: HashSet::new(),
             lent: HashSet::new(),
             given: self.given.clone(),

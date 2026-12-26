@@ -6,9 +6,20 @@ use cargohold::{
 
 use crate::apps::plugin_nested_docs::collections::{categories, pages, users};
 
-fn url(args: &BreadcrumbArgs, name: &str) -> String {
-    let parts = args.docs.iter().map(|doc| doc.prop(name).to_text());
-    parts.map(|part| format!("/{part}")).collect()
+fn generate_url(args: BreadcrumbArgs) -> String {
+    let mut url = String::new();
+    for doc in &args.docs {
+        url = format!("{}/{}", url, doc.prop("slug").to_text());
+    }
+    url
+}
+
+fn generate_url_2(args: BreadcrumbArgs) -> String {
+    let mut url = String::new();
+    for doc in &args.docs {
+        url = format!("{}/{}", url, doc.prop("name").to_text());
+    }
+    url
 }
 
 pub fn config(config: Config) -> Config {
@@ -22,15 +33,15 @@ pub fn config(config: Config) -> Config {
         .plugin(nested_docs_plugin(
             NestedDocsOptions::new()
                 .collections(["pages"])
-                .generate_label(|args| args.doc.prop("title").to_text())
-                .generate_url(|args| url(&args, "slug")),
+                .generate_label(|args: BreadcrumbArgs| args.doc.prop("title").to_text())
+                .generate_url(generate_url),
         ))
         .plugin(nested_docs_plugin(
             NestedDocsOptions::new()
                 .breadcrumbs_field_slug("categorization")
                 .collections(["categories"])
-                .generate_label(|args| args.doc.prop("name").to_text())
-                .generate_url(|args| url(&args, "name"))
+                .generate_label(|args: BreadcrumbArgs| args.doc.prop("name").to_text())
+                .generate_url(generate_url_2)
                 .parent_field_slug("owner"),
         ))
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))

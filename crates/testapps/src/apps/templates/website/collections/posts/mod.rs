@@ -136,7 +136,22 @@ pub fn posts() -> Collection {
                                 .has_many(true),
                         ),
                 )
-                .tab(meta()),
+                .tab(
+                    tab("meta")
+                        .label("SEO")
+                        .field(overview_field(document! {
+                            "titlePath": "meta.title",
+                            "descriptionPath": "meta.description",
+                            "imagePath": "meta.image",
+                        }))
+                        .field(meta_title_field(true))
+                        .field(meta_image_field("media", false))
+                        .field(meta_description_field(false))
+                        .field(preview_field(document! {
+                            "titlePath": "meta.title",
+                            "descriptionPath": "meta.description",
+                        })),
+                ),
         )
         .field(
             date("publishedAt")

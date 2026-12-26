@@ -73,6 +73,7 @@ pub struct Node {
     pub kind: NodeKind,
     pub site: Option<SiteId>,
     pub call: Option<Call>,
+    pub changes: Option<Value>,
     pub result: Option<Value>,
 }
 

@@ -9,14 +9,14 @@
     "keyboard_fields": "11fdd611",
     "nested_rich_text": "39f87b0b",
     "no_handle": "56f8e7c0",
-    "posts_collection": "e5c6bb63",
+    "posts_collection": "c44f0b29",
     "text_block": "941c6632"
   },
   "a11y/collections/users.rs": {
     "users_collection": "1e902e4b"
   },
   "a11y/config.rs": {
-    "config": "0f2940a4",
+    "config": "98588492",
     "folder_collection": "55d7ca78",
     "media_alt_collection": "724489bd",
     "workflow_menu": "4f81b7cc"
@@ -1386,7 +1386,7 @@
     "restricted": "324b54b0"
   },
   "fields_relationship/collections/updated_externally.rs": {
-    "relationship_updated_externally": "c039b67b"
+    "relationship_updated_externally": "408fa684"
   },
   "fields_relationship/collections/versions.rs": {
     "versions": "10b0e03f"
@@ -2048,12 +2048,12 @@
   },
   "lexical/config.rs": {
     "config": "9c0d0a40",
-    "lexical_fields": "121351ce",
+    "lexical_fields": "86d89029",
     "lexical_fields_fields": "c7a3b508"
   },
   "lexical/config_blockreferences.rs": {
     "config": "01dbb1a1",
-    "lexical_fields": "6f9eeb3e",
+    "lexical_fields": "52a19da9",
     "lexical_fields_fields": "c7a3b508"
   },
   "lexical/globals/mod.rs": {},
@@ -2512,7 +2512,11 @@
     "users": "b5285551"
   },
   "plugin_form_builder/config.rs": {
-    "config": "012abf04"
+    "before_email": "c5e38675",
+    "color_field": "5a0b8090",
+    "config": "2bac871e",
+    "date_form_field": "ca9773f0",
+    "form_submissions_overrides": "eedaca36"
   },
   "plugin_form_builder/mod.rs": {},
   "plugin_import_export/collections/custom_id_pages.rs": {
@@ -2671,7 +2675,9 @@
     "users": "e1b6970c"
   },
   "plugin_nested_docs/config.rs": {
-    "config": "5e118778"
+    "config": "3b21b445",
+    "generate_url": "52d2798f",
+    "generate_url_2": "10e3cb74"
   },
   "plugin_nested_docs/mod.rs": {},
   "plugin_redirects/collections/mod.rs": {},
@@ -2682,7 +2688,7 @@
     "users": "e1b6970c"
   },
   "plugin_redirects/config.rs": {
-    "config": "31eccbe1"
+    "config": "dc967eb4"
   },
   "plugin_redirects/mod.rs": {},
   "plugin_search/collections/mod.rs": {},
@@ -2696,10 +2702,14 @@
     "users": "e1b6970c"
   },
   "plugin_search/config.rs": {
-    "config": "8fab2cd2",
+    "config": "a86779fa",
     "custom_ids_1": "f1cefd92",
     "custom_ids_2": "19f00607",
-    "filtered_locales": "ddacafd8"
+    "filtered_locales": "ddacafd8",
+    "id_before_change": "f2515f69",
+    "search_overrides": "7d9b6afa",
+    "secondary_search_overrides": "d7bf1a16",
+    "skip_sync": "767c0cd8"
   },
   "plugin_search/mod.rs": {},
   "plugin_sentry/collections/mod.rs": {},
@@ -2724,14 +2734,16 @@
     "pages_after_read": "aa70741e"
   },
   "plugin_seo/collections/pages_with_imported_fields.rs": {
-    "pages_with_imported_fields": "e32ccfee",
-    "tabs_field": "026015d2"
+    "pages_with_imported_fields": "1808babf"
   },
   "plugin_seo/collections/users.rs": {
     "users": "fd3b6fe6"
   },
   "plugin_seo/config.rs": {
-    "config": "ca05c2ba"
+    "config": "7bdcbaaa",
+    "generate_description": "390b7b58",
+    "generate_title": "6afa5e08",
+    "seo_fields": "11210e48"
   },
   "plugin_seo/globals/mod.rs": {},
   "plugin_seo/globals/site_settings.rs": {
@@ -3244,7 +3256,7 @@
   },
   "storage_s3/mod.rs": {},
   "storage_s3/search_before_s3_config.rs": {
-    "config": "6b59eefb"
+    "config": "65a70dc5"
   },
   "storage_s3/upload_sessions/collections/images_transformed.rs": {
     "images_transformed": "b5348ebf",

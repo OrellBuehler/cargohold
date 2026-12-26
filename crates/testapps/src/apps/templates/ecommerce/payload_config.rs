@@ -4,6 +4,10 @@ use cargohold::{
     AdminConfig, ConditionArgs, Config, Cors, Dashboard, DashboardLayout, FieldAdmin, I18n, Label,
     Origins, TypescriptConfig, Widget, WidgetInstance, WidgetWidth, document,
     js::{Js, Prop},
+    plugins::{
+        form_builder::{FormBuilderOptions, form_builder_plugin},
+        seo::{SeoOptions, seo_plugin},
+    },
     richtext::{
         bold_feature, indent_feature, italic_feature, lexical, link_feature, ordered_list_feature,
         table_feature, underline_feature, unordered_list_feature,
@@ -14,12 +18,11 @@ use cargohold::{
 use crate::apps::templates::ecommerce::{
     collections::{categories, media, pages, users},
     globals::{footer, header},
+    plugins,
     utilities::get_url,
 };
 
 // Not ported yet: db (mongooseAdapter), src/payload.config.ts:60
-// Not ported yet: plugins (seoPlugin), src/plugins/index.ts:23
-// Not ported yet: plugins (formBuilderPlugin), src/plugins/index.ts:26
 // Not ported yet: plugins (ecommercePlugin), src/plugins/index.ts:71
 pub fn config(config: Config) -> Config {
     config
@@ -103,6 +106,15 @@ pub fn config(config: Config) -> Config {
         )
         .global(header::header())
         .global(footer::footer())
+        .plugin(seo_plugin(
+            SeoOptions::new().generate_title(plugins::generate_title),
+        ))
+        .plugin(form_builder_plugin(
+            FormBuilderOptions::new()
+                .field("payment", false)
+                .form_submission_overrides(plugins::form_submissions_overrides)
+                .form_overrides(plugins::forms_overrides),
+        ))
         .secret(env::var("PAYLOAD_SECRET").unwrap_or_default())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
 }

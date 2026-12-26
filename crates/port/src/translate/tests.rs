@@ -42,6 +42,7 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
     let mut nodes: Vec<Node> = functions
         .iter()
         .map(|(site, name)| Node {
+            changes: None,
             kind: NodeKind::Function {
                 name: name.clone(),
                 source: None,
@@ -54,6 +55,7 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
         })
         .collect();
     nodes.push(Node {
+        changes: None,
         kind: NodeKind::Other {
             name: "RegExp".into(),
             text: r"/\s+/g".into(),

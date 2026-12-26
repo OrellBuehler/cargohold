@@ -10,21 +10,19 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 8 |
 | Fields | 99 |
 | Endpoints | 0 |
-| Functions | 34 of 34 |
+| Functions | 37 of 37 |
 | Others that are written by hand | 0 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 32 of 32 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 34 of 34 |
 
 ## Left to do
 
 - 1 times: has no counterpart yet
-- 3 times: is not ported
+- 1 times: is not ported
 
 ### payload_config
 
 - `db (mongooseAdapter)` has no counterpart yet, `src/payload.config.ts:60`
 - `plugins (ecommercePlugin)` is not ported, `src/plugins/index.ts:71`
-- `plugins (formBuilderPlugin)` is not ported, `src/plugins/index.ts:26`
-- `plugins (seoPlugin)` is not ported, `src/plugins/index.ts:23`
 
 ## Packages
 

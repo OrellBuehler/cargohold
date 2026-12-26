@@ -609,7 +609,8 @@ impl<'a> Translator<'_, 'a> {
                 None if at == 0 && term.kind == Kind::Document => {
                     let is_used = terms[1..]
                         .iter()
-                        .any(|(_, other)| other.code.contains(&term.code));
+                        .any(|(_, other)| other.code.contains(&term.code))
+                        || self.mode.copied.contains(&term.code);
                     code = match is_used {
                         true => format!("{}.clone()", term.code),
                         false => term.code.clone(),

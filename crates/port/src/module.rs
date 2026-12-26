@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use crate::{
     emit::ModuleId,
     rust::{Before, is_keyword, names},
-    shapes::is_richtext,
+    shapes::{PLUGIN_NAMES, is_richtext},
 };
 
 const BUILDERS: &[&str] = &[
@@ -58,8 +58,10 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "addresses",
     "bytes_of",
     "bytes_response",
+    "change_field",
     "commit_transaction",
     "date_text",
+    "emails_of",
     "empty_list",
     "empty_response",
     "encode_uri_component",
@@ -467,6 +469,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
     let mut traits = BTreeSet::new();
     let mut http = BTreeSet::new();
     let mut richtext = BTreeSet::new();
+    let mut plugins: BTreeMap<String, BTreeSet<&str>> = BTreeMap::new();
     let mut uses_env = false;
     let mut uses_duration = false;
     let mut uses_lock = false;
@@ -480,6 +483,16 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
                 .filter(|_| token.before == Before::Dot && token.after == Some('('))
                 .find(|(_, methods)| methods.contains(&name));
             traits.extend(method.map(|(own, _)| *own));
+            continue;
+        }
+        let plugin = PLUGIN_NAMES
+            .iter()
+            .find(|(_, names)| names.contains(&name) && !own.contains(name));
+        if let Some((plugin, _)) = plugin {
+            plugins
+                .entry(format!("cargohold::plugins::{plugin}"))
+                .or_default()
+                .insert(name);
             continue;
         }
         match token.after {
@@ -573,13 +586,19 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
         traits.insert("AssignShared");
     }
     let unaccent = uses_unaccent.then_some("postgres_unaccent");
-    for (package, names) in [
-        ("cargohold", library),
-        ("cargohold::js", traits),
+    let packages = [
         ("cargohold::richtext", richtext),
         ("cargohold::sql", unaccent.into_iter().collect()),
         ("http", http),
-    ] {
+    ];
+    let mut all = vec![("cargohold", library), ("cargohold::js", traits)];
+    all.extend(
+        plugins
+            .iter()
+            .map(|(package, names)| (&**package, names.clone())),
+    );
+    all.extend(packages);
+    for (package, names) in all {
         let names: Vec<&str> = names.into_iter().collect();
         match names.as_slice() {
             [] => {}

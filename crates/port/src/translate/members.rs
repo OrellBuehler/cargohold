@@ -249,6 +249,7 @@ const FIELD_OPERATION: Member = (
 const ID: Member = ("id", ".id", Scalar);
 const DATA: Member = ("data", ".data", Object);
 const OWN_DATA: Member = ("data", ".data", Document);
+const COLLECTION_SLUG: Member = ("collectionSlug", ".collection_slug", Text);
 const COLLECTION: Member = ("collection", ".collection", Fields(&[SLUG]));
 const GLOBAL: Member = ("global", ".global", Fields(&[SLUG]));
 const ENTITY_COLLECTION: Member = (
@@ -395,6 +396,26 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
             ]),
         )]),
         "AfterForgotPasswordArgs" => table(&[("", Fields(&[REQ, CONTEXT, COLLECTION]))]),
+        "BeforeEmailArgs" => table(&[
+            (".emails.listed()", Kind::Item),
+            (".submission", Fields(AFTER_CHANGE)),
+        ]),
+        "BeforeSyncArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                COLLECTION_SLUG,
+                ("originalDoc", ".original_doc", Object),
+                ("payload", ".req.cms", Cms),
+                ("searchDoc", ".search_doc", Document),
+            ]),
+        )]),
+        "BreadcrumbArgs" => table(&[
+            (".docs", Documents),
+            (".doc", Object),
+            (".collection", Fields(&[SLUG])),
+            (".req", Request),
+        ]),
         "BaseFilterArgs" => table(&[(
             "",
             Fields(&[
@@ -443,6 +464,10 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
         "DefaultValueArgs" => {
             table(&[("", Fields(&[REQ, USER, ("locale", ".req.locale", Scalar)]))])
         }
+        "Document" if output == "Value" => Parameters {
+            name: "doc",
+            places: &[("", Object)],
+        },
         "Document" => Parameters {
             name: "doc",
             places: &[("", Fields(&[("doc", "", Object)]))],
@@ -498,7 +523,7 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
             "",
             Fields(&[
                 REQ,
-                ("collectionSlug", ".collection_slug", Text),
+                COLLECTION_SLUG,
                 ("doc", ".doc", Object),
                 ("documentID", ".document_id", Optional),
                 ("mimeType", ".mime_type", Text),
@@ -515,7 +540,7 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
             "",
             Fields(&[
                 REQ,
-                ("collectionSlug", ".collection_slug", Text),
+                COLLECTION_SLUG,
                 ("defaultURL", ".default_url", Text),
                 ("doc", ".doc", Object),
                 ("viewType", ".view_type", Scalar),
@@ -541,6 +566,20 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
             name: "headers",
             places: &[("", Fields(&[("headers", "", Headers)]))],
         },
+        "GenerateArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                ("collectionConfig", ".entity", ENTITY_COLLECTION.2),
+                ("collectionSlug", ".entity.collection_slug()", Scalar),
+                ("doc", ".doc", Object),
+                ("globalConfig", ".entity", ENTITY_GLOBAL.2),
+                ("globalSlug", ".entity.global_slug()", Scalar),
+                ("id", ".data.prop(\"id\")", Kind::Json),
+                ("locale", ".locale", Scalar),
+                ("title", ".data.prop(\"title\")", Kind::Json),
+            ]),
+        )]),
         "HiddenArgs" => table(&[("", Fields(&[("user", ".user", Optional)]))]),
         "I18n" => Parameters {
             name: "i18n",
@@ -558,6 +597,15 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
             name: "req",
             places: &[("", Request)],
         },
+        "SkipSyncArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                COLLECTION_SLUG,
+                ("doc", ".doc", Object),
+                ("locale", ".locale", Scalar),
+            ]),
+        )]),
         "SlugifyArgs" => table(&[(
             "",
             Fields(&[REQ, DATA, ("valueToSlugify", ".value_to_slugify", Owned)]),

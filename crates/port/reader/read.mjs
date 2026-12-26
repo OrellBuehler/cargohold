@@ -19,6 +19,7 @@ const calls = new WeakMap()
 const environments = new WeakMap()
 const results = new WeakMap()
 const given = new WeakMap()
+const changes = new WeakMap()
 const choices = new Map()
 const decisions = new Set()
 const loadedFiles = []
@@ -263,6 +264,9 @@ const describe = (value, node) => {
   if (origins.has(value)) {
     node.site = origins.get(value)
   }
+  if (changes.has(value)) {
+    node.changes = dump(changes.get(value))
+  }
   if (calls.has(value)) {
     const { args, site } = calls.get(value)
     node.call = { args: args.map(dump), site }
@@ -307,6 +311,186 @@ const describe = (value, node) => {
   }
   node.text =
     value instanceof Date ? value.toISOString() : value instanceof RegExp ? String(value) : ''
+}
+
+const isPlain = (value) =>
+  isObject(value) && [Object.prototype, null].includes(Object.getPrototypeOf(value))
+
+const isSame = (first, second, depth = 0) => {
+  if (first === second || depth > 20) {
+    return first === second
+  }
+  const areSame = (keys) => keys.every((key) => isSame(first[key], second[key], depth + 1))
+  if (Array.isArray(first) && Array.isArray(second)) {
+    return first.length === second.length && areSame([...first.keys()])
+  }
+  return (
+    isPlain(first) &&
+    isPlain(second) &&
+    areSame([...new Set([...Object.keys(first), ...Object.keys(second)])])
+  )
+}
+
+const startsWith = (list, start) =>
+  Array.isArray(list) &&
+  Array.isArray(start) &&
+  start.every((item, at) => isSame(item, list[at]))
+
+const PARTS = ['access', 'admin', 'hooks']
+
+const copyWith = (value, entries) => {
+  const copy = Object.fromEntries(entries)
+  if (origins.has(value)) {
+    origins.set(copy, origins.get(value))
+  }
+  return copy
+}
+
+const changesOf = (before, after) => {
+  const change = { dropped: [], extended: [] }
+  const set = {}
+  const fields = ['fields', 'tabs'].find((key) => Array.isArray(before[key] ?? after[key]))
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const [old, own] = [before[key], after[key]]
+    if (key === fields || isSame(old, own)) {
+      continue
+    }
+    if (own === undefined || own === null) {
+      change.dropped.push(key)
+    } else if (PARTS.includes(key) && isPlain(old) && isPlain(own)) {
+      const isKept = (part) => key !== 'hooks' || startsWith(own[part], old[part])
+      const lost = Object.keys(old).filter((part) => own[part] === undefined || !isKept(part))
+      if (key === 'admin' && lost.length > 0) {
+        set.admin = own
+        continue
+      }
+      change.extended.push(key)
+      change.dropped.push(...lost.map((part) => `${key}.${part}`))
+      set[key] = copyWith(
+        own,
+        Object.entries(own)
+          .filter(([part, value]) => !isSame(old[part], value))
+          .map(([part, value]) => {
+            const isLonger = key === 'hooks' && old[part] && isKept(part)
+            return [part, isLonger ? value.slice(old[part].length) : value]
+          }),
+      )
+    } else if (key === 'blocks' && startsWith(own, old)) {
+      set.blocks = own.slice(old.length)
+    } else {
+      set[key] = own
+    }
+  }
+  change.set = copyWith(after, Object.entries(set))
+  return fields
+    ? { ...change, ...changesIn(before[fields] ?? [], after[fields] ?? []), fields }
+    : change
+}
+
+const changesIn = (before, after) => {
+  const pairs = after.map((field) => before.find((old) => isSame(old, field)))
+  after.forEach((field, at) => {
+    pairs[at] ??= before.find(
+      (old) => !pairs.includes(old) && old.name === field?.name && old.type === field?.type,
+    )
+  })
+  const places = pairs.filter(Boolean).map((old) => before.indexOf(old))
+  const change = {
+    added: [],
+    changed: [],
+    isMoved: places.some((place, at) => place <= (places[at - 1] ?? -1)),
+    removed: before.filter((old) => !pairs.includes(old)).map(({ name }) => name ?? null),
+  }
+  after.forEach((field, at) => {
+    const old = pairs[at]
+    if (!old) {
+      const isLast = !pairs.slice(at).some(Boolean)
+      change.added.push({ at: isLast ? null : at, field })
+    } else if (!isSame(old, field)) {
+      const { name = null, type = 'tab' } = field
+      change.changed.push({ ...changesOf(old, field), name, type })
+    }
+  })
+  return change
+}
+
+const FORM_BUILDER = '@payloadcms/plugin-form-builder'
+const OVERRIDES = {
+  [FORM_BUILDER]: ['formOverrides', 'formSubmissionOverrides'],
+  '@payloadcms/plugin-redirects': ['overrides'],
+  '@payloadcms/plugin-search': ['searchOverrides'],
+}
+const FORM_FIELDS =
+  'checkbox country email message number payment select state text textarea upload'.split(' ')
+
+const copied = (value) =>
+  Array.isArray(value) ? value.map(copied) : isPlain(value) ? { ...value } : value
+
+const runWith = async (plugin, options, config) => {
+  const own = plugin.options
+  plugin.options = options
+  try {
+    await plugin(Object.fromEntries(Object.entries(config).map(([key, value]) => [key, copied(value)])))
+  } catch {
+  } finally {
+    plugin.options = own
+  }
+}
+
+const watched = (holder) => {
+  const choose = holder?.fields
+  if (typeof choose !== 'function') {
+    return holder
+  }
+  return {
+    ...holder,
+    fields: (args) => {
+      const own = choose(args)
+      if (Array.isArray(own)) {
+        changes.set(choose, changesIn(args.defaultFields, own))
+      }
+      return own
+    },
+  }
+}
+
+const formBlock = async (plugin, name, value, config) => {
+  let block
+  const off = Object.fromEntries(FORM_FIELDS.map((field) => [field, false]))
+  const formOverrides = {
+    fields: ({ defaultFields }) => {
+      block = defaultFields.find((field) => field.name === 'fields')?.blocks[0]
+      return defaultFields
+    },
+  }
+  const fields = { ...off, [name]: value }
+  await runWith(plugin, { ...plugin.options, fields, formOverrides }, config)
+  return block
+}
+
+const compareWithDefaults = async (plugin, config) => {
+  if (!isPlain(plugin.options)) {
+    return
+  }
+  const parts = [plugin.options, ...(OVERRIDES[plugin.slug] ?? []).map((name) => plugin.options[name])]
+  if (parts.some((part) => typeof part?.fields === 'function')) {
+    const options = { ...watched(plugin.options) }
+    for (const name of OVERRIDES[plugin.slug] ?? []) {
+      options[name] = watched(options[name])
+    }
+    await runWith(plugin, options, config)
+  }
+  if (plugin.slug !== FORM_BUILDER) {
+    return
+  }
+  for (const [name, value] of Object.entries(plugin.options.fields ?? {})) {
+    if (isPlain(value) && name !== 'payment') {
+      const before = await formBlock(plugin, name, true, config)
+      if (before) {
+        changes.set(value, changesOf(before, await formBlock(plugin, name, value, config)))
+      }
+    }
+  }
 }
 
 const isOfficial = (plugin) => plugin.slug?.startsWith('@payloadcms/')
@@ -378,6 +562,10 @@ for (const entry of entries) {
     const { config, plugins } = await withPlugins(build.args[0])
     if (config !== build.args[0]) {
       origins.set(config, origins.get(build.args[0]))
+    }
+    const own = isPlain(config?.config) ? config.config : config
+    for (const plugin of (own?.plugins ?? []).filter(isOfficial)) {
+      await compareWithDefaults(plugin, own)
     }
     configs.push({ config: dump(config), entry, plugins })
   } catch (error) {

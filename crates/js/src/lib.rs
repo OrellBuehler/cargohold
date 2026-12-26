@@ -8,6 +8,7 @@ mod email;
 mod environment;
 mod error;
 mod fetch;
+mod fields;
 mod form;
 mod header;
 mod intl;
@@ -40,10 +41,11 @@ pub use crypto::{
     sha256, sha256_hex, sha512,
 };
 pub use date::*;
-pub use email::addresses;
+pub use email::{addresses, emails_of};
 pub use environment::node_env;
 pub use error::{field_error, field_errors, status_code};
 pub use fetch::{Fetch, Fetched, fetch};
+pub use fields::{OfKind, change_field};
 pub use form::{FormData, FormEntry, read_form};
 pub use header::{
     Header, add_response_header, add_response_headers, generate_cookie, headers,

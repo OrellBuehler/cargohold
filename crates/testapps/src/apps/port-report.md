@@ -7,12 +7,12 @@ Written by `cargohold-port`, do not edit.
 | Apps | 139 |
 | Collections | 994 |
 | Globals | 125 |
-| Blocks | 401 |
-| Fields | 5617 |
+| Blocks | 402 |
+| Fields | 5627 |
 | Endpoints | 35 |
-| Functions | 1208 of 1459 |
+| Functions | 1230 of 1481 |
 | Others that are written by hand | 230 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1144 of 1298 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1162 of 1316 |
 
 ## Left to do
 
@@ -21,15 +21,11 @@ Written by `cargohold-port`, do not edit.
 - 2 times: has an unknown form
 - 39 times: has no counterpart yet
 - 4 times: is `LOG_LEVEL=trace` now
-- 55 times: is not ported
+- 46 times: is not ported
 - 3 times: is written in SQL
 - 1 times: needs an adapter of your own
 - 26 times: needs to be written by hand
 - 10 times: was decided by an environment variable while porting
-
-### a11y/config
-
-- `plugins (seoPlugin)` is not ported, `a11y/config.ts:135`
 
 ### access_control/collections/owned_documents
 
@@ -201,10 +197,6 @@ Written by `cargohold-port`, do not edit.
 
 - `plugins (ecommercePlugin)` is not ported, `plugin-ecommerce/config.ts:45`
 
-### plugin_form_builder/config
-
-- `plugins (formBuilderPlugin)` is not ported, `plugin-form-builder/config.ts:67`
-
 ### plugin_import_export/collections/pages
 
 - `custom: a function in data` is not ported, `plugin-import-export/collections/Pages.ts:138`
@@ -278,27 +270,9 @@ Written by `cargohold-port`, do not edit.
 
 - `plugins (multiTenantPlugin)` is not ported, `plugin-multi-tenant/config.base.ts:102`
 
-### plugin_nested_docs/config
-
-- `plugins (nestedDocsPlugin)` is not ported, `plugin-nested-docs/config.ts:29`
-- `plugins (nestedDocsPlugin)` is not ported, `plugin-nested-docs/config.ts:34`
-
-### plugin_redirects/config
-
-- `plugins (redirectsPlugin)` is not ported, `plugin-redirects/config.ts:53`
-
-### plugin_search/config
-
-- `plugins (searchPlugin)` is not ported, `plugin-search/config.ts:120`
-- `plugins (searchPlugin)` is not ported, `plugin-search/config.ts:62`
-
 ### plugin_sentry/config
 
 - `plugins (sentryPlugin)` is not ported, `plugin-sentry/config.ts:37`
-
-### plugin_seo/config
-
-- `plugins (seoPlugin)` is not ported, `plugin-seo/config.ts:80`
 
 ### plugin_stripe/config
 
@@ -363,7 +337,6 @@ Written by `cargohold-port`, do not edit.
 
 ### storage_s3/search_before_s3_config
 
-- `plugins (searchPlugin)` is not ported, `storage-s3/searchBeforeS3.config.ts:30`
 - `storage` has no counterpart yet, `storage-s3/searchBeforeS3.config.ts:40`
 
 ### storage_s3/upload_sessions/config

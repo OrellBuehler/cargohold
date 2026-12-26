@@ -2,10 +2,18 @@ use std::env;
 
 use cargohold::{
     AdminConfig, Breakpoint, Collection, CollectionAdmin, Config, Cors, Dashboard, DashboardLayout,
-    JobAccess, Jobs, LivePreview, Origins, Req, TypescriptConfig, UploadConfig, Widget,
-    WidgetInstance, WidgetWidth, document,
+    ImageSize, JobAccess, Jobs, LivePreview, Origins, Req, SharpCollection, TypescriptConfig,
+    UploadConfig, Widget, WidgetInstance, WidgetWidth, document,
     js::{Header, Js},
-    json, sharp_transformer, text,
+    json,
+    plugins::{
+        form_builder::{FormBuilderOptions, form_builder_plugin},
+        nested_docs::{NestedDocsOptions, nested_docs_plugin},
+        redirects::{RedirectsOptions, redirects_plugin},
+        search::{SearchOptions, search_plugin},
+        seo::{SeoOptions, seo_plugin},
+    },
+    sharp_transformer, text,
 };
 
 use crate::apps::templates::website::{
@@ -13,7 +21,8 @@ use crate::apps::templates::website::{
     fields::default_lexical,
     footer::config as footer_config,
     header::config,
-    plugins::plugins,
+    plugins,
+    search::before_sync,
     utilities::get_url,
 };
 
@@ -38,7 +47,6 @@ fn run_2(req: Req) -> bool {
 
 // Not ported yet: db (mongooseAdapter), src/payload.config.ts:76
 pub fn config(config: Config) -> Config {
-    let config = plugins().into_iter().fold(config, Config::plugin);
     config
         .admin(
             AdminConfig::new()
@@ -114,12 +122,45 @@ pub fn config(config: Config) -> Config {
         })
         .global(config::header())
         .global(footer_config::footer())
+        .plugin(redirects_plugin(
+            RedirectsOptions::new()
+                .collections(["pages", "posts"])
+                .overrides(plugins::redirects_overrides),
+        ))
+        .plugin(nested_docs_plugin(
+            NestedDocsOptions::new()
+                .collections(["categories"])
+                .generate_url(plugins::generate_url),
+        ))
+        .plugin(seo_plugin(
+            SeoOptions::new().generate_title(plugins::generate_title),
+        ))
+        .plugin(form_builder_plugin(
+            FormBuilderOptions::new()
+                .field("payment", false)
+                .form_overrides(plugins::forms_overrides),
+        ))
+        .plugin(search_plugin(
+            SearchOptions::new()
+                .collections(["posts"])
+                .before_sync(before_sync::before_sync_with_search)
+                .search_overrides(plugins::search_overrides),
+        ))
         .secret(env::var("PAYLOAD_SECRET").unwrap_or_default())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
         .upload(
-            UploadConfig::new().transformers([
-                sharp_transformer().collection("media", media::media_sharp_options())
-            ]),
+            UploadConfig::new().transformers([sharp_transformer().collection(
+                "media",
+                SharpCollection::new().focal_point(true).variants([
+                    ImageSize::new("thumbnail").width(300),
+                    ImageSize::new("square").width(500).height(500),
+                    ImageSize::new("small").width(600),
+                    ImageSize::new("medium").width(900),
+                    ImageSize::new("large").width(1400),
+                    ImageSize::new("xlarge").width(1920),
+                    ImageSize::new("og").width(1200).height(630).crop("center"),
+                ]),
+            )]),
         )
         .jobs(Jobs::new().access(JobAccess::new().run(run_2)))
 }
