@@ -30,7 +30,7 @@ The storage:
 
 - `mongodb("mongodb://..")` has the options of Payload's `mongooseAdapter`: `allow_additional_keys`, `allow_id_on_create`, `auto_pluralization`, `big_int_ids`, `bulk_operations_single_transaction`, `clear_instead_of_drop` (`useAlternativeDropDatabase`), `client_options` (`connectOptions`), `collation`, `ensure_indexes`, `fallback_sort`, `index_hints`, `join_aggregations`, `migration_dir`, `migrations`, `migrate_on_start`, `transactions` and `transaction_options`. `for_cosmos_db`, `for_document_db` and `for_firestore` are Payload's `compatibilityOptions`.
 - Documents are stored as Mongoose writes them: the same types, the same order of fields, ObjectIDs, `__v`, and the same collections and indexes. `PAYLOAD_DATABASE=mongodb bun crates/storage-check/run.ts writes` makes the same random writes with Payload and with Cargohold in two databases, for the 127 test apps that Payload itself starts on MongoDB. Every answer, every stored document and every index is the same.
-- `bun compat/run.ts random --database mongodb` and `writes` send random requests to Payload and Cargohold. Reads of all apps were gone through on 2026-12-26: what still differs in this area is listed below and in `compat/random.toml`.
+- `bun compat/run.ts random --database mongodb` and `writes` send random requests to Payload and Cargohold. Reads and writes of all apps, over REST and GraphQL, were gone through on 2026-12-26: what still differs in this area is listed below and in `compat/random.toml`.
 - Payload's own operations work on our storage: `PAYLOAD_DATABASE=mongodb bun crates/storage-check/run.ts tests <suite>`. All of its suites pass, except for six tests that replace or look into Mongoose's models, connection or queries: four of `joins`, one each of `database` and `relationships`.
 - Transactions need a replica set, and `replicaSet` in the URL, as in Payload. A transaction that lost against another one can be told by `is_write_conflict(&error)`.
 - Payload's predefined migrations for MongoDB work: `localize-status`, `relationships-v2-v3`, `sizes-to-variants` and `versions-v1-v2`.
@@ -42,8 +42,8 @@ The storage:
 
 Filters:
 
-- A value that does not fit the type of the field matches nothing. Payload answers with a server error or searches for `null`. An invalid id matches nothing, `not_equals` with one matches every document, and it is left out of a list.
-- Values are converted by the type of the field everywhere, also inside blocks.
+- A value that does not fit the type of the field matches nothing. Payload answers with a server error or searches for `null`. An invalid id matches nothing, `not_equals` with one matches every document, and it is left out of a list. A part of an id in `like` or `contains` matches nothing, Payload ignores the condition.
+- Values are converted by the type of the field everywhere, also inside blocks. In collections with join fields Payload converts lists of numbers and checkboxes only when it counts, so it answers without documents and with the right `totalDocs`.
 - `in` and `not_in` work on `relationTo`, `exists` works on `id` and through relationships, and `not_equals`, `in` and `not_in` take `{ relationTo, value }`.
 - Relationships to several collections use the language of the request when they are translated.
 - 24 letters that look like an ObjectID are searched as text in `contains` on a text field.
@@ -57,14 +57,16 @@ Reading:
 
 - Sorting by a translated field inside a group or an array uses the language of the request. The name of a block works too. Sorting by a field of a related document also works in versions and join fields.
 - Join fields sort by all given fields, Payload by the first one.
-- A join field that is read in all languages has the documents of all languages. One inside a translated group has its documents.
+- A join field that is read in all languages has the documents of all languages. One inside a translated group has its documents, and one inside a group also when `select` leaves out another field.
+- A join field to several collections finds documents by a relationship inside a translated group. Payload finds none.
 - Documents in a join field to several collections have only `relationTo` and `value`, not also `_id` and the fields they are sorted by.
 - `skip` moves the start of `find`.
-- A limit that is negative or no number gives all documents, and a page that is no number is page 1, as on Postgres.
+- A limit that is negative or no number gives all documents, and a page that is no number is page 1, as on Postgres. A page also counts in join fields over GraphQL and with `pagination: false`, Payload ignores it there.
 - `select` takes every value except `false` as `true`, as on Postgres.
 
 Writing:
 
+- Every relationship is checked on its own. When a query for one fails, Payload calls all that it checks after it in the same transaction invalid.
 - An empty object in a block or a translated field is kept. Mongoose leaves it out.
 - A field named `id` inside a group or a tab is stored. Payload loses it.
 - Point fields always get their index. A row or block without its point is stored without one, because MongoDB cannot index a list in which some points are empty. Payload stores an empty point there and can fail with a server error.

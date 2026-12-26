@@ -15,7 +15,13 @@ export type SchemaType = {
 
 export type Part = Group | string
 
-type Group = { brackets: '()' | '[]' | '{}'; items: Part[][]; needsOne?: boolean; required?: number }
+type Group = {
+  brackets: '()' | '[]' | '{}'
+  items: Part[][]
+  needsOne?: boolean
+  required?: number
+  shapes?: Record<string, string>
+}
 
 export type Schema = Map<string, SchemaType>
 
@@ -88,6 +94,9 @@ const valueOf = (random: Random, schema: Schema, wanted: TypeRef, ids: unknown[]
         : valueOf(random, schema, field.type, ids, depth + 1),
     ]),
     required: required.length,
+    shapes: name.endsWith('_operator')
+      ? Object.fromEntries(inputFields.map((field) => [`${field.name}: `, `${name} ${bare(field.type)}`]))
+      : undefined,
   }
 }
 
@@ -167,6 +176,16 @@ export const print = (parts: Part[]): string =>
     })
     .join('')
     .trim()
+
+export const shapesOf = (parts: Part[]): string[] =>
+  parts.flatMap((part) =>
+    typeof part === 'string'
+      ? []
+      : part.items.flatMap((item) => [
+          ...(part.shapes ? [`${part.shapes[item[0] as string]} ${print(item)}`] : []),
+          ...shapesOf(item),
+        ]),
+  )
 
 export const withoutOrder = (value: any): any => {
   if (Array.isArray(value)) {
