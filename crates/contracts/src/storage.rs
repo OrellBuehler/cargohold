@@ -1,4 +1,4 @@
-use std::{fmt, path::PathBuf, sync::Arc};
+use std::{any::Any, fmt, path::PathBuf, sync::Arc};
 
 use async_trait::async_trait;
 use bytes::Bytes;
@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Config, Document, Error, Function, Req, Result, Value};
 
-pub trait StorageAdapter: Send + Sync {
+pub trait StorageAdapter: Any + Send + Sync {
     fn name(&self) -> &str;
     fn init(&self, config: Config) -> Result<Config>;
 }
