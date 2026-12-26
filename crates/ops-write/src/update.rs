@@ -343,7 +343,7 @@ async fn update_documents(req: Req, collection: Collection, mut args: Update) ->
     })
 }
 
-async fn update_document(
+pub(crate) async fn update_document(
     id: Id,
     collection: &Collection,
     existing: Document,
@@ -354,9 +354,10 @@ async fn update_document(
         req,
         mut data,
         files,
+        is_rename,
     } = generated;
     let req = &req;
-    let next_files = collection.upload.is_enabled().then(|| data.clone());
+    let next_files = (collection.upload.is_enabled() && !is_rename).then(|| data.clone());
     let is_draft =
         args.draft && has_drafts(collection) && data.text("_status") != Some("published");
     let request = StatusRequest::new(

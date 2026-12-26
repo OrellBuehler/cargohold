@@ -11,9 +11,9 @@ use cargohold_versions::{SaveVersion, save_version};
 use crate::{
     cleanup::{NewFiles, db_context, delete_unmanaged, remove_unless_saved, remove_when_unused},
     content::blocking,
-    generate::FileToSave,
     local::{Source, create, directory, path_in},
     names::encode,
+    output::FileToSave,
     stored::{StoredFile, entry, stored_files, with_original},
 };
 
@@ -82,7 +82,7 @@ pub async fn replace_files(
     Ok(())
 }
 
-async fn versions_of(
+pub(crate) async fn versions_of(
     req: &Req,
     collection: &SanitizedCollection,
     id: &Id,
@@ -193,7 +193,7 @@ async fn keep_in_versions(
     Ok(())
 }
 
-fn is_taken(error: &Error) -> bool {
+pub(crate) fn is_taken(error: &Error) -> bool {
     let source = error.source.as_ref();
     source
         .and_then(|source| source.downcast_ref::<io::Error>())
