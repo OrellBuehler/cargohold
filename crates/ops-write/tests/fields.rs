@@ -3,7 +3,7 @@ mod common;
 use cargohold::{
     Auth, Cms, Collection, CollectionVersions, Config, Create, Document, Duplicate, FieldKind,
     Labels, LocalApi, Locale, Localization, Memory, RequestOptions, UpdateById, User, Value, db,
-    document, json, slug, start, text,
+    document, json, number, slug, start, text,
 };
 use cargohold_fields::{clear_duplicated_slug, created_by, generate_slug, updated_by};
 use common::{cms, create, run};
@@ -23,6 +23,25 @@ fn as_user(cms: &Cms, id: i64) -> cargohold::Req {
         ..RequestOptions::default()
     };
     cms.request(options)
+}
+
+#[test]
+fn a_document_needs_an_id_of_the_right_type() {
+    run(async {
+        let cms = cms([Collection::new("posts").field(number("id"))]).await;
+        for data in [
+            document! { "id": "x" },
+            document! { "id": null },
+            document! {},
+        ] {
+            let args = Create::new("posts", data).override_access(true);
+            let error = cms.create(args).await.unwrap_err();
+            assert!(error.is("ValidationError"));
+            assert_eq!(error.data.as_ref().unwrap()["errors"][0]["path"], "id");
+        }
+        let doc = create(&cms, "posts", document! { "id": "7" }).await;
+        assert_eq!(doc["id"], 7);
+    });
 }
 
 #[test]
