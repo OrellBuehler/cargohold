@@ -120,6 +120,19 @@ difference = '^body\.'
 [[on_purpose]]
 area = "postgres"
 databases = ["postgres", "sqlite"]
+reason = "A condition on a field in a block looks only at the blocks of that field, Payload also finds them in other fields"
+request = '\[(tab1\.layout\.[\w.]+|blocksWithSimilarConfigs\.items\.[\w.]+|layout\.(blockName|id))\]\['
+difference = '^body\.'
+
+[[on_purpose]]
+area = "postgres"
+reason = "Whether a join field has documents depends only on its own relationship and on documents that may be read"
+request = '^join exists|=undefined(&|\n)(.*\n)*join (equals|in|like|not_equals|not_in|not_like)'
+difference = '^body\.'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
 reason = "Conditions inside JSON take any value"
 request = '^(json|richText)\.nope '
 difference = '^status: Payload 400, Cargohold 200 '
@@ -141,14 +154,34 @@ difference = ': Payload (0 items|nothing|null|\{\}|\[\]), Cargohold '
 [[on_purpose]]
 area = "postgres"
 databases = ["postgres", "sqlite"]
+reason = "`select` of a group returns the arrays and join fields in it, Payload returns them empty or leaves them out"
+request = '^select=(true|1)$'
+difference = '^body\.(?!docs:)[\w.]+: Payload (0 items, Cargohold \d+ items|nothing, Cargohold \{"\w+":\[.*)$'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
+reason = "With all locales, the join field of a translated group is in each language, Payload puts it next to them"
+request = '\[details\]\[\w+\]=(true|1)&(\S*&)?locale=(all|\*)'
+difference = '^body\.(docs\.\d+\.)?details\.'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
+reason = "Text in a rich text field that is too large as a number stays text, Payload returns `null`"
+difference = ': Payload null, Cargohold "1e999"$'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
 reason = "An empty page with `limit=0` says so"
 difference = '^(versions: )?body\.limit: Payload nothing, Cargohold 0$'
 
 [[on_purpose]]
 area = "postgres"
 databases = ["postgres", "sqlite"]
-reason = "The `_` in the name of a list is no placeholder for any character"
-request = '\[\S*related_sections\S*\]\['
+reason = "The `_` or `%` in the name of a list is no placeholder for any character"
+request = '\[(\S*related_sections\S*|topics%archived)\]\['
 difference = '^body\.'
 
 [[on_purpose]]
@@ -156,6 +189,20 @@ area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "Sorting by a field inside an array, a block or a has-many field gives full pages"
 request = '^sort \S+ many$'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
+reason = "Sorting works for fields in translated tabs, Payload ignores it"
+request = '[?&]sort=([^&\n]*,)?-?(tabLocalized|myTab)\.'
+difference = '^body\.docs\.'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
+reason = "The `sort` of a join field takes several fields, Payload ignores such a sort"
+request = '[?&]joins\[[^=\n]*\]\[sort\]=[^&\n]*,'
+difference = '\.docs\.\d+[.:]'
 
 [[on_purpose]]
 area = "postgres"
