@@ -49,9 +49,10 @@ Filters:
 - 24 letters that look like an ObjectID are searched as text in `contains` on a text field.
 - `not_like` leaves out a value that is no text, such as a date or a number. Payload finds only the documents that have it. `like` works with `false`, 0 and what is no number, Payload ignores the condition.
 - Lists of dates work in `in`, `not_in` and `all`.
+- A translated field two levels inside a translated group or tab is found. Payload looks for it in a wrong place.
 - `near` without a distance or with an impossible place matches nothing. Counts with `near` are exact, and documents found with `near` have their join fields.
 - `near`, `within` and `intersects` are an error on fields that are no points, as on Postgres.
-- A path that ends with a dot, such as `category.`, is an error, as on Postgres.
+- A path that ends with a dot or goes on behind an id, such as `category.` or `category.id.more`, is an error. Payload finds nothing or everything.
 - A filter of a join field to several collections can go through a relationship, such as `category.name`. Payload finds nothing then.
 
 Reading:
@@ -62,14 +63,15 @@ Reading:
 - A join field to several collections finds documents by a relationship inside a translated group. Payload finds none.
 - Documents in a join field to several collections have only `relationTo` and `value`, not also `_id` and the fields they are sorted by.
 - `skip` moves the start of `find`.
-- A limit that is negative or no number gives all documents, and a page that is negative or no number is page 1, as on Postgres. A page also counts in join fields over GraphQL and with `pagination: false`, Payload ignores it there.
+- A limit that is negative, less than 1 or no number gives all documents, and a page that is negative or no number is page 1, as on Postgres. A page also counts in join fields over GraphQL and with `pagination: false`, Payload ignores it there.
 - `select` takes every value except `false` as `true`, as on Postgres. It returns blocks inside of blocks, Payload leaves them out.
 
 Writing:
 
 - Every relationship is checked on its own. When a query for one fails, Payload calls all that it checks after it in the same transaction invalid.
 - An empty object in a block is kept. Mongoose leaves it out.
-- A translated field without a value stays without one when a version is restored. Payload stores it as an object without languages.
+- Text in a JSON or rich text field that would be too large as a number, such as `1e999`, stays text. Payload stores `null`.
+- A translated field without a value stays without one when a version is restored or a mutation over GraphQL changes the document. Payload stores it as an object without languages.
 - A document without the id that it needs is refused, Payload stores it with the id `null`. A document whose id has a comma can be read, Payload takes the id for a list.
 - Whether a value that has to be unique is taken is not asked for text that is no id. Payload finds any document then.
 - A field named `id` inside a group or a tab is stored. Payload loses it.

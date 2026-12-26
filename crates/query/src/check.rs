@@ -383,7 +383,9 @@ impl<'a> QueryCheck<'a> {
         }
 
         if nested.is_none()
-            && let [_, _, .., last] = paths.as_slice()
+            && let [_, _, nested @ ..] = paths.as_slice()
+            && nested.iter().any(|path| !path.is_invalid)
+            && let Some(last) = nested.last()
             && let Some(collection) = last.collection
         {
             let filter = field(&last.path).is(operator, value.clone());
