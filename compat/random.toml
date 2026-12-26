@@ -159,7 +159,7 @@ difference = '^body\.'
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "Conditions inside JSON take any value"
-request = '^(json|richText)\.nope '
+request = '^(json|richText)(\.nope)? '
 difference = '^(status: Payload 400, Cargohold 200 |body\.errors\.0\.message: Payload ".* is not allowed as a JSON query value")'
 
 [[on_purpose]]
