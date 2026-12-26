@@ -373,6 +373,7 @@ plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > sh
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create a published document from data._status
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create an upload document from a URL
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create an upload document from base64
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create and update uploads without sending file bytes through MCP
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create multiple documents and keep stable indexes for partial failures
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create multiple upload documents with different files
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create one document with createDocuments
@@ -385,6 +386,7 @@ plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > sh
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should not update a post locked by another user unless overrideLock is true
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should reject a where clause with an invalid operator
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should replace an upload document from base64
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should return named upload instructions for provider-specific uploaders
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should return upload requirements from getCollectionSchema
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Custom MCP Tools > should call diceRoll
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Custom MCP Tools > should fail output validation when overrides drop structuredContent
@@ -493,6 +495,7 @@ plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > sh
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create a published document from data._status
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create an upload document from a URL
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create an upload document from base64
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create and update uploads without sending file bytes through MCP
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create multiple documents and keep stable indexes for partial failures
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create multiple upload documents with different files
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create one document with createDocuments
@@ -505,6 +508,7 @@ plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > sh
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should not update a post locked by another user unless overrideLock is true
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should reject a where clause with an invalid operator
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should replace an upload document from base64
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should return named upload instructions for provider-specific uploaders
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should return upload requirements from getCollectionSchema
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Custom MCP Tools > should call diceRoll
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Custom MCP Tools > should fail output validation when overrides drop structuredContent
