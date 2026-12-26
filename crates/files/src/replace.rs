@@ -430,6 +430,8 @@ pub(crate) fn rename(entry: &mut Document, key: &str) {
 
 #[cfg(test)]
 mod tests {
+    use cargohold_contracts::document;
+
     use super::*;
 
     #[test]

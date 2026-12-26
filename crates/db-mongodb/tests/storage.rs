@@ -607,6 +607,7 @@ async fn join_fields_are_put_where_a_translated_group_has_its_values() {
         let label = |label: &str| json!({ "label": label });
         for (details, locales) in [
             (json!({ "en": label("a") }), vec!["en"]),
+            (json!({ "en": label("a"), "es": {} }), vec!["en"]),
             (json!({ "en": label("a"), "es": label("b") }), vec!["es"]),
             (json!({}), vec!["es"]),
         ] {
