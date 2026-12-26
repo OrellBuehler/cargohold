@@ -335,10 +335,10 @@ impl RichTextEditor for Lexical {
         &self,
         schemas: &mut dyn JsonSchemas,
         field: &Field,
-        is_required: bool,
+        _is_required: bool,
     ) -> Result<Value> {
         let name = self.interface_name.as_deref();
-        json_schema(&self.loaded, name, schemas, field, is_required)
+        json_schema(&self.loaded, name, schemas, field)
     }
 
     fn write_markdown(&self, value: &Value) -> Result<String> {
