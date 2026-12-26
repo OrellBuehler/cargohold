@@ -45,6 +45,7 @@ const valueFor = (random: Random, field: any, ids: Ids): any => {
     case 'checkbox':
       return random.chance(0.5)
     case 'code':
+    case 'slug':
     case 'text':
     case 'textarea':
       return some(() => (field.unique && random.chance(0.8) ? `value ${++counter}` : random.pick(words)))
