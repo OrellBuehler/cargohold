@@ -2,16 +2,17 @@ use std::{collections::HashMap, sync::Arc};
 
 use async_trait::async_trait;
 use cargohold_contracts::{
-    Document, Error, FileOperations, RemoveVersionFiles, Req, RestoreFiles, Result,
-    SanitizedCollection, Value, document,
+    Document, Error, File, FileContent, FileOperations, RemoveVersionFiles, Req, RestoreFiles,
+    Result, SanitizedCollection, UploadedFile, Value, document,
 };
 use http::StatusCode;
 
 use crate::{
     cleanup::{NewFiles, files_of, remove_unless_saved, remove_when_unused, variant_names},
     content::blocking,
-    local::{Source, create, directory, path_in},
+    local::{create, directory, path_in},
     replace::{archived_name, local_upload, rename, replace_files},
+    restore::{AtRequest, check_transforms},
     stored::{StoredFile, entry, stored_files, with_original},
 };
 
@@ -45,6 +46,8 @@ impl FileOperations for Files {
             current,
             selected,
         } = args;
+        check_transforms(&req, &collection, &selected).await?;
+        let at_request = AtRequest::plan(&req, &collection, &id, &selected).await?;
         let api = &req.cms.config.routes.api;
         let current = with_original(api, &collection, current);
         let selected = with_original(api, &collection, selected);
@@ -61,7 +64,16 @@ impl FileOperations for Files {
         files.retain(|file| used.iter().all(|used| used.key != file.key));
         copy_files(&req, &collection, &mut restored, files).await?;
         replace_files(&req, &collection, &id, &current, &restored, vec![], false).await?;
+        if let Some(at_request) = at_request {
+            at_request
+                .apply(&req, &collection, &id, &mut restored)
+                .await?;
+        }
         Ok(restored)
+    }
+
+    async fn uploaded_file(&self, _: Req, _: UploadedFile) -> Result<File> {
+        Err(Error::not_implemented("a file uploaded in two steps"))
     }
 
     async fn remove_version_files(&self, req: Req, args: RemoveVersionFiles) -> Result<()> {
@@ -135,7 +147,7 @@ async fn copy_files(
         for key in keys {
             let id = format!("{:016x}{:016x}", getrandom::u64()?, getrandom::u64()?);
             let name = archived_name(&key, &id.into(), 0);
-            let source = Source::Path(path_in(&copies.directory, &key)?);
+            let source = FileContent::Path(path_in(&copies.directory, &key)?);
             create(&copies.directory, &name, &source)?;
             copies.keys.push(name.clone());
             names.insert(key, name);

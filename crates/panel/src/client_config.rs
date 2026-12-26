@@ -4,11 +4,13 @@ use std::{
 };
 
 use cargohold_contracts::{
-    BlockRef, Cms, Document, Field, FieldKind, I18n, IdType, Label, Labels, LivePreview, Req,
+    BlockRef, Cms, Document, Field, FieldKind, I18n, IdType, Label, Labels, LivePreview, Node, Req,
     SanitizedCollection, SanitizedConfig, SanitizedGlobal, SelectOption, Timezone, Toggle, Value,
     Widget, document, json,
 };
 use serde::Serialize;
+
+use crate::component;
 
 const SERVER_FIELD: [&str; 14] = [
     "access",
@@ -301,7 +303,12 @@ impl<'a> Client<'a> {
             if !variants.is_empty() {
                 client_upload.insert("variants".into(), json!(variants));
             }
-            let instructions = json!({ "supportsSegmentedUploads": false, "useInAdmin": false });
+            let instructions = upload.upload_instructions.as_ref();
+            let instructions = json!({
+                "supportsSegmentedUploads":
+                    instructions.is_some_and(|instructions| instructions.segments.is_some()),
+                "useInAdmin": instructions.is_some_and(|instructions| instructions.use_in_admin),
+            });
             client_upload.insert("uploadInstructions".into(), instructions);
             client.insert("upload".into(), client_upload.into());
         }
@@ -476,6 +483,9 @@ impl<'a> Client<'a> {
                 client_admin.insert("group".into(), self.label(group));
             }
             client.insert("admin".into(), client_admin.into());
+            if let Some(jsx) = admin.jsx.as_ref().and_then(component::name) {
+                client.insert("jsx".into(), json!(Node::reference(&jsx)));
+            }
         }
         if let Some(labels) = &block.labels {
             client.insert("labels".into(), self.labels(labels));

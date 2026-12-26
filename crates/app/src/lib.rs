@@ -23,9 +23,11 @@ mod widgets;
 use std::{cell::RefCell, collections::HashSet, sync::Arc};
 
 use cargohold_contracts::{
-    Block, Collection, Config, Db, Drafts, Error, Field, FieldKind, Global, IdType, Result,
-    SanitizedConfig, Settings, Toggle, Widget,
+    Block, Collection, Config, Db, Drafts, Error, Field, FieldKind, Global, IdType, KvAdapter,
+    Result, SanitizedConfig, Settings, Toggle, Widget,
 };
+use cargohold_files::{init_transformers, transform_schema};
+use cargohold_services::database_kv;
 
 use crate::{
     editors::{Editors, has_rich_text},
@@ -41,7 +43,6 @@ pub use crate::{
     inflect::{is_plural, plural, singular},
     input::{check_input, input_schema},
     labels::{format_labels, to_words},
-    system::kv_collection,
     timezones::default_timezones,
     types::{config_schema, entity_schema, generate_rust_types, generate_types},
 };
@@ -70,6 +71,10 @@ pub async fn sanitize(mut config: Config) -> Result<(SanitizedConfig, Db)> {
     for plugin in plugins {
         config = plugin.apply.call(config).await?;
     }
+    config = init_transformers(config).await?;
+    for storage in config.settings.storage.clone() {
+        config = storage.init(config)?;
+    }
     let Config {
         mut settings,
         db,
@@ -81,7 +86,7 @@ pub async fn sanitize(mut config: Config) -> Result<(SanitizedConfig, Db)> {
 
     collections.extend(match &settings.kv {
         Some(kv) => kv.collection(),
-        None => Some(kv_collection()),
+        None => database_kv().collection(),
     });
     settings::check(&settings)?;
     settings::add_defaults(&mut settings, &mut collections)?;
@@ -152,18 +157,24 @@ pub async fn sanitize(mut config: Config) -> Result<(SanitizedConfig, Db)> {
         .chain(collections.iter().map(|one| &one.fields))
         .chain(globals.iter().map(|one| &one.fields));
     if settings.editor.is_some() || fields.into_iter().any(|fields| has_rich_text(fields)) {
-        let draft = finish(&settings, &blocks, &collections, &globals)?;
+        let mut draft = finish(&settings, &blocks, &collections, &globals)?;
         let translations = RefCell::default();
-        let mut editors = Editors {
+        if let Some(editor) = &settings.editor {
+            let editors = Editors {
+                config: &draft,
+                default: None,
+                shared: &shared,
+                translations: &translations,
+            };
+            settings.editor = Some(editors.prepare(editor, true, false)?);
+        }
+        draft.settings.editor = settings.editor.clone();
+        let editors = Editors {
             config: &draft,
-            default: None,
+            default: settings.editor.as_ref(),
             shared: &shared,
             translations: &translations,
         };
-        if let Some(editor) = &settings.editor {
-            settings.editor = Some(editors.prepare(editor, true, false)?);
-            editors.default = settings.editor.as_ref();
-        }
         editors.finish(&mut blocks, &mut collections, &mut globals)?;
         settings::add_translations(&mut settings, &translations.take());
     }
@@ -185,6 +196,7 @@ fn shared(settings: &Settings, collections: &[Collection]) -> Shared {
         is_localized: settings.localization.is_some(),
         relationships,
         timezones: settings.admin.timezones.supported_timezones.clone(),
+        upload_transforms: transform_schema(&settings.upload.transformers),
         users: login_collections(collections),
     }
 }
@@ -246,21 +258,19 @@ fn add_system_entities(
 
 fn add_transfer_options(settings: &Settings, collections: &mut [Collection]) -> bool {
     let mut has_segments = false;
-    for storage in settings.storage.iter().filter(|one| one.accepts_segments()) {
-        for collection in collections.iter_mut() {
-            if !storage.collections().contains(&collection.slug) {
-                continue;
-            }
-            if let Toggle::Enabled(upload) = &mut collection.upload {
-                for (name, value) in &settings.upload.transfer {
-                    upload
-                        .transfer
-                        .entry(name.clone())
-                        .or_insert_with(|| value.clone());
-                }
-                has_segments = true;
-            }
+    for collection in collections {
+        let Toggle::Enabled(upload) = &mut collection.upload else {
+            continue;
+        };
+        let instructions = upload.upload_instructions.as_ref();
+        if instructions.is_none_or(|instructions| instructions.segments.is_none()) {
+            continue;
         }
+        for (name, value) in &settings.upload.transfer {
+            let own = upload.transfer.entry(name.clone());
+            own.or_insert_with(|| value.clone());
+        }
+        has_segments = true;
     }
     has_segments
 }

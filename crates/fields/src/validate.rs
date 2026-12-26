@@ -336,16 +336,24 @@ fn number(args: &ValidateArgs, min: Option<f64>, max: Option<f64>) -> Option<Str
 
 fn point(args: &ValidateArgs) -> Option<String> {
     let message = |key| Some(args.req.t(key));
-    let empty = Value::from("");
     let (coordinates, is_pair) = match &args.value {
         Some(Value::Null) => return required(args),
-        Some(Value::Array(items)) => ([items.first(), items.get(1)], items.len() == 2),
-        Some(_) => ([None, None], true),
-        None => ([Some(&empty), Some(&empty)], true),
+        Some(Value::Array(items)) => ([0, 1].map(|at| items.get(at).cloned()), items.len() == 2),
+        Some(Value::String(text)) => {
+            let mut letters = text.chars().map(|letter| Value::from(letter.to_string()));
+            ([letters.next(), letters.next()], true)
+        }
+        Some(value) => (["0", "1"].map(|key| value.get(key).cloned()), true),
+        None => ([Some("".into()), Some("".into())], true),
     };
-    let [longitude, latitude] =
-        coordinates.map(|value| value.map_or(f64::NAN, |value| parse_float(&to_text(value))));
-    let [has_longitude, has_latitude] = coordinates.map(is_truthy);
+    let [longitude, latitude] = coordinates.each_ref().map(|value| {
+        value
+            .as_ref()
+            .map_or(f64::NAN, |value| parse_float(&to_text(value)))
+    });
+    let [has_longitude, has_latitude] = coordinates
+        .each_ref()
+        .map(|value| is_truthy(value.as_ref()));
     if args.field.required && (longitude.is_nan() || latitude.is_nan() || !is_pair) {
         return message("validation:requiresTwoNumbers");
     }
@@ -433,10 +441,12 @@ fn related<'a>(
 ) -> (Option<&'a str>, Option<&'a Value>) {
     match relation_to {
         Relation::One(collection) => (Some(collection), Some(value)),
-        Relation::Many(_) => (
-            value.get("relationTo").and_then(Value::as_str),
-            value.get("value"),
-        ),
+        Relation::Many(_) => match value.get("relationTo") {
+            Some(collection) if is_truthy(Some(collection)) => {
+                (collection.as_str(), value.get("value"))
+            }
+            _ => (None, None),
+        },
     }
 }
 

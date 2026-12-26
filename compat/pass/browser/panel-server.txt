@@ -342,6 +342,21 @@ fields/collections/UploadMultiPoly/e2e.spec.ts > Upload polymorphic with hasMany
 fields/collections/UploadPoly/e2e.spec.ts > Upload polymorphic > should upload in single polymorphic field
 fields/collections/UploadRestricted/e2e.spec.ts > Upload with restrictions > allowCreate = false should hide create new button and drag and drop text
 fields/collections/UploadRestricted/e2e.spec.ts > Upload with restrictions > allowCreate = false should hide create new button in the list drawer
+fields/standalone-inputs.e2e.spec.ts > Standalone field inputs > should create and remove text tags with local state
+fields/standalone-inputs.e2e.spec.ts > Standalone field inputs > should edit JSON without form state
+fields/standalone-inputs.e2e.spec.ts > Standalone field inputs > should edit Standalone text with local state
+fields/standalone-inputs.e2e.spec.ts > Standalone field inputs > should edit Standalone textarea with local state
+fields/standalone-inputs.e2e.spec.ts > Standalone field inputs > should edit a date without form state
+fields/standalone-inputs.e2e.spec.ts > Standalone field inputs > should edit code without form state
+fields/standalone-inputs.e2e.spec.ts > Standalone field inputs > should increment and decrement with the standalone input stepper
+fields/standalone-inputs.e2e.spec.ts > Standalone field inputs > should reveal, hide and copy a read-only API key
+fields/standalone-inputs.e2e.spec.ts > Standalone field inputs > should search and clear with local state
+fields/standalone-inputs.e2e.spec.ts > Standalone field inputs > should select a timezone without form state
+fields/standalone-inputs.e2e.spec.ts > Standalone field inputs > should select and clear a relationship with local state
+fields/standalone-inputs.e2e.spec.ts > Standalone field inputs > should select and clear an option with local state
+fields/standalone-inputs.e2e.spec.ts > Standalone field inputs > should select and clear with standalone ReactSelect
+fields/standalone-inputs.e2e.spec.ts > Standalone field inputs > should select and remove an existing upload with local state
+fields/standalone-inputs.e2e.spec.ts > Standalone field inputs > should toggle a checkbox with the keyboard
 form-state/e2e.spec.ts > Block form-state regressions > should keep server-filtered rows removed on the next autosave
 form-state/e2e.spec.ts > Block form-state regressions > should preserve block identities and values when adding and reordering during autosave (#15226)
 form-state/e2e.spec.ts > Block form-state regressions > should preserve section edits when adding blocks during autosave (#15226)
@@ -435,6 +450,8 @@ joins/e2e.spec.ts > Join Field > should sort relationship table by clicking on c
 joins/e2e.spec.ts > Join Field > should update relationship table when document is deleted
 joins/e2e.spec.ts > Join Field > should update relationship table when new document is created
 joins/e2e.spec.ts > Join Field > should update relationship table when new upload is created
+llm-instructions/e2e.spec.ts > should manage LLM instructions from the collection menu
+llm-instructions/e2e.spec.ts > should open the correct instructions document from the global menu
 localization/e2e.spec.ts > Localization > RTL Lexical richtext > should have RTL direction in the Lexical editor before typing
 localization/e2e.spec.ts > Localization > RTL Lexical richtext > should not render the Lexical editor with RTL direction when English locale is active
 localization/e2e.spec.ts > Localization > RTL Lexical richtext > should render the Lexical editor with RTL direction when Arabic locale is active
@@ -461,6 +478,7 @@ localization/e2e.spec.ts > Localization > fallback checkbox > should show fallba
 localization/e2e.spec.ts > Localization > locale change > should disable fields during locale change
 localization/e2e.spec.ts > Localization > locale change > should not show fallback data after saving data
 localization/e2e.spec.ts > Localization > locale preference > should not render default locale in locale selector when prefs are not default
+localization/e2e.spec.ts > Localization > locale preference > should save to the rendered locale after navigating back to a URL without a locale param
 localization/e2e.spec.ts > Localization > locale preference > should set preference on locale change and use preference no locale param is present
 localization/e2e.spec.ts > Localization > localize status > should not show stale data modal when editing a localized global draft
 localization/e2e.spec.ts > Localization > localize status > versions list > should only show published status when viewing the published locale
@@ -483,6 +501,30 @@ localization/e2e.spec.ts > Localization > publish specific locale > unpublish bu
 localization/e2e.spec.ts > Localization > should not show publish all locales option when no localized fields exist
 localization/e2e.spec.ts > Localization > should use label in search filter when string or object
 localization/e2e.spec.ts > Localization > unique localized field validation errors > should show correct field name in toast and highlight seoTitle inside tabs on duplicate unique value
+query-presets/e2e.spec.ts > Query Presets > can create and view preset with no filters or columns
+query-presets/e2e.spec.ts > Query Presets > can create new preset
+query-presets/e2e.spec.ts > Query Presets > can edit a preset through the document drawer
+query-presets/e2e.spec.ts > Query Presets > create preset with title, columns (Text + ID) and groupBy Text, then verify list view
+query-presets/e2e.spec.ts > Query Presets > only shows query presets related to the underlying collection
+query-presets/e2e.spec.ts > Query Presets > should apply groupBy when selecting a preset
+query-presets/e2e.spec.ts > Query Presets > should apply preset from URL query param
+query-presets/e2e.spec.ts > Query Presets > should clear groupBy when deselecting a preset
+query-presets/e2e.spec.ts > Query Presets > should clear selected preset and reset filters
+query-presets/e2e.spec.ts > Query Presets > should conditionally render "update for everyone" label based on if preset is shared
+query-presets/e2e.spec.ts > Query Presets > should delete a preset, clear selection, and reset changes
+query-presets/e2e.spec.ts > Query Presets > should display single relationship value in query preset modal
+query-presets/e2e.spec.ts > Query Presets > should not display query presets when admin.enableQueryPresets is not true
+query-presets/e2e.spec.ts > Query Presets > should not show save button after page reload with preset applied
+query-presets/e2e.spec.ts > Query Presets > should only enter modified state when changes are made to an active preset
+query-presets/e2e.spec.ts > Query Presets > should only show "edit" and "delete" controls when there is an active preset
+query-presets/e2e.spec.ts > Query Presets > should only show "reset" and "save" controls when there is an active preset and changes have been made
+query-presets/e2e.spec.ts > Query Presets > should reset active changes
+query-presets/e2e.spec.ts > Query Presets > should reset groupBy when clicking reset button on modified preset
+query-presets/e2e.spec.ts > Query Presets > should restore default columns after clearing a preset
+query-presets/e2e.spec.ts > Query Presets > should save groupBy when creating a new preset
+query-presets/e2e.spec.ts > Query Presets > should save last used preset to preferences and load on initial render
+query-presets/e2e.spec.ts > Query Presets > should select preset and apply filters
+query-presets/e2e.spec.ts > Query Presets > should update groupBy when saving changes to an active preset
 sort/e2e.spec.ts > Sort functionality > Orderable collection
 sort/e2e.spec.ts > Sort functionality > Orderable join fields
 validate/e2e.spec.ts > Publish all locales > should block publishing all locales and toast the invalid locale when a sibling locale is missing required data

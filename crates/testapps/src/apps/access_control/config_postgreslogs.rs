@@ -499,7 +499,7 @@ fn read_not_update_global() -> Global {
         .versions(false)
 }
 
-// Not ported yet: db.logger, access-control/config.postgreslogs.ts:14
+// Not ported yet: db, access-control/config.postgreslogs.ts:14
 pub fn config(config: Config) -> Config {
     config
         .admin(

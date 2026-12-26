@@ -445,6 +445,10 @@ fn languages_are_published_one_by_one() {
         let published = json!([both, { "en": "published", "de": "published" }]);
         assert_eq!(find(false).await, published);
 
+        let without_status = update(document! { "_status": null });
+        cms.update_global(without_status).await.unwrap();
+        assert_eq!(find(false).await, published);
+
         let none = update(Document::new()).unpublish_all_locales(true);
         cms.update_global(none).await.unwrap();
         let unpublished = json!([both, { "en": "draft", "de": "draft" }]);

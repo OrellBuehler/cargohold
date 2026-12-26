@@ -1,41 +1,27 @@
-use std::{path::Path, sync::Arc};
+use std::sync::Arc;
 
-use bytes::Bytes;
 use cargohold_contracts::{
-    Document, DocumentExt, Error, File, Req, Result, SanitizedCollection, Upload, Value, db,
-    document, field,
+    Document, DocumentExt, Error, File, FileToSave, Req, Result, SanitizedCollection, Upload, Value,
 };
+use http::StatusCode;
 use tracing::error;
 
 use crate::{
     address::{check_policy, resolve},
     checks::check,
-    cleanup::db_context,
-    content::{Content, blocking, is_complete, temp_path},
+    content::{Content, blocking, is_complete},
     data::ExternalFile,
-    edits::{Current, Edits},
+    edits::{Edits, Input, Point, Resolved, of_copy, set_focal_point},
     fetch::download,
-    local::{Source, directory, file_at, path_in},
-    names::{extension, is_image, next_name, safe_name},
-    probe::{Dimensions, dimensions},
-    serve::with_filename,
-    stored::{file_url, is_built_on_request},
+    local::{directory, file_at, path_in},
+    names::is_image,
+    output::{Built, Output, built_at_request},
+    plan::{Earlier, HookOwner, Outcome, Planner, Rebuild, Stage},
+    run::{Runner, with_transforms},
+    source::source_of,
+    state::{Checked, changed_keys},
+    stored::is_built_on_request,
 };
-
-#[derive(Clone, Debug)]
-pub struct FileToSave {
-    pub(crate) name: String,
-    pub(crate) source: Source,
-}
-
-impl FileToSave {
-    pub fn new(name: impl Into<String>, data: impl Into<Bytes>) -> Self {
-        Self {
-            name: name.into(),
-            source: Source::Bytes(data.into()),
-        }
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileOperation {
@@ -60,6 +46,98 @@ pub struct Generated {
     pub req: Req,
     pub data: Document,
     pub files: Vec<FileToSave>,
+    pub is_rename: bool,
+}
+
+#[derive(Clone, Copy)]
+enum Origin<'a> {
+    CopiedOriginal(&'a Document),
+    Document,
+    External(&'a ExternalFile),
+    New,
+    Original(&'a Document),
+}
+
+impl<'a> Origin<'a> {
+    fn original(self) -> Option<&'a Document> {
+        match self {
+            Self::CopiedOriginal(original) | Self::Original(original) => Some(original),
+            _ => None,
+        }
+    }
+}
+
+struct Processed<'a> {
+    planner: Planner<'a>,
+    resolved: Resolved,
+    supplied: bool,
+    transforms: Value,
+}
+
+impl<'a> Processed<'a> {
+    fn new(planner: &Planner<'a>, resolved: Resolved, doc: &Document, supplied: bool) -> Self {
+        let mut doc = doc.clone();
+        resolved.apply(&mut doc);
+        let transforms = doc.get("_transforms").cloned().unwrap_or_default();
+        let planner = Planner {
+            doc: Arc::new(doc),
+            ..planner.clone()
+        };
+        Self {
+            planner,
+            resolved,
+            supplied,
+            transforms,
+        }
+    }
+
+    fn set(&mut self, values: impl IntoIterator<Item = (&'static str, Value)>) {
+        let values = values.into_iter();
+        let mut doc = Document::clone(&self.planner.doc);
+        doc.extend(values.map(|(name, value)| (name.to_owned(), value)));
+        doc.insert("_transforms".into(), self.transforms.clone());
+        self.planner.doc = Arc::new(doc);
+    }
+
+    fn checked(&self) -> Checked<'_> {
+        Checked {
+            req: self.planner.req,
+            collection: &self.planner.collection.slug,
+            doc: with_transforms(&self.planner.doc, &self.transforms),
+            original_doc: self.planner.doc.clone(),
+        }
+    }
+
+    async fn check_supplied(&mut self) -> Result<()> {
+        if std::mem::take(&mut self.supplied) {
+            self.checked().check_definitions(None).await?;
+        }
+        Ok(())
+    }
+
+    async fn finish(mut self, mut data: Document, input: &Input<'_>) -> Result<Document> {
+        self.check_supplied().await?;
+        let before = self.planner.doc.get("_transforms");
+        let changed = changed_keys(&self.transforms, before.unwrap_or(&Value::Null));
+        if !changed.is_empty() {
+            self.checked().check_definitions(Some(&changed)).await?;
+        }
+        let resolved = match self.resolved.waits_for_file {
+            true => Input {
+                can_wait_for_file: false,
+                ..*input
+            }
+            .resolve()?,
+            false => self.resolved,
+        };
+        resolved.apply(&mut data);
+        let point = Point::from_value(self.transforms.get("focalPoint"));
+        if let Some(point) = point.filter(|_| input.has_focal_point) {
+            set_focal_point(&mut data, point);
+        }
+        data.insert("_transforms".into(), self.transforms);
+        Ok(data)
+    }
 }
 
 pub async fn generate(args: Generate<'_>) -> Result<Generated> {
@@ -76,121 +154,263 @@ pub async fn generate(args: Generate<'_>) -> Result<Generated> {
             req: req.clone(),
             data,
             files: Vec::new(),
+            is_rename: false,
         });
     };
     let is_copy = operation == FileOperation::Duplicate;
+    let is_update = operation == FileOperation::Update;
+    let incoming = if is_copy { stored } else { &data };
+    let current = if is_update { stored } else { incoming };
     let given = req.file.as_deref().filter(|_| !is_copy);
-    let has_focal_point = upload.focal_point != Some(false);
-    let edits = if is_copy {
-        Edits::of_copy(has_focal_point, &data, stored)
-    } else {
-        let is_create = operation == FileOperation::Create;
-        let current = Current {
-            data: &data,
-            stored: (!is_create).then_some(stored),
-            has_new_file: given.is_some(),
-            is_create,
-        };
-        Edits::new(&req.query, has_focal_point, &current)?
-    };
-    let prefix = data.text("prefix").map(str::to_owned);
-    let mut data = if is_copy { stored.clone() } else { data };
-
-    let is_kept = !is_copy
-        && (operation == FileOperation::Update
-            || data.text("mimeType").is_some()
-            || !edits.changes_focal_point(&data));
-    let is_external = args.external.is_some();
-    let read = match (given, args.external) {
-        (Some(_), _) => None,
-        (None, Some(file)) => Some(read_external(req, upload, &file).await?),
-        (None, None) if is_kept => None,
-        (None, None) => read_stored(req, upload, &data).await?,
-    };
-    let overwrites = match &read {
-        Some(_) => !is_copy && !is_external,
-        None => args.overwrite_existing_files,
-    };
-    let Some(file) = read.or_else(|| given.cloned()) else {
-        if args.requires_file {
-            return Err(Error::missing_file(&req.i18n));
-        }
-        edits.apply(&mut data, None);
-        return Ok(Generated {
-            req: req.clone(),
-            data,
-            files: Vec::new(),
-        });
-    };
-    let reference = file.upload_reference.as_ref();
+    let reference = given.and_then(|file| file.upload_reference.as_ref());
     if reference.is_some_and(|reference| !reference.is_null()) {
         return Err(Error::not_implemented("files sent straight to storage"));
     }
-
-    if !req.cms.config.upload.transformers.is_empty() {
-        return Err(Error::not_implemented("upload transformers"));
+    let can_store_original = !upload.disable_local_storage;
+    let content = given.map(Content::of).transpose()?;
+    let input = Input {
+        can_wait_for_file: operation == FileOperation::Create && given.is_none(),
+        collection: &collection.slug,
+        content: content.as_ref(),
+        data: &data,
+        has_focal_point: upload.focal_point != Some(false),
+        req,
+        stored: is_update.then_some(stored),
+    };
+    let resolved = match is_copy {
+        true => of_copy(&req.query, &data, stored),
+        false => input.resolve()?,
+    };
+    let mut doc = stored.clone();
+    if !is_copy {
+        doc.extend(data.clone());
     }
+    let planner = Planner {
+        collection,
+        doc: Arc::default(),
+        document_id: is_update.then(|| stored.get("id").cloned()).flatten(),
+        req,
+    };
+    let is_supplied = data.contains_key("_transforms");
+    let mut processed = Processed::new(&planner, resolved, &doc, is_supplied);
+    let mut edits = processed.resolved.edits;
+
+    let original = current.get("original").and_then(Value::as_object);
+    let origin = match (given, &args.external, original) {
+        (Some(_), _, _) => Origin::New,
+        (None, Some(external), _) => Origin::External(external),
+        (None, None, Some(original))
+            if is_update
+                && original.text("filename").is_some()
+                && original.text("url").is_some() =>
+        {
+            Origin::Original(original)
+        }
+        (None, None, Some(original)) if is_copy && is_built_on_request(current) => {
+            Origin::CopiedOriginal(original)
+        }
+        _ => Origin::Document,
+    };
+    let retained = match origin {
+        Origin::Original(original) => Some(original),
+        _ => None,
+    };
+    let stored_type = retained.unwrap_or(current).text("mimeType");
+    let stored_type = stored_type.or(current.text("mimeType")).unwrap_or_default();
+    if let Some(original) = origin.original() {
+        let get = |name: &str| original.get(name).cloned().unwrap_or_default();
+        processed.set([("filesize", get("filesize")), ("mimeType", get("mimeType"))]);
+    }
+
+    let fail = |error: Error| to_upload_error(req, error);
+    let (outcome, mut earlier) = match origin {
+        Origin::New => (Outcome::Keep, None),
+        Origin::External(_) => (Outcome::Rebuild, None),
+        _ => {
+            let rebuild = Rebuild {
+                can_apply_at_request: match origin {
+                    Origin::Original(_) => true,
+                    Origin::CopiedOriginal(_) => can_store_original,
+                    _ => false,
+                },
+                can_keep_variants: retained.is_some(),
+                has_crop_edit: Edits::query_changes_size(&req.query),
+                has_edit: edits.has_edit(incoming),
+                has_focal_point_edit: edits.changes_focal_point(current),
+                is_copy,
+                mime_type: stored_type,
+                previous: is_update.then(|| stored.get("_transforms").unwrap_or(&Value::Null)),
+                transforms: &processed.transforms,
+                variants: current.get("variants").and_then(Value::as_object),
+            };
+            let rebuild = processed.planner.rebuild(rebuild);
+            rebuild.await.map_err(fail)?
+        }
+    };
+    let finish = |mut data: Document, details: Document| {
+        data.extend(details);
+        if args.is_draft {
+            data.insert("_status".into(), "draft".into());
+        }
+        data
+    };
+    if let (Outcome::ApplyAtRequest, Some(original)) = (outcome, retained) {
+        let details = built_at_request(original, &processed.transforms);
+        let data = finish(incoming.clone(), details);
+        return Ok(Generated {
+            req: req.clone(),
+            data: processed.finish(data, &input).await?,
+            files: Vec::new(),
+            is_rename: false,
+        });
+    }
+
+    let mut file = given.cloned();
+    let mut overwrites = args.overwrite_existing_files;
+    if matches!(outcome, Outcome::Rebuild | Outcome::CopyForRequest) {
+        if let Some(original) = origin.original() {
+            edits = edits.with_saved(&processed.transforms, original);
+        }
+        file = match origin {
+            Origin::External(external) => Some(read_external(req, upload, external).await?),
+            origin => {
+                let from = origin.original().unwrap_or(current);
+                read_stored(req, upload, from, stored_type).await?
+            }
+        };
+        if file.is_some() {
+            overwrites = !matches!(origin, Origin::External(_));
+        }
+        if let (Some(file), Some(name)) = (&mut file, current.text("filename"))
+            && retained.is_some()
+            && !name.is_empty()
+        {
+            file.name = name.into();
+        }
+    }
+    let overwrites = overwrites && !is_copy;
+    let Some(file) = file else {
+        if args.requires_file {
+            return Err(Error::missing_file(&req.i18n));
+        }
+        return Ok(Generated {
+            req: req.clone(),
+            data: processed.finish(incoming.clone(), &input).await?,
+            files: Vec::new(),
+            is_rename: false,
+        });
+    };
 
     let checked = collection.clone();
-    let (file, size) = blocking(move || inspect(&checked, file)).await?;
-    let fail = |cause: Error| {
-        error!("{cause}");
-        Error::file_upload(&req.i18n)
-    };
-    let mut name = safe_name(&file.name, None).map_err(fail)?;
-    let mut mime_type = file.mimetype.clone();
-    if mime_type == "application/xml" && extension(&name) == "svg" {
-        mime_type = "image/svg+xml".into();
-    }
-    if !overwrites || !upload.disable_local_storage {
-        name = free_name(req, collection, upload, name, prefix.as_deref())
-            .await
-            .map_err(fail)?;
-    }
-
-    edits.apply(&mut data, Some(&file.mimetype));
-    data.insert("filename".into(), name.clone().into());
-    data.insert("filesize".into(), file.size.into());
-    data.insert("mimeType".into(), mime_type.into());
-    let old = if operation == FileOperation::Update {
-        stored
-    } else {
-        &data
-    };
-    let was_built_on_request = is_built_on_request(old);
-    let old_prefix = old.get("prefix").cloned();
-    let sides = size.map(|Dimensions { width, height }| [("width", width), ("height", height)]);
-    let sides = sides.into_iter().flatten();
-    data.extend(sides.clone().map(|(side, size)| (side.into(), size.into())));
-    if !upload.disable_local_storage {
-        let url = file_url(&req.cms.config.routes.api, &collection.slug, &name, false);
-        let mut original = document! {
-            "filename": name, "filesize": file.size, "mimeType": file.mimetype, "url": url,
+    let file = blocking(move || check_type(&checked, file)).await?;
+    if processed.resolved.waits_for_file {
+        let content = Content::of(&file)?;
+        let input = Input {
+            content: Some(&content),
+            ..input
         };
-        original.extend(old_prefix.map(|prefix| ("prefix".into(), prefix)));
-        original.extend(sides.map(|(side, size)| (side.into(), size.into())));
-        data.insert("original".into(), original.into());
+        let resolved = input.resolve()?;
+        edits = resolved.edits;
+        processed = Processed::new(&planner, resolved, &doc, is_supplied);
+        earlier = None;
     }
-    if was_built_on_request {
-        data.insert("_stored".into(), Value::Null);
-    }
-    if args.is_draft {
-        data.insert("_status".into(), "draft".into());
-    }
-
-    let mut files = Vec::new();
-    let mut req = req.clone();
-    if let Some(path) = temp_path(&file) {
-        if !upload.disable_local_storage {
-            let source = Source::Path(path.into());
-            files.push(FileToSave { name, source });
+    processed.set([
+        ("filename", file.name.as_str().into()),
+        ("filesize", file.size.into()),
+        ("mimeType", file.mimetype.as_str().into()),
+    ]);
+    let earlier = match earlier.filter(|earlier| earlier.plan.mime_type == file.mimetype) {
+        Some(earlier) => earlier,
+        None => {
+            let planner = &processed.planner;
+            let plan = planner.upload(&file.mimetype).await.map_err(fail)?;
+            let is_applied_at_request =
+                planner.is_applied_at_request(&plan, &processed.transforms, can_store_original);
+            Earlier {
+                is_applied_at_request: is_applied_at_request.await.map_err(fail)?,
+                kept_variants: Vec::new(),
+                plan,
+            }
         }
-    } else if is_complete(&file) {
-        let source = Source::Bytes(file.data.clone());
-        files.push(FileToSave { name, source });
+    };
+    let Earlier {
+        is_applied_at_request,
+        kept_variants,
+        plan,
+    } = earlier;
+    if is_copy
+        && !matches!(origin, Origin::CopiedOriginal(_))
+        && let Value::Object(transforms) = &mut processed.transforms
+    {
+        transforms.retain(|key, _| key == "focalPoint" || !plan.claims(key));
+        if transforms.is_empty() {
+            processed.transforms = Value::Null;
+        }
+        processed.set([]);
+    }
+    processed.check_supplied().await?;
+
+    let (stages, owners): (&[Stage<'_>], &[HookOwner<'_>]) = match is_applied_at_request {
+        true => (&[], &[]),
+        false => (&plan.stages, &plan.owners),
+    };
+    let build = async {
+        let has_work = !stages.is_empty() || !owners.is_empty();
+        let mut transformed = None;
+        if has_work && is_complete(&file) {
+            let runner = Runner {
+                original: source_of(&file),
+                planner: &processed.planner,
+            };
+            let run = runner.run(stages, owners, &kept_variants, &mut processed.transforms);
+            transformed = Some(run.await?);
+        }
+        let output = Output {
+            current,
+            focal_point: edits.focal_point,
+            has_focal_point_change: edits.changes_focal_point(current),
+            is_applied_at_request,
+            is_resetting_crop: retained.is_some_and(|original| edits.resets_crop(original)),
+            kept_variants,
+            overwrites,
+            planner: processed.planner.clone(),
+            prefix: data.text("prefix").map(str::to_owned),
+            retained,
+            transformed,
+            transforms: &processed.transforms,
+            upload,
+            file,
+        };
+        output.build().await
+    };
+    let built = build.await.map_err(fail)?;
+    let Built {
+        data: details,
+        file,
+        files,
+    } = built;
+    let data = finish(incoming.clone(), details);
+    let mut req = req.clone();
+    if let Some(file) = file {
         req = req.with(|parts| parts.file = Some(Arc::new(file)));
     }
-    Ok(Generated { req, data, files })
+    Ok(Generated {
+        req,
+        data: processed.finish(data, &input).await?,
+        files,
+        is_rename: false,
+    })
+}
+
+fn to_upload_error(req: &Req, error: Error) -> Error {
+    if error.name == "ValidationError" || error.status == StatusCode::NOT_IMPLEMENTED {
+        return error;
+    }
+    error!("{error}");
+    match &*error.name {
+        "TransformerContractError" => error,
+        _ => Error::file_upload(&req.i18n),
+    }
 }
 
 async fn read_external(req: &Req, upload: &Upload, file: &ExternalFile) -> Result<File> {
@@ -203,11 +423,14 @@ async fn read_external(req: &Req, upload: &Upload, file: &ExternalFile) -> Resul
     file.map_err(|cause| Error::file_retrieval(&req.i18n, Some(&cause.message)))
 }
 
-async fn read_stored(req: &Req, upload: &Upload, doc: &Document) -> Result<Option<File>> {
-    let Some(filename) = doc.text("filename").filter(|name| !name.is_empty()) else {
-        return Ok(None);
-    };
-    let Some(url) = doc.text("url").filter(|url| !url.is_empty()) else {
+async fn read_stored(
+    req: &Req,
+    upload: &Upload,
+    doc: &Document,
+    mime_type: &str,
+) -> Result<Option<File>> {
+    let filled = |name: &str| doc.text(name).filter(|text| !text.is_empty());
+    let Some((filename, url)) = filled("filename").zip(filled("url")) else {
         return Ok(None);
     };
     if filename.contains("../") || filename.contains("..\\") {
@@ -226,54 +449,19 @@ async fn read_stored(req: &Req, upload: &Upload, doc: &Document) -> Result<Optio
     };
     let mut file = file.map_err(|cause| Error::file_retrieval(&req.i18n, Some(&cause.message)))?;
     if file.mimetype.is_empty() {
-        file.mimetype = doc.text("mimeType").unwrap_or_default().into();
+        file.mimetype = mime_type.into();
     }
     Ok(Some(file))
 }
 
-fn inspect(collection: &SanitizedCollection, mut file: File) -> Result<(File, Option<Dimensions>)> {
-    let content = Content::of(&file)?;
+fn check_type(collection: &SanitizedCollection, mut file: File) -> Result<File> {
     if let Some(upload) = collection.upload.get() {
-        let detected = check(upload, &content, &file.name, &file.mimetype)?;
+        let detected = check(upload, &Content::of(&file)?, &file.name, &file.mimetype)?;
         let detected =
             detected.filter(|detected| is_image(&file.mimetype) || is_image(detected.mime_type));
         if let Some(detected) = detected {
             file.mimetype = detected.mime_type.into();
         }
     }
-    let size = is_image(&file.mimetype).then(|| dimensions(&content).ok()?);
-    Ok((file, size.flatten()))
-}
-
-async fn free_name(
-    req: &Req,
-    collection: &SanitizedCollection,
-    upload: &Upload,
-    mut name: String,
-    prefix: Option<&str>,
-) -> Result<String> {
-    let has_prefix = |field: &cargohold_contracts::Field| field.name.as_deref() == Some("prefix");
-    let prefix = prefix.filter(|_| collection.fields.iter().any(has_prefix));
-    let directory = directory(upload)?;
-    loop {
-        let mut filter = with_filename(collection, &name);
-        if let Some(prefix) = prefix {
-            filter = filter.and(field("prefix").equals(prefix));
-        }
-        let find = db::FindOne {
-            filter,
-            ..db::FindOne::new(collection.slug.as_str())
-        };
-        let is_taken = req.cms.db.find_one(&db_context(req), find).await?.is_some()
-            || exists(&directory, &name).await?;
-        if !is_taken {
-            return Ok(name);
-        }
-        name = next_name(&name);
-    }
-}
-
-async fn exists(directory: &Path, name: &str) -> Result<bool> {
-    let path = path_in(directory, name)?;
-    Ok(tokio::fs::try_exists(path).await?)
+    Ok(file)
 }

@@ -1,0 +1,31 @@
+plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Custom View - Upload Form Test > Image Upload Form: accepts valid PNG and shows upload result
+plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Custom View - Upload Form Test > Image Upload Form: shows MIME type error when uploading PDF
+plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Custom View - Upload Form Test > Multi-File Upload Form: submits two images + one document and shows both collections in result
+plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Custom View - Upload Form Test > Upload Form: submission is visible in admin with submissionUploads image
+plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Custom View - Upload Form Test > Upload Form: submits with valid image and shows upload result
+plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Custom View - Upload Form Test > renders both upload form sections
+plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Form submissions collection > can create form submission
+plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Form submissions collection > can create form submission - with date field
+plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Form submissions collection > can create form submission from the admin panel
+plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Form submissions collection > has form submissions
+plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Forms collection > has contact form
+plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields > accepts valid image upload with MIME type restrictions via REST API
+plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields > can submit form with direct file upload via REST API
+plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields > can submit form with mixed fields (text + upload) via REST API
+plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields > can submit multi-file upload form via REST API and stores one entry per field
+plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields > supports pre-uploaded file IDs for backwards compatibility via REST API
+plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields > validates MIME type restrictions via REST API
+plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields > validates required upload field via REST API
+plugin-nested-docs/e2e.spec.ts > Category breadcrumbs > should refresh the readable child trail when renaming its parent
+plugin-nested-docs/e2e.spec.ts > Category breadcrumbs > should save the readable breadcrumb trail when editing a child
+plugin-nested-docs/e2e.spec.ts > Nested Docs Plugin > Core functionality > Draft parent slug does not update child
+plugin-nested-docs/e2e.spec.ts > Nested Docs Plugin > Core functionality > Parent slug updates breadcrumbs in child
+plugin-nested-docs/e2e.spec.ts > Nested Docs Plugin > Core functionality > Publishing parent doc should not publish child
+plugin-redirects/e2e.spec.ts > Redirects Plugin > Redirects collection > should display translated field labels in English (with custom override)
+plugin-redirects/e2e.spec.ts > Redirects Plugin > Redirects collection > should display translated field labels in German (custom translation)
+plugin-redirects/e2e.spec.ts > Redirects Plugin > Redirects collection > should display translated field labels in Spanish
+plugin-seo/e2e.spec.ts > SEO Plugin > Core functionality > Config tab should be merged in correctly
+plugin-seo/e2e.spec.ts > SEO Plugin > Core functionality > Indicator should be orangered and characters counted
+plugin-seo/e2e.spec.ts > SEO Plugin > Core functionality > Should auto-generate meta title when button is clicked in tabs
+plugin-seo/e2e.spec.ts > SEO Plugin > Core functionality > Should generate a search result preview based on content
+plugin-seo/e2e.spec.ts > SEO Plugin > i18n > support for another language

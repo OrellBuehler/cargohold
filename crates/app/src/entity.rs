@@ -161,7 +161,10 @@ pub(crate) fn sanitize_collection(collection: &mut Collection, shared: &Shared) 
         if collection.admin.use_as_title.as_deref() == Some("id") {
             collection.admin.use_as_title = Some("filename".into());
         }
-        merge_base_fields(&mut collection.fields, uploads::base_fields(upload));
+        let fields = uploads::base_fields(upload, &shared.upload_transforms);
+        merge_base_fields(&mut collection.fields, fields);
+        let hook = cargohold_files::before_read();
+        collection.hooks.before_read.insert(0, hook);
     }
     if let Toggle::Enabled(auth) = &mut collection.auth {
         if let Toggle::Enabled(username) = &mut auth.login_with_username

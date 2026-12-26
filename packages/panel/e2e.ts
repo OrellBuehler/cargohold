@@ -42,13 +42,41 @@ const leftOut = [
   '@visual',
   ...patterns
     .filter((pattern) => pattern.includes(' > '))
-    .map((pattern) => pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll(' > ', ' ')),
+    .map((pattern) =>
+      pattern.replace(/[.*+?^{}()|[\]\\]|\$(?!$)/g, '\\$&').replaceAll(' > ', ' '),
+    ),
 ].join('|')
 
 const passFile = options.pass && path.resolve(options.pass)
 const passList = passFile ? (await readFile(passFile, 'utf8').catch(() => '')).split('\n') : []
 const listed = new Set(passList.filter((line) => line && !line.startsWith('#')))
 const onlyListed = passFile && !options.add
+
+const suites = [
+  'versions',
+  'dashboard',
+  'admin/e2e/list-view:4',
+  'admin/e2e/general:3',
+  'a11y:3',
+  'admin/e2e/document-view:2',
+  'group-by:2',
+  'bulk-edit',
+  'admin/e2e/drawer',
+  'admin/e2e/sidebar-tabs',
+  'admin/e2e/tooltip',
+  'admin-root',
+  'admin-routing',
+  'base-path',
+  'embed',
+  'field-error-states',
+  'i18n',
+  'server-url',
+]
+
+const suiteOf = (id: string) => {
+  const folder = path.dirname(id.split(' > ')[0]!)
+  return suites.find((suite) => `${folder}/`.startsWith(`${suite.split(':')[0]}/`)) ?? folder
+}
 
 type Result = { error?: string; id: string; state: 'failed' | 'passed' | 'skipped' }
 
@@ -135,8 +163,10 @@ const run = async (target: string, index: number): Promise<Result[]> => {
       const [number, total] = (shard ?? '1/1').split('/').map(Number) as [number, number]
       const list = Bun.spawn([...command, '--list', '--reporter', 'list'], settings)
       const titles = new Set(
-        [...listed]
-          .filter((id) => onlyListed && id.startsWith(`${suite}/`))
+        [...(onlyListed ? listed : [])]
+          .filter((id) =>
+            positionals.length ? id.startsWith(`${suite}/`) : suiteOf(id).split(':')[0] === suite,
+          )
           .map((id) => id.split(' > ').slice(1).join(' › ')),
       )
       const titleOf = (line: string) => line.split(' › ').slice(2).join(' › ')
@@ -184,34 +214,11 @@ const run = async (target: string, index: number): Promise<Result[]> => {
   }
 }
 
-const suites = [
-  'versions',
-  'dashboard',
-  'admin/e2e/list-view:4',
-  'admin/e2e/general:3',
-  'a11y:3',
-  'admin/e2e/document-view:2',
-  'group-by:2',
-  'bulk-edit',
-  'admin/e2e/drawer',
-  'admin/e2e/sidebar-tabs',
-  'admin/e2e/tooltip',
-  'admin-root',
-  'admin-routing',
-  'base-path',
-  'embed',
-  'field-error-states',
-  'i18n',
-  'server-url',
-]
-
-const listedSuites = new Set(
-  [...listed].map((id) => {
-    const folder = path.dirname(id.split(' > ')[0]!)
-    return suites.find((suite) => `${folder}/`.startsWith(`${suite.split(':')[0]}/`)) ?? folder
-  }),
-)
-const wanted = positionals.length ? positionals : listed.size ? [...listedSuites] : suites
+const wanted = positionals.length
+  ? positionals
+  : listed.size
+    ? [...new Set([...listed].map(suiteOf))]
+    : suites
 
 const included = wanted.filter((target) => {
   if (patterns.includes(target.split(/[:#]/)[0]!)) {

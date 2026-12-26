@@ -12,10 +12,10 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize, Serializer};
 
 use crate::{
-    Block, ByteStream, Collection, Component, Database, DatabaseAdapter, Document, DocumentRef,
-    EntityConfig, Error, FallbackLocale, Field, FieldError, FieldOperation, FlattenedField,
-    Function, Label, Locale, PathSegment, Populate, Req, Result, SanitizedConfig, SchemaPurpose,
-    SchemaVariant, User, ValidateArgs, Validity, Value, macros::model,
+    Block, Collection, Component, Database, DatabaseAdapter, Document, DocumentRef, EntityConfig,
+    Error, FallbackLocale, Field, FieldError, FieldOperation, FileStore, FlattenedField, Function,
+    Label, Locale, PathSegment, Populate, Req, Result, SanitizedConfig, SchemaPurpose,
+    SchemaVariant, StorageAdapter, User, ValidateArgs, Validity, Value, macros::model,
 };
 
 macro_rules! handles {
@@ -57,6 +57,7 @@ handles! {
     Db(DatabaseAdapter);
     Editor(RichTextEditor);
     Email(EmailAdapter);
+    FileStorage(FileStore);
     Kv(KvAdapter);
     Storage(StorageAdapter);
 }
@@ -122,67 +123,6 @@ pub trait KvStore: Send + Sync {
     async fn has(&self, key: &str) -> Result<bool> {
         Ok(self.get(key).await?.is_some())
     }
-}
-
-#[async_trait]
-pub trait StorageAdapter: Send + Sync {
-    fn name(&self) -> &str;
-    fn collections(&self) -> &[String];
-
-    fn storage_key(&self, file: &StoredFile) -> String;
-    async fn write(&self, req: &Req, key: &str, content: StoredContent) -> Result<Document>;
-    async fn read(&self, req: &Req, key: &str, range: Option<ByteRange>) -> Result<ReadFile>;
-    async fn delete(&self, req: &Req, key: &str) -> Result<()>;
-    async fn copy(&self, req: &Req, from: &str, to: &str) -> Result<()>;
-
-    async fn rename(&self, req: &Req, from: &str, to: &str) -> Result<()> {
-        self.copy(req, from, to).await?;
-        self.delete(req, from).await
-    }
-
-    async fn upload_instructions(&self, _req: &Req, _upload: UploadRequest) -> Result<Value> {
-        Err(Error::not_implemented("client uploads for this storage"))
-    }
-
-    fn accepts_segments(&self) -> bool {
-        false
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct StoredFile {
-    pub object_key: Option<String>,
-    pub filename: String,
-    pub prefix: Option<String>,
-}
-
-pub struct StoredContent {
-    pub mime_type: String,
-    pub size: u64,
-    pub content: ByteStream,
-}
-
-pub struct ReadFile {
-    pub headers: HeaderMap,
-    pub size: u64,
-    pub content: ByteStream,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ByteRange {
-    pub start: u64,
-    pub end: Option<u64>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct UploadRequest {
-    pub collection_slug: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub doc_prefix: Option<String>,
-    pub filename: String,
-    pub filesize: u64,
-    pub mime_type: String,
 }
 
 pub trait JsonSchemas {

@@ -210,15 +210,16 @@ fn internal_text(name: &str) -> Field {
     text(name).admin(internal()).into()
 }
 
-fn transforms_field() -> Field {
+fn transforms_field(schema: &Value) -> Field {
     let mut field: Field = json("_transforms")
         .interface_name("UploadTransforms")
         .json_schema(JsonSchema {
             file_match: vec!["payload://upload-transforms".into()],
-            schema: Some(transforms_schema()),
+            schema: Some(cargohold_contracts::json!({ "anyOf": [schema, { "type": "null" }] })),
             uri: "payload://upload-transforms".into(),
         })
         .label("Transforms")
+        .validate(cargohold_files::validate_transforms)
         .before_change(|args: FieldHookArgs| {
             let is_empty = match &args.value {
                 None => args.operation == Some(FieldOperation::Create),
@@ -237,90 +238,6 @@ fn transforms_field() -> Field {
         .into();
     field.admin.disabled = true.into();
     field
-}
-
-fn transforms_schema() -> Value {
-    use cargohold_contracts::json as value;
-    let position = || value!({ "type": "integer", "minimum": 0 });
-    let size = || value!({ "type": "integer", "minimum": 1 });
-    let percentage = || value!({ "type": "number", "maximum": 100, "minimum": 0 });
-    let strict = |description: &str, properties: Value, required: &[&str]| {
-        let mut schema = value!({
-            "type": "object",
-            "additionalProperties": false,
-            "description": description,
-            "properties": properties,
-        });
-        if !required.is_empty() {
-            schema["required"] = value!(required);
-        }
-        schema
-    };
-    value!({
-        "anyOf": [
-            {
-                "type": "object",
-                "additionalProperties": true,
-                "properties": {
-                    "clip": strict(
-                        "Time range on the original, in milliseconds. Start inclusive, end exclusive.",
-                        value!({ "endMs": size(), "startMs": position() }),
-                        &["startMs", "endMs"],
-                    ),
-                    "crop": strict(
-                        "Rectangle in original-file pixels, applied before resize and encoding.",
-                        value!({ "height": size(), "width": size(), "x": position(), "y": position() }),
-                        &["x", "y", "width", "height"],
-                    ),
-                    "encoding": {
-                        "type": "object",
-                        "description": "Encoding settings for the output format. Does not select the format.",
-                    },
-                    "flip": strict(
-                        "Mirror the image on one or both axes.",
-                        value!({ "horizontal": { "type": "boolean" }, "vertical": { "type": "boolean" } }),
-                        &[],
-                    ),
-                    "focalPoint": strict(
-                        "Preferred point as percentages of the original, from 0 to 100.",
-                        value!({ "x": percentage(), "y": percentage() }),
-                        &["x", "y"],
-                    ),
-                    "metadataPolicy": strict(
-                        "Keep or remove metadata embedded in the output file.",
-                        value!({ "mode": { "type": "string", "enum": ["preserve", "strip"] } }),
-                        &["mode"],
-                    ),
-                    "pageRange": strict(
-                        "One-based, inclusive page range on the original document.",
-                        value!({ "endPage": size(), "startPage": size() }),
-                        &["startPage", "endPage"],
-                    ),
-                    "posterFrame": strict(
-                        "Video frame to use as the poster, in milliseconds on the original.",
-                        value!({ "timestampMs": position() }),
-                        &["timestampMs"],
-                    ),
-                    "resize": strict(
-                        "Target size for visual media.",
-                        value!({
-                            "fit": { "type": "string", "enum": ["contain", "cover", "fill", "inside", "outside"] },
-                            "height": size(),
-                            "width": size(),
-                            "withoutEnlargement": { "type": "boolean" },
-                        }),
-                        &[],
-                    ),
-                    "rotate": strict(
-                        "Clockwise rotation in degrees.",
-                        value!({ "angle": { "type": "number" } }),
-                        &["angle"],
-                    ),
-                },
-            },
-            { "type": "null" },
-        ],
-    })
 }
 
 fn variant_field(size: &ImageSize) -> Field {
@@ -355,7 +272,7 @@ fn variant_field(size: &ImageSize) -> Field {
         .into()
 }
 
-pub(crate) fn base_fields(upload: &Upload) -> Vec<Field> {
+pub(crate) fn base_fields(upload: &Upload, transforms: &Value) -> Vec<Field> {
     let mut filename = filename_field();
     filename.unique = upload.filename_compound_index.is_empty();
     let sizes = || {
@@ -380,7 +297,7 @@ pub(crate) fn base_fields(upload: &Upload) -> Vec<Field> {
     ];
     fields.extend(sizes());
     fields.push(stored_field());
-    fields.push(transforms_field());
+    fields.push(transforms_field(transforms));
     fields.push(
         original
             .field(internal_text("prefix"))

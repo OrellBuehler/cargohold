@@ -1,7 +1,8 @@
 use std::{collections::HashMap, io, sync::Arc};
 
 use cargohold_contracts::{
-    Document, DocumentExt, Error, Id, Req, Result, SanitizedCollection, Upload, Value,
+    Document, DocumentExt, Error, FileContent, FileToSave, Id, Req, Result, SanitizedCollection,
+    Upload, Value,
     db::{Find, UpdateVersion},
     document, field,
 };
@@ -11,8 +12,7 @@ use cargohold_versions::{SaveVersion, save_version};
 use crate::{
     cleanup::{NewFiles, db_context, delete_unmanaged, remove_unless_saved, remove_when_unused},
     content::blocking,
-    generate::FileToSave,
-    local::{Source, create, directory, path_in},
+    local::{create, directory, path_in},
     names::encode,
     stored::{StoredFile, entry, stored_files, with_original},
 };
@@ -35,8 +35,8 @@ pub async fn store_files(
             are_kept: false,
         };
         for file in files {
-            create(&stored.directory, &file.name, &file.source)?;
-            stored.keys.push(file.name);
+            create(&stored.directory, &file.filename, &file.content)?;
+            stored.keys.push(file.filename);
         }
         Ok(stored)
     });
@@ -82,7 +82,7 @@ pub async fn replace_files(
     Ok(())
 }
 
-async fn versions_of(
+pub(crate) async fn versions_of(
     req: &Req,
     collection: &SanitizedCollection,
     id: &Id,
@@ -140,7 +140,7 @@ async fn keep_in_versions(
         };
         let mut renamed = HashMap::new();
         for (key, id) in names {
-            let source = Source::Path(path_in(&copies.directory, &key)?);
+            let source = FileContent::Path(path_in(&copies.directory, &key)?);
             let mut suffix = 0;
             let name = loop {
                 let name = archived_name(&key, &id, suffix);
@@ -193,7 +193,7 @@ async fn keep_in_versions(
     Ok(())
 }
 
-fn is_taken(error: &Error) -> bool {
+pub(crate) fn is_taken(error: &Error) -> bool {
     let source = error.source.as_ref();
     source
         .and_then(|source| source.downcast_ref::<io::Error>())

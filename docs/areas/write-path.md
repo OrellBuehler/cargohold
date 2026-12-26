@@ -41,6 +41,8 @@ What validation does differently from Payload:
 - A date without a time zone, such as `12/31/2024`, is read as UTC. Payload uses the time zone of the server.
 - JSON schemas are checked by `crates/fields/src/json_schema`, which gives the same answers as zod for the cases in `crates/fields/tests/schemas.json`. The formats `credit_card`, `iban` and `jwt` and schemas that are only given as an address are refused with 501 instead of being ignored.
 - A related document that cannot be checked because a part of Cargohold is missing is answered with 501. Payload logs every error of that check and calls the value invalid.
+- A `_status` other than `draft` and `published` is an error of that field. Payload does not check it and fails with 500 if nothing else is wrong.
+- A document whose collection has IDs of its own needs one that fits. Without one, the answer is 400 instead of 500. For a text as the ID of a collection with numbers, Payload stores a document with the ID `NaN`, which no request finds again.
 
 ### Tests that cannot pass as they are
 

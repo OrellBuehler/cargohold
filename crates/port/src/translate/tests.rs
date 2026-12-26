@@ -629,7 +629,7 @@ fn dates_are_compared_as_numbers() {
     );
     assert_eq!(
         reason(&FIELD_HOOK, "const rule = () => `on ${new Date()}`"),
-        "writes a date in the server's time zone"
+        "writes a date as a text"
     );
 }
 
@@ -838,5 +838,119 @@ fn hashes_are_written_as_hex() {
             const rule = () => createHash('md5').update('a').digest('hex')"
         ),
         "calls `createHash` in an unusual way"
+    );
+}
+
+#[test]
+fn list_callbacks_take_an_index_and_named_functions() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const label = (item) => `${item.name}`
+            const rule = ({ data }) => {
+                data.tags = data.tags.filter((tag, index, all) => all.indexOf(tag) === index)
+                data.names = data.items.map(label)
+                return data
+            }"
+        ),
+        "let value = args.data.prop(\"tags\").list().map(|items| items.iter().zip(0i64..)\
+         .filter(|&(tag, index)| items.index_of(tag).is(index)).map(|(tag, _)| tag).cloned()\
+         .collect::<Value>());\n\
+         args.data.assign(\"tags\", value);\n\
+         let value = args.data.prop(\"items\").list().map(|items| items.iter()\
+         .map(|item| Some(Value::from(item.prop(\"name\").to_text()))).collect::<Value>());\n\
+         args.data.assign(\"names\", value);\n\
+         Some(args.data)"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                data.items.forEach((item, index) => { item.order = index })
+                return data
+            }"
+        ),
+        "let mut items = args.data.prop(\"items\").cloned();\n\
+         for (item, index) in objects_mut(&mut items).zip(0i64..) {\n\
+         item.assign(\"order\", index);\n}\n\
+         args.data.assign(\"items\", items);\n\
+         Some(args.data)"
+    );
+}
+
+#[test]
+fn sets_maps_and_other_properties_are_ported() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                const totals = new Map()
+                for (const { sku, count } of req.data.items) {
+                    totals.set(sku, (totals.get(sku) || 0) + count)
+                }
+                const { secret, ...rest } = req.data
+                return Response.json({ rest, totals: Object.fromEntries(totals) })
+            }"
+        ),
+        "let mut totals = Map::default();\n\
+         for item in req.data.prop(\"items\").list().into_iter().flatten() {\n\
+         let value = add(totals.get(item.prop(\"sku\")).truthy_or(0), item.prop(\"count\"));\n\
+         totals.set(item.prop(\"sku\"), value);\n}\n\
+         let rest = without(&req.data, &[\"secret\"]);\n\
+         json_response(StatusCode::OK, &Document::new().with(\"rest\", &rest)\
+         .with(\"totals\", from_entries(totals.entries())))"
+    );
+}
+
+#[test]
+fn dates_are_changed_in_the_time_zone_of_the_server() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const due = new Date(data.start)
+                due.setDate(due.getDate() + 14)
+                return { ...data, due }
+            }"
+        ),
+        "let mut due = time_of(args.data.prop(\"start\"));\n\
+         due = set_date(due, [get_date(due) + 14.0]);\n\
+         Some(args.data.with(\"due\", iso_date(due)))"
+    );
+}
+
+#[test]
+fn work_that_is_not_waited_for_goes_on_in_the_background() {
+    assert_eq!(
+        body(
+            &AFTER_CHANGE,
+            "const rule = ({ doc, req }) => {
+                req.payload.update({ collection: 'stats', id: doc.stats, data: { is: 1 } })
+                    .catch((error) => { console.error(error) })
+                return doc
+            }"
+        ),
+        "{\nlet doc = args.doc.clone();\nlet req = args.req.clone();\n\
+         in_background(async move {\n\
+         if let Err(error) = req.cms.update_by_id(UpdateById::new(\"stats\", \
+         doc.prop(\"stats\").to_id(), document! { \"is\": 1 })).await {\n\
+         log::error(error.to_string());\n}\nOk(())\n});\n}\n\
+         Some(args.doc)"
+    );
+}
+
+#[test]
+fn a_variable_does_not_hide_a_helper_that_is_used_later() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const keys = Object.keys(data)
+                return { keys, others: Object.keys(data.meta) }
+            }"
+        ),
+        "let keys_2 = keys(&args.data);\n\
+         Some(Document::new().with(\"keys\", &keys_2)\
+         .with(\"others\", keys(args.data.prop(\"meta\"))))"
     );
 }

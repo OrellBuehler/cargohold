@@ -1,4 +1,5 @@
 # Payload's browser tests that e2e.ts leaves out. An entry names a suite, a group of tests or a test.
+# A `$` at the end names only the test with exactly this title, not others that begin with it.
 # With `database` or `server` (`payload` or `cargohold`) it counts only for runs with that one.
 
 [[excluded]]
@@ -18,6 +19,7 @@ tests = [
   "bulk-edit/e2e.spec.ts > Bulk Edit > should delete many",
   "group-by/e2e.spec.ts > Group By > describes bulk deletion when the group value contains spaces",
   "v4/e2e.spec.ts > should respect reduced motion for loading shimmers",
+  "plugin-seo/e2e.spec.ts > SEO Plugin > Core functionality > preview URL > should update the search result preview URL after saving",
 ]
 
 [[excluded]]
@@ -102,6 +104,7 @@ tests = ["admin/e2e/general/e2e.spec.ts > General > metadata > og meta > should 
 database = "postgres"
 reason = "Compares an id with a text, or types it into a field for numbers. Works only with ids that are text, as in MongoDB. Real Payload fails here on Postgres too."
 tests = [
+  "uploads/e2e.spec.ts > Uploads > should preserve collection when bulk selecting polymorphic uploads",
   "fields-relationship/e2e.spec.ts > Relationship Field > existing relationships > should highlight existing relationship",
   "fields-relationship/e2e.spec.ts > Relationship Field > existing relationships > should show id on relation in list view",
   "fields-relationship/e2e.spec.ts > Relationship Field > existing relationships > should update relationship values on page change in list view",
@@ -111,7 +114,7 @@ tests = [
   "fields-relationship/e2e.spec.ts > Relationship Field > filterOptions > should allow usage of relationTo in `filterOptions`",
   "fields-relationship/e2e.spec.ts > Relationship Field > filterOptions > should apply `filterOptions` of nested fields to list view filter controls",
   "fields-relationship/e2e.spec.ts > Relationship Field > filterOptions > should apply filter options within list view filter controls",
-  "fields-relationship/e2e.spec.ts > Relationship Field > relationship field in where builder > should filter on monomorphic hasMany=false relationship field - is in",
+  "fields-relationship/e2e.spec.ts > Relationship Field > relationship field in where builder > should filter on monomorphic hasMany=false relationship field - is in$",
   "fields-relationship/e2e.spec.ts > Relationship Field > relationship field in where builder > should filter on monomorphic hasMany=true relationship field - is in",
   "fields-relationship/e2e.spec.ts > Relationship Field > relationship field in where builder > should filter on polymorphic hasMany=false relationship field - equals",
   "fields-relationship/e2e.spec.ts > Relationship Field > relationship field in where builder > should filter on polymorphic hasMany=true relationship field - equals",
@@ -144,6 +147,14 @@ tests = [
   "fields/collections/Code/e2e.spec.ts > Code > should show Monaco suggestions outside of the editor bounds",
   "auth-api-key/e2e.spec.ts > API key fields > should regenerate and revoke an API key",
   "auth-api-key/e2e.spec.ts > revealable keys > should report an API key update request failure",
+  "lexical/collections/LexicalSlugFieldNameCollision",
+]
+
+[[excluded]]
+reason = "Counts the requests from the moment a new block shows. The answers come so fast that the update for the text typed before it, which the form holds back for 250 ms, is counted as well."
+tests = [
+  "lexical/collections/_LexicalFullyFeatured/db/e2e.spec.ts > Lexical Fully Featured - database > ensure block name can be saved and loaded",
+  "lexical/collections/_LexicalFullyFeatured/db/e2e.spec.ts > Lexical Fully Featured - database > auto upload > ensure block contents are not reset on save on both create and update",
 ]
 
 [[excluded]]
@@ -170,4 +181,14 @@ reason = "Looks for the number of the document in the whole address. Whether tha
 tests = [
   "localization/e2e.spec.ts > Localization > localized duplicate > should duplicate data for all locales",
   "localization/e2e.spec.ts > Localization > duplicate selected locales > should duplicate document with data from selected locales",
+]
+
+[[excluded]]
+server = "cargohold"
+reason = "Expects the number of bytes that the encoder of sharp gives. Cargohold's own encoder gives other bytes for the same size and format."
+tests = [
+  "uploads/e2e.spec.ts > Uploads > should upload image with metadata",
+  "uploads/e2e.spec.ts > Uploads > should upload image without metadata",
+  "uploads/e2e.spec.ts > Uploads > should only upload image with metadata if jpeg mimetype",
+  "uploads/e2e.spec.ts > Uploads > image manipulation > should update image alignment based on focal point",
 ]

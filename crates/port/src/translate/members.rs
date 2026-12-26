@@ -4,6 +4,7 @@ pub enum Kind {
     Undefined,
     Address,
     Bool,
+    Bytes,
     Cms,
     Context,
     Cookies,
@@ -27,6 +28,7 @@ pub enum Kind {
     Json,
     Localization,
     Logger,
+    Map,
     Number,
     Object,
     Optional,
@@ -37,6 +39,7 @@ pub enum Kind {
     Request,
     ResponseHeaders,
     Scalar,
+    Set,
     Tasks,
     Text,
     Translate,
@@ -113,6 +116,18 @@ pub const PAGE: &[Member] = &[
 ];
 
 pub const BULK: &[Member] = &[("docs", ".docs", Documents)];
+
+pub const DISTINCT: &[Member] = &[
+    ("hasNextPage", ".info.has_next_page", Bool),
+    ("hasPrevPage", ".info.has_prev_page", Bool),
+    ("limit", ".info.limit", Integer),
+    ("nextPage", ".info.next_page", Scalar),
+    ("page", ".info.page", Integer),
+    ("prevPage", ".info.prev_page", Scalar),
+    ("totalDocs", ".info.total_docs", Integer),
+    ("totalPages", ".info.total_pages", Integer),
+    ("values", ".values", Documents),
+];
 
 pub const COUNT: &[Member] = &[("totalDocs", ".total_docs", Integer)];
 
@@ -475,5 +490,5 @@ const FIELD_OPERATION_ALWAYS: Member = (
 );
 
 pub fn is_answer(members: &[Member]) -> bool {
-    [BULK, COUNT, LOGIN, PAGE].contains(&members)
+    [BULK, COUNT, DISTINCT, LOGIN, PAGE].contains(&members)
 }
