@@ -1,0 +1,19 @@
+{
+  "@/Footer/RowLabel#RowLabel": "./RowLabel.tsx#RowLabel",
+  "@/Header/RowLabel#RowLabel": "./RowLabel.tsx#RowLabel",
+  "@/components/BeforeLogin#default": {
+    "component": "./BeforeLogin.tsx#default",
+    "browserSafe": true
+  },
+  "@/components/GettingStarted#default": {
+    "component": "./GettingStarted.tsx#default",
+    "browserSafe": true
+  },
+  "@payloadcms/plugin-search/client#LinkToDoc": "@payloadcms/plugin-search/client#LinkToDoc",
+  "@payloadcms/plugin-search/client#ReindexButton": "@payloadcms/plugin-search/client#ReindexButton",
+  "@payloadcms/plugin-seo/client#MetaDescriptionComponent": "@payloadcms/plugin-seo/client#MetaDescriptionComponent",
+  "@payloadcms/plugin-seo/client#MetaImageComponent": "@payloadcms/plugin-seo/client#MetaImageComponent",
+  "@payloadcms/plugin-seo/client#MetaTitleComponent": "@payloadcms/plugin-seo/client#MetaTitleComponent",
+  "@payloadcms/plugin-seo/client#OverviewComponent": "@payloadcms/plugin-seo/client#OverviewComponent",
+  "@payloadcms/plugin-seo/client#PreviewComponent": "@payloadcms/plugin-seo/client#PreviewComponent"
+}
