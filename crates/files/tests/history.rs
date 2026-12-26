@@ -465,6 +465,20 @@ async fn files_built_on_request_are_restored_if_the_config_still_builds_them() {
 }
 
 #[tokio::test]
+async fn a_size_built_on_request_keeps_its_name_when_the_crop_is_reset() {
+    let site = Site::with("reset", |media| media.versions(false)).await;
+    let data = document! { "_transforms": { "crop": crop(80) } };
+    let created = site.create(data, png("old.png", 160)).await;
+    let card = json!("old-card.png");
+    assert_eq!(created.at("variants.card.filename"), Some(&card));
+    let data = document! { "_transforms": { "focalPoint": { "x": 10, "y": 0 } } };
+    let updated = site.update(&created.id().unwrap(), data, None).await;
+    let updated = updated.unwrap();
+    assert!(is_empty(&updated, "_stored"));
+    assert_eq!(updated.at("variants.card.filename"), Some(&card));
+}
+
+#[tokio::test]
 async fn a_size_that_a_version_never_had_may_be_missing() {
     let mut site = Site::new("never").await;
     site.restart(&[], None).await;
