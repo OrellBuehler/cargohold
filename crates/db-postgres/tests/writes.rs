@@ -356,6 +356,40 @@ fn reads_json_that_was_saved_as_text() {
 }
 
 #[test]
+fn keeps_the_time_of_creation_when_an_update_empties_all_dates() {
+    with_database("no_created_at", async |db| {
+        let posts = Collection::new("posts").versions(false).field(date("day"));
+        let events = Collection::new("events")
+            .versions(false)
+            .timestamps(false)
+            .field(date("createdAt"));
+        let config = Config::new("secret", db)
+            .collection(posts)
+            .collection(events);
+        let cms = start_app(config).await.unwrap();
+        let time = "2020-01-01T00:00:00.000Z";
+        for collection in ["posts", "events"] {
+            let data = document! { "createdAt": time, "day": time };
+            create(&cms, collection, data).await;
+        }
+        for empty in [json!(""), Value::Null] {
+            let data = document! { "createdAt": empty.clone(), "day": empty };
+            let args = UpdateOne::new("posts", data).id(1);
+            let ctx = DbContext::default();
+            cms.db.update_one(&ctx, args).await.unwrap().unwrap();
+            let post = &all(&cms, "posts").await[0];
+            assert_eq!(post["createdAt"], time);
+            assert_eq!(post.get("day").unwrap_or(&Value::Null), &Value::Null);
+        }
+        let args = UpdateOne::new("events", document! { "createdAt": null }).id(1);
+        let ctx = DbContext::default();
+        cms.db.update_one(&ctx, args).await.unwrap().unwrap();
+        let event = &all(&cms, "events").await[0];
+        assert_eq!(event.get("createdAt").unwrap_or(&Value::Null), &Value::Null);
+    });
+}
+
+#[test]
 fn keeps_a_list_with_an_odd_selection_when_another_is_read() {
     with_database("odd_selection", async |db| {
         let posts = Collection::new("posts")

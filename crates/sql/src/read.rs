@@ -370,7 +370,7 @@ pub(crate) fn convert(kind: &ColumnKind, value: Value) -> Value {
             text.parse().map_or_else(|_| text.into(), js_numbers)
         }
         (ColumnKind::Numeric, value) => number(value),
-        (ColumnKind::Boolean, Value::Number(number)) => (number.as_i64() != Some(0)).into(),
+        (ColumnKind::Boolean, value @ (Value::Number(_) | Value::String(_))) => (value == 1).into(),
         (ColumnKind::Timestamp, Value::String(text)) => {
             let (seconds, fraction) = text.split_once('.').unwrap_or((&text, ""));
             let time = seconds.split_once('T').map(|(_, time)| time.len());

@@ -1,4 +1,4 @@
-use cargohold::{Collection, ValidateArgs, Validity, checkbox};
+use cargohold::{Collection, ValidateArgs, Validity, checkbox, js::Js};
 
 pub fn checkbox_fields() -> Collection {
     Collection::new("checkbox-fields")
@@ -13,8 +13,9 @@ pub fn checkbox_fields() -> Collection {
 }
 
 fn checkbox_requires_true_validate(args: ValidateArgs) -> Validity {
-    match args.value {
-        Some(value) if value == true => Validity::Valid,
-        _ => "This field is required.".into(),
+    if args.value.is_truthy() {
+        Validity::Valid
+    } else {
+        "This field is required.".into()
     }
 }

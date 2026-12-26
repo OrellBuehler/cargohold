@@ -3,7 +3,10 @@ use std::sync::OnceLock;
 use cargohold_contracts::{Value, js_date_string, js_number_to_string};
 use cargohold_fields::parse_date;
 
-use crate::schema::{Column, ColumnKind, Dialect};
+use crate::{
+    schema::{Column, ColumnKind, Dialect},
+    write::is_truthy,
+};
 
 const MAX_CONDITIONS: usize = 20;
 
@@ -295,11 +298,15 @@ pub(crate) fn bind_column(sql: &mut Sql, column: &Column, value: &Value) {
             let items: Vec<_> = items.iter().map(value_text).collect();
             sql.bind_either(Some(array_literal(&items)), text);
         }
+        (ColumnKind::Boolean, value) if !value.is_null() => {
+            sql.bind_either(text, Some(u8::from(is_truthy(value)).to_string()));
+        }
         (ColumnKind::Integer | ColumnKind::Serial, Value::Bool(value)) => {
             sql.bind_either(text, Some(u8::from(*value).to_string()));
         }
         (ColumnKind::Timestamp, Value::String(date)) => {
             let [mut postgres, mut sqlite] = [Sql::default(), Sql::default()];
+            let text = text.filter(|text| !text.is_empty());
             postgres.bind(parse_date(date).map(js_date_string).or(text.clone()));
             sqlite.bind(text);
             sql.either(postgres, sqlite);

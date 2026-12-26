@@ -354,6 +354,22 @@ difference = '\.(createdBy|updatedBy)\.validate: Payload true, Cargohold nothing
 
 [[on_purpose]]
 area = "official-plugins"
+apps = ["plugin-search"]
+databases = ["mongodb"]
+reason = "A document is saved although MongoDB refuses its entry in the search. Payload loses the document or the change then"
+request = '^\s*(create|update|update many|restore|duplicate) \S*\?(\S*&)?locale=all'
+difference = '.'
+
+[[on_purpose]]
+area = "official-plugins"
+apps = ["plugin-search"]
+databases = ["mongodb"]
+reason = "A document without the ID that it needs is refused, Payload stores it and then does not find it for the search"
+request = '\bid"?: ?null\b'
+difference = '^(create|duplicate): (status: Payload 404, Cargohold 400 .*"path":"id"|body\.errors\.0\.)'
+
+[[on_purpose]]
+area = "official-plugins"
 reason = "The secret of a cart is random"
 request = '\bcarts\b'
 difference = '\.secret: Payload "\w+", Cargohold "\w+"$'
@@ -380,7 +396,7 @@ difference = '^versions: body\.(docs|limit|totalDocs): Payload \d+( items)?(, so
 area = "files"
 reason = "A draft with a file for a provider stays a draft with `locale=all`, the second update of Payload publishes it"
 request = '^\s*(create|update) \S*cloud\S*\?(\S*&)?locale=all'
-difference = '\._status\.\w+: Payload "published", Cargohold "draft"$'
+difference = '\._status(\.\w+)?: Payload "published", Cargohold "draft"$'
 
 [[on_purpose]]
 area = "files"
@@ -417,8 +433,23 @@ difference = '^create: body\.errors\.0\.\S+: Payload .*password.*, Cargohold .*\
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "`createdAt` can be changed in a collection without fields of its own, Payload ignores it there"
-request = '^ *update( many)? endpoints .*createdAt'
-difference = 'Cargohold (500|null$|\[.*"statusCode":500|"\d{4}-)'
+request = '^ *update( many)? (endpoints|forbidden-url) .*createdAt'
+difference = 'Cargohold "\d{4}-'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
+reason = "A filter that leaves out the document itself also works for a new document, Payload refuses every related one"
+apps = ["live-preview"]
+request = '\brelatedPosts\b'
+difference = '^create: (status: Payload 400, Cargohold 201 |body\.(data\.doc: Payload null, Cargohold \{|errors))'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
+reason = "The error for an empty ID that is taken names the field `id`, Payload names none"
+request = '"?\bid"?: ?(""|\[(null)?\])'
+difference = '\.path: Payload null, Cargohold "id"$|is invalid: null", Cargohold ".* is invalid: id"$'
 
 [[on_purpose]]
 area = "write-path"
@@ -852,4 +883,4 @@ area = "sqlite"
 databases = ["sqlite"]
 reason = "A list in place of an object with languages is left out. Payload stores the places in the list as languages"
 request = '\?(\S*&)?locale=all .*":\['
-difference = '\.\d+: Payload .*, Cargohold nothing$|\.\w\w: Payload nothing, Cargohold \[\]$'
+difference = '\.\d+: Payload .*, Cargohold nothing$|(\.\w\w|^delete: body\.doc\.\S+): Payload nothing, Cargohold \[\]$'

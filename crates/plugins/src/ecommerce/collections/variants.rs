@@ -145,10 +145,7 @@ async fn set_title(
         .select(Select::include(["title", "variantTypes"]));
     let product = cms.find_by_id(product).await?;
     let mut titles = vec![product.prop("title").string()];
-    let text = options.string().unwrap_or_default();
-    let letters = text.chars();
-    let letters: Vec<_> = letters.map(|letter| letter.to_string().into()).collect();
-    for option in items_of(options).iter().chain(&letters) {
+    for option in options.each().iter() {
         let option = FindById::new(options_slug.as_str(), option.to_id())
             .depth(0)
             .override_access(true)

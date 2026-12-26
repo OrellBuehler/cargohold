@@ -710,6 +710,11 @@ impl Output<'_> {
             .filter(|(name, _)| !at_request.contains(&name.as_str()));
         let reserved = stored.filter_map(|(_, one)| filename_of(one)).collect();
         let filename = data.text("filename").unwrap_or_default();
+        let own_id = self.planner.document_id.as_ref().and_then(Id::from_value);
+        let names = Names {
+            own_id: own_id.as_ref(),
+            ..*names
+        };
         entries.extend(
             names
                 .variants_at_request(filename, original, reserved, &at_request)
