@@ -1,0 +1,8 @@
+{
+  "startMs": 150,
+  "memoryAfterStartMB": 45,
+  "memoryAfterRequestsMB": 80,
+  "listCpuMs": 15,
+  "changeCpuMs": 30,
+  "buildAfterChangeSeconds": 25
+}
