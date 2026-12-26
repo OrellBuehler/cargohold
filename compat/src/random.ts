@@ -36,7 +36,7 @@ export type Pair = { key: string; shape: string; value: string }
 
 export type Asked = { kind: string; mangled?: number; pairs: Pair[]; path: string }
 
-export type Purpose = { area: string; database?: string; difference?: string; reason: string; request?: string }
+export type Purpose = { area: string; databases?: string[]; difference?: string; reason: string; request?: string }
 
 type Request = RequestInit & { path: string }
 

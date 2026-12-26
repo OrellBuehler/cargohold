@@ -86,6 +86,13 @@ fn symbol(operator: Operator) -> &'static str {
     }
 }
 
+fn is_spatial(operator: Operator) -> bool {
+    matches!(
+        operator,
+        Operator::Intersects | Operator::Near | Operator::Within
+    )
+}
+
 fn is_negative(operator: Operator) -> bool {
     matches!(
         operator,
@@ -141,10 +148,12 @@ fn words(path: &str, operator: Operator, text: &str) -> Document {
     }
 }
 
-fn exists(field: Option<&Field>, path: &str, value: &Value) -> Document {
-    let is_text = matches!(value, Value::String(text) if text == "true");
-    let is_present =
-        is_text || *value == true || value.as_f64().is_some_and(|number| number != 0.0);
+fn exists(field: Option<&Field>, is_number: bool, path: &str, value: &Value) -> Document {
+    let is_present = if is_number {
+        value != "false" && is_truthy(Some(value))
+    } else {
+        value == "true" || *value == true
+    };
     let counts_empty_text = field.is_some_and(|field| {
         !field.has_many()
             && !matches!(
@@ -373,11 +382,7 @@ fn value_kind(field: &Field) -> Kind {
 
 fn converted(kind: &Kind, value: &Value) -> Bson {
     let cast = match (kind, value) {
-        (Kind::Bool, Value::String(text)) => match text.to_ascii_lowercase().as_str() {
-            "true" => Some(true.into()),
-            "false" => Some(false.into()),
-            _ => None,
-        },
+        (Kind::Bool, Value::String(text)) => kind.cast(&Value::from(text.to_ascii_lowercase())),
         (Kind::Number, Value::String(_)) => {
             let number = to_number(value);
             (!number.is_nan()).then(|| number_to_bson(number))
@@ -524,6 +529,10 @@ impl<'a> Access<'a> {
 }
 
 impl<'b> Search<'b> {
+    fn refused(&self) -> Error {
+        Error::query([format!("{}.{}", self.condition.path, self.operator)])
+    }
+
     async fn build(&self) -> Result<Option<Document>> {
         let Self {
             access,
@@ -535,8 +544,14 @@ impl<'b> Search<'b> {
         } = *self;
         let name = self.condition.path.replace("__", ".");
         if name == "id" || name == "_id" {
+            if is_spatial(operator) {
+                return Err(self.refused());
+            }
             return Ok(Some(match operator {
-                Operator::Exists => exists(None, "_id", value),
+                Operator::Exists => {
+                    let is_number = matches!(fields.id, IdKind::BigInt | IdKind::Number);
+                    exists(None, is_number, "_id", value)
+                }
                 operator => by_id("_id", fields.id, false, operator, value),
             }));
         }
@@ -623,18 +638,10 @@ impl<'b> Search<'b> {
             let ids = self.access.distinct(related, &on, query).await?;
             return Ok(Some(doc! { "_id": { "$in": ids } }));
         }
-        let is_refused = match operator {
-            Operator::All => is_nested,
-            Operator::Intersects | Operator::Near | Operator::Within => {
-                !matches!(field.kind, FieldKind::Point(_))
-            }
-            _ => false,
-        };
-        if is_refused {
-            return Err(Error::query([format!(
-                "{}.{operator}",
-                self.condition.path
-            )]));
+        if is_nested && operator == Operator::All
+            || is_spatial(operator) && !matches!(field.kind, FieldKind::Point(_))
+        {
+            return Err(self.refused());
         }
         let has_nested = is_nested
             || value
@@ -651,7 +658,10 @@ impl<'b> Search<'b> {
             return Ok(Some(doc! { path: days }));
         }
         Ok(match (operator, relation) {
-            (Operator::Exists, _) => Some(exists(Some(field), path, value)),
+            (Operator::Exists, _) => {
+                let is_number = matches!(field.kind, FieldKind::Number(_));
+                Some(exists(Some(field), is_number, path, value))
+            }
             (Operator::Near, _) => Some(near(path, value)),
             (Operator::Within | Operator::Intersects, _) => Some(match geometry(value) {
                 Some(shape) => compared(path, operator, doc! { "$geometry": shape }.into()),
