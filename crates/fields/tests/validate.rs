@@ -125,6 +125,7 @@ fn run(test: impl Future<Output = ()>) {
 fn texts() {
     run(async {
         let app = App::new(Collection::new("users").auth(true)).await;
+        let two_or_more = || text("a").has_many(true).min_rows(2);
         for (field, value, expected) in [
             (text("a"), json!("test"), ""),
             (text("a").max_length(5), json!("toolong"), TOO_LONG),
@@ -143,6 +144,11 @@ fn texts() {
                 json!(["ab", "abc"]),
                 TOO_LONG,
             ),
+            (text("a").has_many(true).required(), json!("0"), ""),
+            (two_or_more(), json!("0"), "2 general:rows"),
+            (two_or_more(), json!("3"), ""),
+            (two_or_more(), json!("abc"), ""),
+            (two_or_more(), json!(""), ""),
             (text("a").required(), json!({ "en": "text" }), ""),
             (text("a").required(), json!(null), REQUIRED),
             (text("a").required(), json!(""), REQUIRED),

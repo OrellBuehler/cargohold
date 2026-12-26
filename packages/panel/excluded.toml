@@ -14,15 +14,6 @@ tests = [
 ]
 
 [[excluded]]
-reason = "Tests a change in `@payloadcms/ui` that came after 4.0.0-beta.15, the version the panel is built from."
-tests = [
-  "bulk-edit/e2e.spec.ts > Bulk Edit > should delete many",
-  "group-by/e2e.spec.ts > Group By > describes bulk deletion when the group value contains spaces",
-  "v4/e2e.spec.ts > should respect reduced motion for loading shimmers",
-  "plugin-seo/e2e.spec.ts > SEO Plugin > Core functionality > preview URL > should update the search result preview URL after saving",
-]
-
-[[excluded]]
 reason = "Opens the panel with JavaScript switched off."
 tests = ["dashboard/e2e.spec.ts > Dashboard > should server-render the cards that fit each widget width"]
 

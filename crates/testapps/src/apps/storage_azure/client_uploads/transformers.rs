@@ -4,11 +4,13 @@ use cargohold::{
     SharpDynamic, TransformFileArgs, TransformVariantArgs, TransformedFile, TransformedVariant,
     UploadTransformer, sharp_transformer,
 };
-use cargohold_files::{file_at, register_upload_variants};
+use cargohold_files::register_upload_variants;
 
-use crate::apps::upload_transformers::transformers::renamed;
+use crate::apps::{
+    helpers::shared::test_file::test_file, upload_transformers::transformers::renamed,
+};
 
-const PNG: &str = "../../uploads/small.png";
+const PNG: &str = "uploads/small.png";
 
 fn replaced(file: File) -> TransformedFile {
     TransformedFile {
@@ -33,7 +35,7 @@ async fn uppercase(args: TransformFileArgs) -> Result<TransformedFile> {
 async fn replace_png(args: TransformFileArgs) -> Result<TransformedFile> {
     Ok(replaced(renamed(
         &args.source.filename,
-        file_at(PNG).await?,
+        test_file(PNG).await?,
     )))
 }
 
@@ -62,7 +64,7 @@ async fn poster(args: TransformVariantArgs) -> Result<TransformedVariant> {
         }
         position += size;
     }
-    Ok(renamed("poster.png", file_at(PNG).await?).into())
+    Ok(renamed("poster.png", test_file(PNG).await?).into())
 }
 
 pub fn transformers() -> Vec<UploadTransformer> {

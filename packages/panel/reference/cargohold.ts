@@ -5,6 +5,7 @@ import path from 'node:path'
 import { app, config, configPath, dist, port } from './start.ts'
 
 import { answerSite } from './site.ts'
+import { seedOnce } from './snapshot.ts'
 
 import { getUploadDirectories } from '../__helpers/shared/clearAndSeed/getUploadDirectories.ts'
 import { getTestDataConfig } from '../__helpers/shared/clearAndSeed/testDataConfig.ts'
@@ -39,14 +40,15 @@ const panel = `${basePath}/_serverFn/`
 
 const running = new Set<Promise<void>>()
 
+const folders = getUploadDirectories({ payload })
+const seed = seedOnce(folders, async () => getTestDataConfig(config)?.seed?.(payload))
+
 const reset = async (url: URL) => {
   await Promise.all(running)
   await server.reset()
-  await Promise.all(
-    getUploadDirectories({ payload }).map((folder) => rm(folder, { force: true, recursive: true })),
-  )
+  await Promise.all(folders.map((folder) => rm(folder, { force: true, recursive: true })))
   if (url.searchParams.get('deleteOnly') !== 'true') {
-    await getTestDataConfig(config)?.seed?.(payload)
+    await seed()
   }
 }
 

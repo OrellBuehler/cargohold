@@ -631,7 +631,7 @@ impl<'b> Search<'b> {
             return self.related(slug, path).await.map(Some);
         }
         if is_nested
-            && operator == Operator::Contains
+            && let Operator::Contains | Operator::NotEquals = operator
             && let FieldKind::Join(join) = &field.kind
             && let Relation::One(slug) = &join.collection
         {
@@ -643,7 +643,12 @@ impl<'b> Search<'b> {
                 .filter(self.access.fields(related), self.locale, &filter)
                 .await?;
             let ids = self.access.distinct(related, &on, query).await?;
-            return Ok(Some(doc! { "_id": { "$in": ids } }));
+            let is_in = if operator == Operator::Contains {
+                "$in"
+            } else {
+                "$nin"
+            };
+            return Ok(Some(doc! { "_id": { is_in: ids } }));
         }
         if is_nested && operator == Operator::All
             || is_spatial(operator) && !matches!(field.kind, FieldKind::Point(_))

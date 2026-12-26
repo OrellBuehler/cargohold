@@ -1,9 +1,10 @@
 import { $ } from 'bun'
-import { mkdir, rm } from 'node:fs/promises'
+import { cp, mkdir, rm, symlink } from 'node:fs/promises'
 import path from 'node:path'
 
 import { compatDir, payloadDir, resultsDir } from './checkout.ts'
 import { createDatabase } from './database.ts'
+import { askGraphQL, type Part, print, type Schema, schemaQuery, type SchemaType, smaller as smallerParts, withoutOrder } from './graphql.ts'
 import { type Answer, Server } from './server.ts'
 
 type Block = { fields?: Field[]; slug: string }
@@ -24,6 +25,7 @@ export type Field = {
 export type Collection = {
   auth?: unknown
   fields?: Field[]
+  graphQL?: { name?: string; singularName?: string }
   isGlobal?: boolean
   slug: string
   trash?: boolean
@@ -35,9 +37,9 @@ type Leaf = { field: Field; many: boolean; path: string }
 
 export type Pair = { key: string; shape: string; value: string }
 
-export type Asked = { kind: string; mangled?: number; pairs: Pair[]; path: string }
+export type Asked = { graphql?: Part[]; kind: string; mangled?: number; pairs: Pair[]; path: string }
 
-export type Purpose = { area: string; databases?: string[]; difference?: string; reason: string; request?: string }
+export type Purpose = { apps?: string[]; area: string; databases?: string[]; difference?: string; reason: string; request?: string }
 
 type Request = RequestInit & { path: string }
 
@@ -104,7 +106,7 @@ const leavesOf = (fields: Field[] = [], prefix = '', depth = 0, many = false): L
     return field.name ? [{ field, many: many || Boolean(field.hasMany), path: at }] : []
   })
 
-const words = ['alpha', 'Beta', 'gamma delta', 'ünï', '100%', 'a_b', "it's", '"quoted"', 'back\\slash', '0', 'true']
+export const words = ['alpha', 'Beta', 'gamma delta', 'ünï', '100%', 'a_b', "it's", '"quoted"', 'back\\slash', '0', 'true']
 
 const valueFor = (random: Random, field: Field, ids: Map<string, unknown[]>): unknown => {
   const many = (make: () => unknown) =>
@@ -196,7 +198,7 @@ const operators = [
   'near',
 ]
 
-const odd = ['', ' ', 'null', 'undefined', 'true', 'false', '0', '-1', '1e999', 'NaN', '%', '_', '\\', "'", '"', '[]', '{}', '1,2', '2020', '2020-01-01', 'x'.repeat(50)]
+export const odd = ['', ' ', 'null', 'undefined', 'true', 'false', '0', '-1', '1e999', 'NaN', '%', '_', '\\', "'", '"', '[]', '{}', '1,2', '2020', '2020-01-01', 'x'.repeat(50)]
 
 const pair = (key: string, value: string, name = key): Pair => ({
   key,
@@ -301,7 +303,19 @@ export const ask = (random: Random, collections: Collection[], ids: Map<string, 
   }
 }
 
-export const write = ({ mangled, pairs, path: at }: Asked) => {
+const smaller = function* (asked: Asked): Generator<Asked> {
+  for (let index = asked.pairs.length - 1; index >= 0; index--) {
+    yield { ...asked, pairs: asked.pairs.toSpliced(index, 1) }
+  }
+  for (const graphql of smallerParts(asked.graphql ?? [])) {
+    yield { ...asked, graphql }
+  }
+}
+
+export const write = ({ graphql, mangled, pairs, path: at }: Asked) => {
+  if (graphql) {
+    return print(graphql)
+  }
   let query = pairs.map(({ key, value }) => `${key}=${encodeURIComponent(value)}`).join('&')
   if (mangled !== undefined && query) {
     const random = generator(mangled)
@@ -336,7 +350,10 @@ const decode = (text: string) =>
   text.replace(/(%[\da-f]{2})+/gi, (code) => Buffer.from(code.replaceAll('%', ''), 'hex').toString())
 
 export const hasFailed = ({ body, status }: Answer) =>
-  status === 500 || Boolean((body as any)?.errors?.some?.((error: any) => error?.isPublic === false))
+  status === 500 ||
+  Boolean(
+    (body as any)?.errors?.some?.((error: any) => error?.isPublic === false || error?.extensions?.statusCode === 500),
+  )
 
 export const compareAnswers = (payload: Answer, cargohold: Answer) => {
   if (hasFailed(payload) && cargohold.status !== 0) {
@@ -355,10 +372,14 @@ const sorted = (message: string) => {
   return `${start}: ${names.split(', ').sort().join(', ')}`
 }
 
+const byPath = (a: { path?: string }, b: { path?: string }) => (`${a.path}` < `${b.path}` ? -1 : 1)
+
 const inOrder = (body: any) => {
   const error = body?.errors?.[0]
+  if (typeof error?.path === 'string') {
+    return { ...body, errors: body.errors.toSorted(byPath) }
+  }
   if (typeof error?.message === 'string' && error.message.startsWith('The following field')) {
-    const byPath = (a: { path: string }, b: { path: string }) => (a.path < b.path ? -1 : 1)
     const invalid = { ...error.data, errors: error.data?.errors?.toSorted(byPath) }
     return { ...body, errors: [{ ...error, data: error.data && invalid, message: sorted(error.message) }] }
   }
@@ -394,7 +415,10 @@ export const withServers = async <T>(
     collections: Collection[]
     config: any
     loggedIn: boolean
+    post: (query: string) => Request
+    schema?: Schema
     send: (request: (side: number) => Promise<Request> | Request) => Promise<[Answer, Answer]>
+    stayLoggedIn: () => Promise<void>
   }) => Promise<T>,
 ) => {
   const name = app.replaceAll('/', '__')
@@ -403,11 +427,17 @@ export const withServers = async <T>(
   await mkdir(folder, { recursive: true })
   if (app === 'lexical-mdx') {
     await $`git clean -fdq test/lexical-mdx`.cwd(payloadDir)
+    ownDatabases || (await symlink(path.join(payloadDir, 'test', app, 'sampleDocs'), path.join(folder, 'sampleDocs')))
+  }
+  if (app === 'upload-transformers') {
+    await cp(path.join(payloadDir, 'test', app, 'image.png'), path.join(folder, 'image.png'))
   }
   const create = async (prefix: string) => ({
     ...(await createDatabase(database, `${prefix}_${name.replace(/\W/g, '_')}`, folder)),
+    NODE_ENV: 'test',
     PAYLOAD_DATABASE: database,
   })
+  const basePath = app === 'base-path' ? '/cms' : ''
   const env = await create(ownDatabases ? 'writes' : 'random')
   const own = ownDatabases ? await create('writes_too') : env
   const payload = new Server(
@@ -417,7 +447,12 @@ export const withServers = async <T>(
   )
   const cargohold = new Server(
     ['bash', '-c', 'ulimit -v 4194304; exec "$0" "$@"', process.env.CARGOHOLD_TESTAPP!, app, '--dir', folder],
-    { ...own, DATABASE_URL: Object.values(own)[0]!, PAYLOAD_DROP_DATABASE: String(ownDatabases) },
+    {
+      ...own,
+      ...(basePath ? { NEXT_BASE_PATH: basePath } : {}),
+      DATABASE_URL: Object.values(own)[0]!,
+      PAYLOAD_DROP_DATABASE: String(ownDatabases),
+    },
     path.join(folder, 'cargohold'),
   )
   try {
@@ -426,7 +461,7 @@ export const withServers = async <T>(
 
     const config = readConfig(await (await fetch(`${cargohold.url}/__test/config`)).text())
     const collections = (config.collections as Collection[]).filter(
-      ({ auth, slug, upload }) => !auth && (ownDatabases || !upload) && !slug.startsWith('payload-'),
+      ({ slug, upload }) => (ownDatabases || !upload) && !slug.startsWith('payload-'),
     )
     if (!collections.length && !(ownDatabases && config.globals?.length)) {
       return
@@ -444,36 +479,63 @@ export const withServers = async <T>(
         }),
       ) as Promise<[any, any]>
 
-    const login = { email: 'dev@payloadcms.com', password: 'test' }
-    await call('create', () => ({ collection: config.admin.user, data: login, overrideAccess: true }))
+    const email = 'dev@payloadcms.com'
+    const { auth } = (config.collections as Collection[]).find(({ slug }) => slug === config.admin.user)!
+    const login = { ...((auth as any)?.loginWithUsername ? { username: 'dev' } : { email }), password: 'test' }
+    await call('create', () => ({ collection: config.admin.user, data: { email, ...login }, overrideAccess: true }))
     const { api } = config.routes
-    const tokens = await Promise.all(
-      writers.map(async ({ url }) => {
-        const session = await fetch(`${url}${api}/${config.admin.user}/login`, {
-          body: JSON.stringify(login),
-          headers: { 'Content-Type': 'application/json' },
-          method: 'POST',
-        })
-        return ((await session.json()) as { token?: string }).token
-      }),
-    )
+    const logIn = () =>
+      Promise.all(
+        writers.map(async ({ url }, side) => {
+          const session = await fetch(`${url}${side ? basePath : ''}${api}/${config.admin.user}/login`, {
+            body: JSON.stringify(login),
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+          })
+          return ((await session.json()) as { token?: string }).token
+        }),
+      )
+    let tokens = await logIn()
     const headersOf = (side: number) => {
       const token = tokens[side] ?? tokens[0]
       return token ? { Authorization: `JWT ${token}` } : undefined
     }
+    const post = (query: string) => ({
+      body: JSON.stringify({ query }),
+      headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+      path: `${api}${config.routes.graphQL}`,
+    })
+    const send = (request: (side: number) => Promise<Request> | Request) =>
+      Promise.all(
+        [payload, cargohold].map(async (server, side) => {
+          const { headers, path: at, ...rest } = await request(side)
+          return server.send(side ? `${basePath}${at}` : at, { ...rest, headers: { ...headersOf(side), ...headers } })
+        }),
+      ) as Promise<[Answer, Answer]>
+    const isKnown = async () =>
+      (await send(() => ({ path: `${api}/${config.admin.user}/me` }))).every(({ body }) => (body as any)?.user)
+    const wasKnown = await isKnown()
+    const stayLoggedIn = async () => {
+      if (!wasKnown || (await isKnown())) {
+        return
+      }
+      tokens = await logIn()
+      if (!(await isKnown())) {
+        throw new Error('A write took the login away')
+      }
+    }
+    const types = ((await send(() => post(schemaQuery)))[0].body as any)?.data?.__schema.types as SchemaType[] | undefined
     return await use({
       api,
       call,
       collections,
       config,
       loggedIn: Boolean(tokens[0]),
-      send: (request) =>
-        Promise.all(
-          [payload, cargohold].map(async (server, side) => {
-            const { headers, path: at, ...rest } = await request(side)
-            return server.send(at, { ...rest, headers: { ...headersOf(side), ...headers } })
-          }),
-        ) as Promise<[Answer, Answer]>,
+      post,
+      schema: types && new Map(types.map((type) => [type.name, type])),
+      send,
+      stayLoggedIn,
     })
   } finally {
     payload.stop()
@@ -484,21 +546,21 @@ export const withServers = async <T>(
 const withDocuments = async <T>(
   { app, database, seed }: { app: string; database: string; seed: number },
   use: (both: {
-    api: string
     documents: number
     filled: Collection[]
     get: (query: string) => Promise<[Answer, Answer]>
     ids: Map<string, unknown[]>
     loggedIn: boolean
+    schema?: Schema
   }) => Promise<T>,
 ) =>
-  withServers({ app, database }, async ({ api, call, collections, loggedIn, send }) => {
+  withServers({ app, database }, async ({ api, call, collections, loggedIn, post, schema, send }) => {
     const random = generator(seed)
     const ids = new Map<string, unknown[]>()
     const refused: string[] = []
     for (let round = 0; round < 15; round++) {
-      for (const { fields, slug } of collections) {
-        const data = documentFor(random, fields, ids)
+      for (const { auth, fields, slug } of collections) {
+        const data = { ...documentFor(random, fields, ids), ...(auth ? { password: 'test' } : {}) }
         const [{ error, ok, result }] = await call('create', () => ({
           collection: slug,
           data,
@@ -513,15 +575,21 @@ const withDocuments = async <T>(
       throw new Error(`Payload accepted none of the ${refused.length} random documents, ${refused[0]}`)
     }
 
-    const get = (at: string) => send(() => ({ path: at }))
-    return use({ api, documents: [...ids.values()].flat().length, filled, get, ids, loggedIn })
+    const get = async (asked: string) => {
+      if (!asked.startsWith('{')) {
+        return send(() => ({ path: `${api}${asked}` }))
+      }
+      const answers = await send(() => post(asked))
+      return answers.map(({ body, status }) => ({ body: withoutOrder(body), status })) as [Answer, Answer]
+    }
+    return use({ documents: [...ids.values()].flat().length, filled, get, ids, loggedIn, schema })
   })
 
 export const askBoth = (app: string, database: string, seed: number, queries: string[]) =>
-  withDocuments({ app, database, seed }, async ({ api, get }) => {
+  withDocuments({ app, database, seed }, async ({ get }) => {
     const answers = []
     for (const query of queries) {
-      const [payload, cargohold] = await get(`${api}${query}`)
+      const [payload, cargohold] = await get(query)
       answers.push({ cargohold, differences: compareAnswers(payload, cargohold), payload, query })
     }
     return answers
@@ -540,7 +608,7 @@ export const compareRandomRequests = ({
   seconds: number
   seed: number
 }) =>
-  withDocuments({ app, database, seed }, async ({ api, documents, filled, get, ids, loggedIn }) => {
+  withDocuments({ app, database, seed }, async ({ documents, filled, get, ids, loggedIn, schema }) => {
     let accepted = 0
     let unanswered = 0
     let queue: Promise<unknown> = Promise.resolve()
@@ -551,7 +619,7 @@ export const compareRandomRequests = ({
       return answers
     }
     const check = async (asked: Asked) => {
-      const query = `${api}${write(asked)}`
+      const query = write(asked)
       let [a, b] = await get(query)
       if (a.status === 0 || b.status === 0) {
         ;[a, b] = await alone(query)
@@ -585,18 +653,27 @@ export const compareRandomRequests = ({
     let requests = 0
     const work = async () => {
       while (Date.now() < end) {
-        const asked = ask(generator(seed + ++requests), filled, ids)
+        const random = generator(seed + ++requests)
+        const asked =
+          schema && random.chance(0.3)
+            ? { graphql: askGraphQL(random, schema, [...ids.values()].flat()), kind: 'graphql', pairs: [], path: '/graphql' }
+            : ask(random, filled, ids)
         let text = await check(asked)
         if (!text) {
           continue
         }
-        let smallest = asked
-        for (let index = asked.pairs.length - 1; index >= 0; index--) {
-          const smaller = { ...smallest, pairs: smallest.pairs.filter((one) => one !== asked.pairs[index]) }
-          const still = await check(smaller)
-          if (still) {
-            smallest = smaller
-            text = still
+        let smallest: Asked = asked
+        let left = 60
+        for (let isSmaller = true; isSmaller; ) {
+          isSmaller = false
+          for (const candidate of smaller(smallest)) {
+            const still = left-- > 0 && (await check(candidate))
+            if (still) {
+              smallest = candidate
+              text = still
+              isSmaller = true
+              break
+            }
           }
         }
         const whole = text.includes('Cargohold no answer')

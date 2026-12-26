@@ -75,7 +75,7 @@ pub(crate) async fn rename_file(
         override_lock: false,
         ..Update::new(args.collection, Document::new())
     };
-    let doc = update_document(id, &collection, stored, renamed, &options).await?;
+    let doc = update_document(id, &collection, stored, renamed, &options, options.depth).await?;
     after_operation(
         &req,
         &collection,

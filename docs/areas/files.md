@@ -39,14 +39,14 @@ What it does differently from Payload:
 With cloud storage:
 
 - One adapter can serve several collections. It has to be able to copy, because renaming and restoring need that.
-- What an upload answers is saved together with the document. Payload saves it with a second update, so its `afterChange` hooks run twice.
+- What an upload answers is saved together with the document. Payload saves it with a second update, so its `afterChange` hooks run twice, it keeps a second version, and with `locale=all` it publishes a draft. As in Payload, the answer then names related documents by ID.
 - Files go to the provider only, never also to the local disk.
+- A copy of a public file has the size of the file, also when the provider names no length. Payload then saves the size 0 and no variants.
 - `localhost` may be fetched without checks only when `NODE_ENV` is `development` or `test`.
 - **S3:** signed downloads are valid for 7200 seconds unless set. There are no checksum headers, so buckets with Object Lock do not work. Credentials come from the options or the environment, not from the shared file of AWS.
 - **Google Cloud Storage:** key files of the type `external_account` are refused. Large files go up in parts of 48 MiB.
 - **Azure:** files go up in blocks of 16 MiB. Without an account key the browser cannot upload.
 - **Vercel Blob:** a request that fails is not repeated. A file that disappears while it is read answers 404, other failures 500. Payload answers 204 to both.
-- **Google Cloud Storage:** when Google refuses a request, for example because the bucket is missing, the answer is 500. Payload passes on the status of Google, such as 404.
 - **R2:** Cargohold does not run as a Worker, so R2 is used through its S3 interface, with credentials instead of a binding. Files and segments from the browser go straight to the bucket, which needs a CORS rule.
 
 ## Work, in this order

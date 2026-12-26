@@ -6,7 +6,7 @@ use cargohold_contracts::{
 };
 use cargohold_fields::check_schema;
 
-use crate::edits::size_of;
+use crate::edits::{Edits, size_of};
 
 pub type Problem = (String, String);
 
@@ -44,18 +44,6 @@ pub fn invalid(req: &Req, collection: &str, problems: impl IntoIterator<Item = P
     });
     let collection = Some(Entity::Collection(collection));
     Error::validation(&req.i18n, collection, None, errors.collect())
-}
-
-pub fn invalid_field(req: &Req, collection: &str, message: String) -> Error {
-    let error = FieldError {
-        label: Some("Transforms".into()),
-        locale: None,
-        message,
-        path: path_of(None),
-        table_name: None,
-    };
-    let collection = Some(Entity::Collection(collection));
-    Error::validation(&req.i18n, collection, None, vec![error])
 }
 
 pub fn is_same(left: Option<&Value>, right: Option<&Value>) -> bool {
@@ -225,15 +213,24 @@ pub fn problem(
     Ok(None)
 }
 
+fn has_new_wrong_crop(req: &Req, transforms: &Value) -> bool {
+    let crop = transforms.get("crop").and_then(Value::as_object);
+    crop.is_some_and(|crop| crop.values().any(Value::is_null)) && Edits::query_crops(&req.query)
+}
+
 pub fn validate_transforms(args: ValidateArgs) -> Result<Validity> {
-    let value = args.value.as_ref();
     let transformers = &args.req.cms.config.upload.transformers;
-    let (Some(value), false) = (value, is_same(value, args.previous_value.as_ref())) else {
+    let Some(value) = args.value.as_ref() else {
         return Ok(Validity::Valid);
     };
+    if is_same(Some(value), args.previous_value.as_ref()) && !has_new_wrong_crop(&args.req, value) {
+        return Ok(Validity::Valid);
+    }
     let original = args.data.get("original").and_then(Value::as_object);
     let problem = problem(transformers, value, original.and_then(size_of))?;
-    Ok(problem.map_or(Validity::Valid, |(_, message)| Validity::Invalid(message)))
+    Ok(problem.map_or(Validity::Valid, |(_, message)| {
+        Validity::Invalid(message.replace("number, received null", "number, received NaN"))
+    }))
 }
 
 pub struct Checked<'a> {
