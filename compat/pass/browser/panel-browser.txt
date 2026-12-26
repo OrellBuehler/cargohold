@@ -1,5 +1,6 @@
 a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should avoid page overflow and operate the sidebar on the account at 320px
 a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should avoid page overflow and operate the sidebar on the dashboard at 320px
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should avoid page overflow and operate the sidebar on the document form at 320px
 a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should expose readable standard fields and painted keyboard focus in dark theme
 a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should expose readable standard fields and painted keyboard focus in light theme
 a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should keep collection list controls within a 320px viewport
@@ -26,6 +27,8 @@ a11y/e2e.spec.ts > Admin accessibility > Publishing, versions and deletion > sho
 a11y/e2e.spec.ts > Admin accessibility > Publishing, versions and deletion > should trash and restore a post using only the keyboard
 a11y/e2e.spec.ts > Admin accessibility > Relationships and drawers > should isolate nested relationship drawers and restore focus on dismissal
 a11y/e2e.spec.ts > Admin accessibility > Relationships and drawers > should select and remove a related post using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Rich-text editing > should navigate the whole rich-text toolbar with arrow keys and one Tab stop
+a11y/e2e.spec.ts > Admin accessibility > Rich-text editing > should persist keyboard changes to a select and rich-text field
 a11y/e2e.spec.ts > Admin accessibility > Sign-in and navigation > should bypass repeated navigation and open a collection using the keyboard
 a11y/e2e.spec.ts > Admin accessibility > Sign-in and navigation > should expose full truncated breadcrumb labels without changing their accessible names
 a11y/e2e.spec.ts > Admin accessibility > Sign-in and navigation > should recover from rejected credentials and sign in using the keyboard
@@ -324,6 +327,7 @@ admin/e2e/list-view/e2e.spec.ts > List View > table columns > should not inject 
 admin/e2e/list-view/e2e.spec.ts > List View > table columns > should not render group field as top level column when custom cell is not defined
 admin/e2e/list-view/e2e.spec.ts > List View > table columns > should render custom table cell component
 admin/e2e/list-view/e2e.spec.ts > List View > table columns > should render group field as top level column when custom cell is defined
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should render list drawer columns in proper order
 admin/e2e/list-view/e2e.spec.ts > List View > table columns > should render nested field in named group as separate column
 admin/e2e/list-view/e2e.spec.ts > List View > table columns > should render nested field in named tab as separate column
 admin/e2e/list-view/e2e.spec.ts > List View > table columns > should render nested field in unnamed group as separate column
@@ -334,6 +338,7 @@ admin/e2e/list-view/e2e.spec.ts > List View > table columns > should show field 
 admin/e2e/list-view/e2e.spec.ts > List View > table columns > should still show field in filter when admin.disableListColumn is true
 admin/e2e/list-view/e2e.spec.ts > List View > table columns > should toggle columns and affect table
 admin/e2e/list-view/e2e.spec.ts > List View > table columns > should toggle columns and save to preferences
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should toggle columns in list drawer
 admin/e2e/sidebar-tabs/e2e.spec.ts > Sidebar Tabs > Custom Tabs > should persist active tab in preferences
 admin/e2e/sidebar-tabs/e2e.spec.ts > Sidebar Tabs > Custom Tabs > should render custom sidebar tabs
 admin/e2e/sidebar-tabs/e2e.spec.ts > Sidebar Tabs > Custom Tabs > should render default nav tab
@@ -351,6 +356,7 @@ base-path/e2e.spec.ts > Base Path > should submit forgot-password form with corr
 bulk-edit/e2e.spec.ts > Bulk Edit > should bulk edit fields with subfields
 bulk-edit/e2e.spec.ts > Bulk Edit > should delete all on page
 bulk-edit/e2e.spec.ts > Bulk Edit > should delete all with filters and across pages
+bulk-edit/e2e.spec.ts > Bulk Edit > should delete many
 bulk-edit/e2e.spec.ts > Bulk Edit > should draft many from drawer
 bulk-edit/e2e.spec.ts > Bulk Edit > should not display fields options lacking read and update permissions
 bulk-edit/e2e.spec.ts > Bulk Edit > should not override un-edited values if it has a defaultValue
@@ -435,6 +441,7 @@ group-by/e2e.spec.ts > Group By > can bulk delete within a single table without 
 group-by/e2e.spec.ts > Group By > can bulk edit across pages within a single table without affecting the others
 group-by/e2e.spec.ts > Group By > can bulk edit within a single table without affecting the others
 group-by/e2e.spec.ts > Group By > can select all rows within a single table as expected
+group-by/e2e.spec.ts > Group By > describes bulk deletion when the group value contains spaces
 group-by/e2e.spec.ts > Group By > should apply columns to all tables
 group-by/e2e.spec.ts > Group By > should apply filters to all tables
 group-by/e2e.spec.ts > Group By > should apply filters to the distinct results of the group-by field
