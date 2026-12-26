@@ -176,14 +176,14 @@ difference = '\.docs: Payload \d+ items, some twice, Cargohold \d+ items$'
 [[on_purpose]]
 area = "versions-and-globals"
 reason = "The title of this collection is the ID. Payload cannot build a path from a number and leaves out the paths and the ID"
-request = '^/versions(/|\?)[^\n]*select\[_h_(slug|title)Path\]'
-difference = '(\.id|\._h_\w+): Payload nothing, Cargohold '
+request = '^/versions(/|\?)[^\n]*select\[_h_(slug|title)Path\]|^\{ Versions?\([^\n]*\bselect: true\b[^\n]*_h_(slug|title)Path'
+difference = '(\.(id|_h_\w+): Payload (nothing|null)|\.parent: Payload \d+), Cargohold '
 
 [[on_purpose]]
 area = "write-path"
 reason = "An unknown `_status` is an error of that field, Payload does not check it or fails with status 500"
 request = '"_status":(?!"(draft|published)"|null)'
-difference = '^[\w -]+: body\.errors(\.0\.|: Payload 0 items, Cargohold 1 items$)'
+difference = '^[\w -]+: body\.(errors(\.0\.|: Payload 0 items, Cargohold 1 items$)|valid: Payload true, Cargohold false$)'
 
 [[on_purpose]]
 area = "write-path"
@@ -220,7 +220,7 @@ difference = '^[\w ]+: body\.\S*(updatedAt: Payload "\d{4}-[^"]+", Cargohold "no
 area = "write-path"
 reason = "A `createdAt` or `updatedAt` that is no date is an error of that field, Payload does not check them"
 request = '\b(created|updated)At"?: ?"(?!\d{4}-\d\d-\d\d)'
-difference = 'is not a valid date|\.path: Payload .*, Cargohold "(created|updated)At"$|errors: Payload \d+ items, Cargohold \d+ items$|\.message: Payload "The following field.* invalid: .*, Cargohold ".*(Created|Updated) At|^(update|update global): body\.data\.doc: Payload \{.*, Cargohold null$|^validate: body\.data\.doc\.valid: Payload true, Cargohold false$|\.extensions\.name: Payload "APIError", Cargohold "ValidationError"$'
+difference = 'is not a valid date|\.path: Payload .*, Cargohold "(created|updated)At"$|errors: Payload \d+ items, Cargohold \d+ items$|\.message: Payload "The following field.* invalid: .*, Cargohold ".*(Created|Updated) At|^(update|update global): body\.data\.doc: Payload \{.*, Cargohold null$|^validate: body\.(data\.doc\.)?valid: Payload true, Cargohold false$|\.extensions\.name: Payload "APIError", Cargohold "ValidationError"$'
 
 [[on_purpose]]
 area = "hooks-and-local-api"

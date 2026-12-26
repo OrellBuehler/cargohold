@@ -418,6 +418,7 @@ export const withServers = async <T>(
     post: (query: string) => Request
     schema?: Schema
     send: (request: (side: number) => Promise<Request> | Request) => Promise<[Answer, Answer]>
+    stayLoggedIn: () => Promise<void>
   }) => Promise<T>,
 ) => {
   const name = app.replaceAll('/', '__')
@@ -482,16 +483,18 @@ export const withServers = async <T>(
     const login = { ...((auth as any)?.loginWithUsername ? { username: 'dev' } : { email }), password: 'test' }
     await call('create', () => ({ collection: config.admin.user, data: { email, ...login }, overrideAccess: true }))
     const { api } = config.routes
-    const tokens = await Promise.all(
-      writers.map(async ({ url }, side) => {
-        const session = await fetch(`${url}${side ? basePath : ''}${api}/${config.admin.user}/login`, {
-          body: JSON.stringify(login),
-          headers: { 'Content-Type': 'application/json' },
-          method: 'POST',
-        })
-        return ((await session.json()) as { token?: string }).token
-      }),
-    )
+    const logIn = () =>
+      Promise.all(
+        writers.map(async ({ url }, side) => {
+          const session = await fetch(`${url}${side ? basePath : ''}${api}/${config.admin.user}/login`, {
+            body: JSON.stringify(login),
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+          })
+          return ((await session.json()) as { token?: string }).token
+        }),
+      )
+    let tokens = await logIn()
     const headersOf = (side: number) => {
       const token = tokens[side] ?? tokens[0]
       return token ? { Authorization: `JWT ${token}` } : undefined
@@ -509,6 +512,18 @@ export const withServers = async <T>(
           return server.send(side ? `${basePath}${at}` : at, { ...rest, headers: { ...headersOf(side), ...headers } })
         }),
       ) as Promise<[Answer, Answer]>
+    const isKnown = async () =>
+      (await send(() => ({ path: `${api}/${config.admin.user}/me` }))).every(({ body }) => (body as any)?.user)
+    const wasKnown = await isKnown()
+    const stayLoggedIn = async () => {
+      if (!wasKnown || (await isKnown())) {
+        return
+      }
+      tokens = await logIn()
+      if (!(await isKnown())) {
+        throw new Error('A write took the login away')
+      }
+    }
     const types = ((await send(() => post(schemaQuery)))[0].body as any)?.data?.__schema.types as SchemaType[] | undefined
     return await use({
       api,
@@ -519,6 +534,7 @@ export const withServers = async <T>(
       post,
       schema: types && new Map(types.map((type) => [type.name, type])),
       send,
+      stayLoggedIn,
     })
   } finally {
     payload.stop()
