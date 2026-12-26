@@ -39,7 +39,7 @@ What it does differently from Payload:
 With cloud storage:
 
 - One adapter can serve several collections. It has to be able to copy, because renaming and restoring need that.
-- What an upload answers is saved together with the document. Payload saves it with a second update, so its `afterChange` hooks run twice. As in Payload, the answer then names related documents by ID.
+- What an upload answers is saved together with the document. Payload saves it with a second update, so its `afterChange` hooks run twice, it keeps a second version, and with `locale=all` it publishes a draft. As in Payload, the answer then names related documents by ID.
 - Files go to the provider only, never also to the local disk.
 - A copy of a public file has the size of the file, also when the provider names no length. Payload then saves the size 0 and no variants.
 - `localhost` may be fetched without checks only when `NODE_ENV` is `development` or `test`.
