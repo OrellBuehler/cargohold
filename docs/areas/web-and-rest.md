@@ -34,7 +34,7 @@ Serves Payload's REST API with the same paths, status codes, headers and bodies.
 
 - The Open Graph image is drawn with skrifa and tiny-skia in Rust. It has Payload's layout and font, and Cargohold's logo. Characters that Roboto lacks are left out (Payload fetches a font for them from Google), and an own `admin.components.graphics.Icon` is not drawn, because it is a React component.
 - A query sent as a JSON body can choose `fallbackLocale`. Payload puts the value of `depth` in its place.
-- `limit` and `depth` that are no number count as 0, so there is no limit and no relationship is filled in. Payload does the same, but repeats the text in `limit` of the answer. A `page` that is no number is page 1.
+- `limit` and `depth` that are no number count as 0, so there is no limit and no relationship is filled in. Payload does the same, but repeats the text in `limit` of the answer. A `limit` with decimals is cut to a whole number. Payload on Postgres answers 500 to `limit=1.5`, and counts the pages of `limit=-1.5` with the decimals. A `page` that is no number is page 1.
 - A condition without an operator, such as `where[title]=`, answers 400, as in Payload during development. Payload in production drops the condition and returns every document.
 - A route parameter that is not valid percent-encoding is passed on as it is. Payload answers 500.
 - In a route pattern, `(.*)` is the only custom pattern.
