@@ -43,7 +43,7 @@ The storage:
 Filters:
 
 - A value that does not fit the type of the field matches nothing. Payload answers with a server error or searches for `null`. An invalid id matches nothing, `not_equals` with one matches every document, and it is left out of a list. A part of an id in `like` or `contains` matches nothing, Payload ignores the condition.
-- Values are converted by the type of the field everywhere, also inside blocks. In collections with join fields Payload converts lists of numbers and checkboxes only when it counts, so it answers without documents and with the right `totalDocs`.
+- Values are converted by the type of the field everywhere, also inside blocks. In collections with join fields Payload converts lists of numbers and checkboxes, and ids in `all`, only when it counts, so it answers without documents and with the right `totalDocs`.
 - `in` and `not_in` work on `relationTo`, `exists` works on `id` and through relationships, and `not_equals`, `in` and `not_in` take `{ relationTo, value }`.
 - Relationships to several collections use the language of the request when they are translated.
 - 24 letters that look like an ObjectID are searched as text in `contains` on a text field.
