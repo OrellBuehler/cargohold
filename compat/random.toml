@@ -131,7 +131,7 @@ difference = '^(status: Payload 400, Cargohold 200 |body\.data\.\w+: Payload nul
 [[on_purpose]]
 area = "read-path"
 reason = "A field inside a tab that may not be read cannot be used in a filter"
-request = '\baccessControlTab(\.|__)'
+request = '(\b|_)accessControlTab(\.|__)'
 difference = '^(status: Payload 200, Cargohold 400 .*accessControlTab|body\.data\.\w+: Payload \{.*, Cargohold null$|body\.errors: Payload nothing, Cargohold .*accessControlTab)'
 
 [[on_purpose]]
@@ -299,9 +299,16 @@ difference = '(\.(id|_h_\w+): Payload (nothing|null)|\.(parent|value): Payload (
 
 [[on_purpose]]
 area = "graphql"
+apps = ["database", "database/row-id-migration"]
+reason = "With `select: true`, a related document is there when a virtual field of it is selected that reads another document, Payload answers null"
+request = '\bselect: true\b[\s\S]*\bcategory(ID|Title|SimpleText)\b'
+difference = '^body\.data\.\S+: Payload (0 items|null), Cargohold '
+
+[[on_purpose]]
+area = "graphql"
 reason = "With `select: true`, a related folder or tag is there when its path is selected, Payload answers null"
 request = '\bselect: true\b[\s\S]*\b_(h_(slug|title)Path|breadcrumb\w*)\b'
-difference = ': Payload null, Cargohold \{.*"_(h_(slug|title)Path|breadcrumb\w*)":|^body\.data\..*: Payload \d+ items, Cargohold \d+ items$|^body\.errors: Payload nothing, Cargohold \[.*("_h_contents"|join\.field\.collection is not implemented)'
+difference = ': Payload null, Cargohold \{.*"_(h_(slug|title)Path|breadcrumb\w*)":|^body\.data\..*: Payload \d+ items, Cargohold \d+ items$|^body\.data\.\S*\._h_\w+\.\d+\.\w+: Payload |^body\.errors: Payload nothing, Cargohold \[.*("_h_contents"|join\.field\.collection is not implemented)'
 
 [[on_purpose]]
 area = "write-path"
@@ -690,7 +697,7 @@ difference = '^body\.'
 area = "mongodb"
 databases = ["mongodb"]
 reason = "A part of an id and a value that cannot be one match nothing. Payload ignores the condition"
-request = '\[id\]\[(contains|equals|like|not_equals)\]=|^\S+_id_operator \w+ (contains|equals|like|not_equals|not_like): '
+request = '\[id\]\[(contains|equals|like|not_equals)\]=|\[(category|post(Category)?)ID\]\[(contains|equals|like|not_equals)\]=(?![\da-f]{24}(&|$))|^\S+_id_operator \w+ (contains|equals|like|not_equals|not_like): '
 difference = '^body\.'
 
 [[on_purpose]]
@@ -746,6 +753,13 @@ area = "mongodb"
 databases = ["mongodb"]
 reason = "`all`, `in` and `not_in` turn text into the type of the field in collections with join fields too. Payload does it only when it counts"
 request = '^(checkbox|number)( of [a-z ]*(blocks|fields))? (all|in|not_in)(\[\])?='
+difference = '^body\.docs\b'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "`all` with IDs finds documents in collections with join fields too. Payload compares the IDs as text there"
+request = '^(relationship|upload)( of [a-z ]*(blocks|fields))? all(\[\])?='
 difference = '^body\.docs\b'
 
 [[on_purpose]]
