@@ -376,7 +376,8 @@ const random = async (compare: typeof compareRandomRequests | typeof compareRand
   await report(`## Random ${command === 'writes' ? 'writes' : 'requests'} to Payload and Cargohold on ${database}, seed ${options.seed}\n`)
   const { exclusions, purposes } = await readRandomRules(database)
   const onPurpose = new Map<Purpose, number>(purposes.map((purpose) => [purpose, 0]))
-  const queue = suites.length ? [...suites] : [...ported].sort()
+  const apps = suites.length ? [...suites] : [...ported].sort()
+  const queue = [...Map.groupBy(apps, (app) => app.split('/')[0]).values()]
   const check = async (app: string) => {
     if (!ported.has(app)) {
       return report(`- not run, ${app}: it is not ported to Rust yet`)
@@ -421,8 +422,10 @@ const random = async (compare: typeof compareRandomRequests | typeof compareRand
   }
   await Promise.all(
     Array.from({ length: jobs }, async () => {
-      for (let app = queue.shift(); app; app = queue.shift()) {
-        await check(app).catch((error) => problems.push(`${app}: ${error.message}`))
+      for (let group = queue.shift(); group; group = queue.shift()) {
+        for (const app of group) {
+          await check(app).catch((error) => problems.push(`${app}: ${error.message}`))
+        }
       }
     }),
   )

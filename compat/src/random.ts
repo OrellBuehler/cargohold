@@ -460,9 +460,9 @@ export const withServers = async <T>(
   const folder = path.join(resultsDir, ownDatabases ? 'writes' : 'random', name)
   await rm(folder, { force: true, recursive: true })
   await mkdir(folder, { recursive: true })
-  if (app === 'lexical-mdx') {
-    await $`git clean -fdq test/lexical-mdx`.cwd(payloadDir)
-    ownDatabases || (await symlink(path.join(payloadDir, 'test', app, 'sampleDocs'), path.join(folder, 'sampleDocs')))
+  await $`git clean -fdxq test/${app.split('/')[0]}`.cwd(payloadDir)
+  if (app === 'lexical-mdx' && !ownDatabases) {
+    await symlink(path.join(payloadDir, 'test', app, 'sampleDocs'), path.join(folder, 'sampleDocs'))
   }
   if (app === 'upload-transformers') {
     await cp(path.join(payloadDir, 'test', app, 'image.png'), path.join(folder, 'image.png'))
