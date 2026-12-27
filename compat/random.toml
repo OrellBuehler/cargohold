@@ -149,7 +149,7 @@ request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)|not_in: \[([^\]]*, )?null\b
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "`exists` works on point fields"
-request = '^point exists'
+request = '^point exists|^\w*([pP]oint|Point\w*_localized)_operator Boolean exists: '
 
 [[on_purpose]]
 area = "postgres"
@@ -264,6 +264,13 @@ databases = ["postgres", "sqlite"]
 reason = "Sorting works for fields in translated tabs, Payload ignores it"
 request = '[?&]sort=([^&\n]*,)?-?(tabLocalized|localizedTab|myTab)\.'
 difference = '^body\.(?!docs:|totalDocs: Payload \d+, Cargohold [1-9])'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
+reason = "Sorting works for fields in translated tabs, Payload ignores it. A sorted page before the first one counts only its own documents, as in Payload"
+request = '^(?=[^\n]*[?&]page=-)(?=[^\n]*[?&]limit=-)[^\n]*[?&]sort=([^&\n]*,)?-?(tabLocalized|localizedTab|myTab)\.'
+difference = '^body\.totalDocs: '
 
 [[on_purpose]]
 area = "postgres"
@@ -589,7 +596,7 @@ area = "mongodb"
 databases = ["mongodb"]
 reason = "A relationship with an invalid id matches nothing, and everything with `not_equals`. Payload ignores the condition or finds nothing"
 request = '^(join|relationship|upload)( of [a-z ]*(blocks|fields))? \S+=odd$|^\S+_operator JSON \w+: (?!"[\da-f]{24}"$)'
-difference = '^body\.'
+difference = '^body\.|^status: Payload 400, Cargohold 200 \{"docs":\[\]'
 
 [[on_purpose]]
 area = "mongodb"
@@ -635,7 +642,7 @@ area = "test-harness"
 databases = ["mongodb"]
 reason = "The app has this field only on MongoDB, and it is ported for Postgres"
 request = '^/draft-join-|^\s*[\w ]+ draft-join-'
-difference = '\blocalizedDocuments: Payload (\{.*|true), Cargohold nothing$'
+difference = '\blocalizedDocuments: Payload (\{.*|true), Cargohold nothing$|^body\.totalPages: Payload 0, Cargohold 1$'
 
 [[on_purpose]]
 area = "test-harness"
@@ -855,7 +862,7 @@ difference = ': Payload (nothing|null), Cargohold \[-?[\d.]+,-?[\d.]+\]$|\.point
 area = "sqlite"
 databases = ["sqlite"]
 reason = "A number, `true` or `false` in a field for text is stored as `5` or `true`. Payload stores `5.0` and `1.0`, because its driver sends every number as a decimal"
-difference = ': Payload "-?\d+\.0", Cargohold "(-?\d+|true|false)"$'
+difference = ': Payload "(.* )?(-?\d+)\.0( .*)?", Cargohold "\1(\2|true|false)\3"$'
 
 [[on_purpose]]
 area = "sqlite"

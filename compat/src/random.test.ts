@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 
 import { readRandomRules } from './lists.ts'
-import { ask, compareAnswers, differences, generator, purposeOf, readConfig, write } from './random.ts'
+import { ask, compareAnswers, differences, findIds, generator, nameIds, purposeOf, readConfig, write } from './random.ts'
 
 const collections = [
   {
@@ -97,4 +97,14 @@ test('takes a condition that is given twice for one with an odd value', async ()
     purposeOf(purposes, { kind: '', pairs, path: '/posts' }, 'body.totalDocs: Payload 1, Cargohold 0')?.reason
   expect(reason(pair)).toBeUndefined()
   expect(reason(pair, pair)).toStartWith('A relationship with an invalid id')
+})
+
+test('names documents that have another ID in every run', () => {
+  const id = '6b30c492e74b3f5907373bdc'
+  const other = '6b30c6a38566b64b9de49870'
+  const ids = new Map([['posts', [1, id]]])
+  const named = `/posts/document 2 of posts?where[a][all][0]=${other}`
+  expect(nameIds(`/posts/${id}?where[a][all][0]=${other}`, ids)).toBe(named)
+  expect(findIds(named, ids)).toBe(`/posts/${id}?where[a][all][0]=${other}`)
+  expect(findIds('{ Post(id: "document 3 of posts") { id } }', ids)).toBe('{ Post(id: "document 3 of posts") { id } }')
 })
