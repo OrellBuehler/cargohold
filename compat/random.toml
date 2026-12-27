@@ -72,6 +72,12 @@ difference = '^body\.(limit|pagingCounter|hasNextPage|nextPage|hasPrevPage|prevP
 
 [[on_purpose]]
 area = "web-and-rest"
+reason = "A negative limit with decimals is cut to a whole number"
+request = '[?&]limit=-\d*\.\d'
+difference = '^body\.(limit|totalPages|pagingCounter|hasNextPage|nextPage|hasPrevPage|prevPage): '
+
+[[on_purpose]]
+area = "web-and-rest"
 reason = "A page that is no number is page 1"
 request = '[?&]page(=(?!-?[\d.]+(&|$))|&|$)'
 difference = '^body\.(page|pagingCounter|hasNextPage|nextPage): '
