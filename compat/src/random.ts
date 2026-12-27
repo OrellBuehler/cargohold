@@ -635,11 +635,20 @@ const withDocuments = async <T>(
     return use({ documents: [...ids.values()].flat().length, filled, get, ids, loggedIn, schema })
   })
 
+export const nameIds = (asked: string, ids: Map<string, unknown[]>) =>
+  asked.replace(/[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}|[\da-f]{24}/g, (id) => {
+    const [slug, all] = [...ids].find(([, all]) => all.includes(id)) ?? []
+    return all ? `document ${all.indexOf(id) + 1} of ${slug}` : id
+  })
+
+export const findIds = (asked: string, ids: Map<string, unknown[]>) =>
+  asked.replace(/document (\d+) of ([\w-]+)/g, (name, number, slug) => String(ids.get(slug)?.[number - 1] ?? name))
+
 export const askBoth = (app: string, database: string, seed: number, queries: string[]) =>
-  withDocuments({ app, database, seed }, async ({ get }) => {
+  withDocuments({ app, database, seed }, async ({ get, ids }) => {
     const answers = []
     for (const query of queries) {
-      const [payload, cargohold] = await get(query)
+      const [payload, cargohold] = await get(findIds(query, ids))
       answers.push({ cargohold, differences: compareAnswers(payload, cargohold), payload, query })
     }
     return answers
@@ -737,7 +746,7 @@ export const compareRandomRequests = ({
             text.replace(/\d+/g, 'N').split(', Cargohold N ')[0]!.replace(/: Payload .*/, ''),
           ].join(' ')
         const known = found.get(shape)
-        known ? known.count++ : found.set(shape, { asked: write(smallest), count: 1, difference: text })
+        known ? known.count++ : found.set(shape, { asked: nameIds(write(smallest), ids), count: 1, difference: text })
       }
     }
     await Promise.all(Array.from({ length: 8 }, work))
