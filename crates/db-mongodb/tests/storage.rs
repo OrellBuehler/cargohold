@@ -699,7 +699,12 @@ async fn translated_values_lose_empty_objects_like_in_mongoose() {
             )
             .field(json("data").localized())
             .field(text("tags").has_many(true).localized())
-            .field(group("group").field(text("label").localized()));
+            .field(point("place"))
+            .field(
+                group("group")
+                    .field(text("label").localized())
+                    .field(point("place")),
+            );
         let config = Config::new("secret", db)
             .localization(Localization::new(["en", "es"].map(Into::into), "en"))
             .collection(pages);
@@ -722,6 +727,12 @@ async fn translated_values_lose_empty_objects_like_in_mongoose() {
         assert_eq!(page["tags"], doc! {}.into());
         let nested = document! { "group": { "label": ["a"] } };
         cms.db.update_one(&ctx, update(nested)).await.unwrap_err();
+        let place = document! { "place": true };
+        let nested = document! { "group": place.clone() };
+        cms.db.update_one(&ctx, update(nested)).await.unwrap();
+        let page = stored(&database, "pages").await.remove(0);
+        assert_eq!(page["group"], doc! {}.into());
+        cms.db.update_one(&ctx, update(place)).await.unwrap_err();
         let create = Create::new("pages", list);
         cms.db.create(&ctx, create).await.unwrap_err();
     })

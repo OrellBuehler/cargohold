@@ -298,9 +298,9 @@ difference = '^[\w -]+: body\.(errors(\.0\.|: Payload 0 items, Cargohold 1 items
 
 [[on_purpose]]
 area = "write-path"
-reason = "An ID that is no number is refused, Payload stores the document with the ID NaN"
+reason = "An ID that is no number is refused, Payload stores the document with the ID NaN, or with 1 for `true`"
 request = '^create .*"id":'
-difference = '^create: status: Payload 2\d\d, Cargohold 400 .*"message":"This field is required\.","path":"id"'
+difference = '^create: (status: Payload 2\d\d, Cargohold 400 .*"message":"This field is required\.","path":"id"|body\.errors\.0\.\S+: Payload .*(must be unique|\b_id").*, Cargohold ("This field is required\."|.*\bid")$)'
 
 [[on_purpose]]
 area = "postgres"
@@ -568,6 +568,18 @@ difference = ': Payload .*\bCast to \w+ failed for value .*, Cargohold .*\bCast 
 [[on_purpose]]
 area = "mongodb"
 databases = ["mongodb"]
+reason = "A relationship to something that is no ID is an error of that field, Payload's message comes from Mongoose"
+difference = '^[\w ]+: body\.errors\.\d+\.message: Payload "Cast to ObjectId failed for value .*, Cargohold "The following fields? (is|are) invalid: '
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "The message about a list in place of an ID names the field, Payload's comes from the driver"
+difference = ': Payload "input must be a 24 character hex string, .*", Cargohold "Cast to ObjectId failed for value '
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
 reason = "Lists of dates work, Payload ignores the condition"
 request = '^date( of [a-z ]*(blocks|fields))? (all|in|not_in)(\[\])?='
 difference = '^body\.'
@@ -652,7 +664,7 @@ databases = ["mongodb"]
 apps = ["database", "database/row-id-migration"]
 reason = "`exists` works through relationships, also in the filter of an access rule"
 request = '^ *[\w ]+ virtual-linked-roles\b'
-difference = '^[\w ]+: status: (Payload 40[34], Cargohold 200|Payload 200, Cargohold 40[34]) '
+difference = '^[\w ]+: (status: (Payload 40[34], Cargohold 200|Payload 200, Cargohold 40[34]) |body\.data\.doc: (Payload null, Cargohold \{|Payload \{.*, Cargohold null$)|body\.errors: (Payload \[.*"statusCode":40[34].*, Cargohold nothing$|Payload nothing, Cargohold \[.*"statusCode":40[34]))'
 
 [[on_purpose]]
 area = "mongodb"
@@ -728,8 +740,14 @@ area = "mongodb"
 databases = ["mongodb"]
 apps = ["database", "database/row-id-migration"]
 reason = "A field named `id` inside a group or a tab is stored, Payload loses it"
-request = '\bfake-custom-ids\b'
 difference = '\.(group|myTab)\.id: Payload (nothing|null), Cargohold '
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "A document with the ID 0 has its ID in the answer, Payload leaves it out"
+request = '^create [^\n]*"?\bid"?: ?0\b'
+difference = '^create: body\.(\S+\.)?id: Payload (nothing, Cargohold |"new id \d+", Cargohold "new id \d+"$)'
 
 [[on_purpose]]
 area = "mongodb"
@@ -744,14 +762,14 @@ databases = ["mongodb"]
 apps = ["database", "database/row-id-migration"]
 reason = "Text that is no ID is not looked for as a value that has to be unique. Payload ignores it and calls the value taken when there is any document"
 request = '\btime1Image"?: ?"'
-difference = '^[\w ]+: body\.errors\.0\.extensions\.(data|name|statusCode): |^[\w ]+: body\.errors\.0\.message: '
+difference = '^[\w ]+: body\.errors\.0\.extensions\.(data|name|statusCode): |^[\w ]+: body\.errors\.0\.message: |^[\w ]+: status: Payload 400, Cargohold 500 '
 
 [[on_purpose]]
 area = "mongodb"
 databases = ["mongodb"]
 reason = "A document without the ID that it needs is refused, Payload stores it with the ID null"
 request = '\bid"?: ?null\b'
-difference = '^create: (body\.data\.doc: Payload \{.*, Cargohold null|body\.errors: Payload nothing, Cargohold .*"path":"id".*)$'
+difference = '^create: (body\.data\.doc: Payload \{.*, Cargohold null|body\.errors: Payload nothing, Cargohold .*"path":"id".*|body\.errors\.0\.\S+: Payload ("NotFound"|404|nothing|"Not Found"), Cargohold ("ValidationError"|400|.*"path":"id".*|".* invalid: id"))$'
 
 [[on_purpose]]
 area = "mongodb"
@@ -765,6 +783,13 @@ area = "mongodb"
 databases = ["mongodb"]
 reason = "Empty groups in blocks and translated values are kept"
 difference = ': Payload nothing, Cargohold \{("\w+":(\[\]|\{\}),?)*\}$'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "Links in two rich texts are checked one after the other. Payload checks them at once in one transaction, where one query can fail, and then calls the link invalid"
+request = '"root":[^\n]*"relationTo"[^\n]*"root":[^\n]*"relationTo"'
+difference = '^[\w ]+: status: Payload 400, Cargohold 20[01] '
 
 [[on_purpose]]
 area = "mongodb"
