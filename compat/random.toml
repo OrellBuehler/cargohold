@@ -249,8 +249,8 @@ difference = ': Payload nothing, Cargohold '
 
 [[on_purpose]]
 area = "postgres"
-reason = "Text in a rich text field that is too large as a number stays text, Payload returns `null`"
-difference = ': Payload null, Cargohold "1e999"$'
+reason = "Text in a rich text field that is too large as a number stays text, Payload returns `null` or the value of the default language"
+difference = ': Payload (null|\{.*\}), Cargohold "1e999"$'
 
 [[on_purpose]]
 area = "postgres"
