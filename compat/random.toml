@@ -207,6 +207,13 @@ difference = '^body\.'
 
 [[on_purpose]]
 area = "postgres"
+databases = ["postgres"]
+reason = "A checkbox is compared with `true`, `false`, 1 and 0. Payload also takes the words that Postgres knows, such as `f`"
+request = '=(?!(true|false|0|1)(,(true|false|0|1))*[&\n])([^&\n]*,)? *(tr?u?e?|fa?l?s?e?) *[,&\n][\s\S]*^checkbox( of [a-z ]*(blocks|fields))? (not_)?(equals|in)(\[\])?='
+difference = '^body\.'
+
+[[on_purpose]]
+area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "Leaving out a field with `select` keeps the other lists, relationships and translated values, Payload empties them"
 request = '^select=(false)?$'
