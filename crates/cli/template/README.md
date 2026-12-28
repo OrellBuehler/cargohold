@@ -46,6 +46,15 @@ cargohold panel
 docker build -t cargohold-template .
 ```
 
+[Monitoring](https://github.com/OrellBuehler/cargohold/blob/main/docs/monitoring.md) with OpenTelemetry, Sentry or GlitchTip is built in on request, and turned on with environment variables:
+
+```sh
+cargohold build --features otel,sentry
+docker build --build-arg FEATURES=otel,sentry -t cargohold-template .
+```
+
+A tag such as `v1.0.0` publishes one image for each combination to the packages of the repository, see `.github/workflows/images.yml`.
+
 ## Change the admin panel
 
 The app's own React components go into the folder `panel`, with a list of them in `panel/components.json` and styles in `panel/custom.css`. Building them needs [Bun](https://bun.sh).

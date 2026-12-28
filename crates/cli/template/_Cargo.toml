@@ -5,6 +5,10 @@ edition = "2024"
 rust-version = "1.101"
 publish = false
 
+[features]
+otel = ["cargohold/otel"]
+sentry = ["cargohold/sentry"]
+
 [dependencies]
 cargohold = { git = "https://github.com/OrellBuehler/cargohold" }
 

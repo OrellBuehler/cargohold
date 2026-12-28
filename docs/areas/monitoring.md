@@ -25,6 +25,7 @@ Payload has no such part, apart from its plugin for Sentry.
 - **Statements** get theirs in the pool of each database, with `statement_span`. `crates/sql` finds the table in the text.
 - **OpenTelemetry** is the official library. Its exports go through the HTTP client of `crates/files`, which has HTTPS without C.
 - **Sentry's client** is our own, because the official one brings C or a second HTTP client, and its layer for `tracing` loses the log lines of a request each time the request waits. It only needs `SENTRY_DSN` and writes the same envelopes. It adds no dependency.
+- **Images** come in four variants, chosen by `FEATURES` in the `Dockerfile` of an app. `images.yml` here builds the website example in all four, and a new app, when the parts they are made of change and every Monday. `image.sh` starts each image and reads its log. New apps have an `images.yml` of their own, which publishes.
 - **What the terminal shows already,** such as a panic, is logged with the target `PRINTED`, which the terminal leaves out.
 
 ## Done when
