@@ -10,6 +10,7 @@ mod schema;
 mod sql;
 mod sqlite;
 mod store;
+mod trace;
 mod upsert;
 mod versions;
 mod write;
@@ -23,6 +24,7 @@ pub use schema::{
 pub use sql::{Sql, value_text};
 pub use sqlite::new_uuid;
 pub use store::{Connection, Context, Failure, Rows, Store, Unique};
+pub use trace::statement_span;
 pub use versions::{
     collection_drafts, collection_version_fields, global_drafts, global_version_fields,
 };

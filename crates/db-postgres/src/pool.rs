@@ -10,8 +10,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use cargohold_contracts::{Error, Result, Value};
-use cargohold_sql::{Failure, Rows, Sql, Unique};
+use cargohold_contracts::{Error, Result, Value, db::PoolStatus, record_error};
+use cargohold_sql::{Failure, Rows, Sql, Unique, statement_span};
 use tokio::{
     sync::{OwnedSemaphorePermit, Semaphore},
     time::sleep,
@@ -21,7 +21,7 @@ use tokio_postgres::{
     error::SqlState,
     types::{Format, FromSql, IsNull, ToSql, Type, private::BytesMut, to_sql_checked},
 };
-use tracing::{info, trace, warn};
+use tracing::{Instrument, info, trace, warn};
 
 use cargohold_migrate::quote;
 
@@ -41,6 +41,7 @@ pub(crate) struct Pool {
     tls: Tls,
     schema: Option<Arc<str>>,
     idle: Arc<Mutex<Vec<Idle>>>,
+    max_connections: usize,
     permits: Arc<Semaphore>,
 }
 
@@ -114,6 +115,7 @@ impl Pool {
             tls,
             schema: schema.map(Into::into),
             idle,
+            max_connections,
             permits: Arc::new(Semaphore::new(max_connections)),
         })
     }
@@ -187,6 +189,14 @@ impl Pool {
             failure: Mutex::default(),
             sending: Mutex::default(),
         })
+    }
+
+    pub fn status(&self) -> PoolStatus {
+        PoolStatus {
+            idle: lock(&self.idle).len(),
+            max: self.max_connections,
+            used: self.max_connections - self.permits.available_permits(),
+        }
     }
 
     pub fn close(&self) {
@@ -273,12 +283,18 @@ impl Connection {
 
     async fn query(&self, text: String, binds: Vec<Option<&str>>) -> Result<Rows, Failure> {
         trace!(?binds, "{text}");
+        let span = statement_span("postgresql", &text);
+        let result = self.send(&text, binds).instrument(span.clone()).await;
+        result.inspect_err(|failure| record_error(&span, &failure.error))
+    }
+
+    async fn send(&self, text: &str, binds: Vec<Option<&str>>) -> Result<Rows, Failure> {
         let binds: Vec<_> = binds.into_iter().map(Text).collect();
         let binds: Vec<(&(dyn ToSql + Sync), Type)> = binds
             .iter()
             .map(|bind| (bind as &(dyn ToSql + Sync), Type::UNKNOWN))
             .collect();
-        let rows = self.query_typed(&text, &binds).await.map_err(failure)?;
+        let rows = self.query_typed(text, &binds).await.map_err(failure)?;
         let rows = rows.iter().map(|row| {
             let Json(value) = row.try_get(0)?;
             Ok(value)
@@ -288,8 +304,13 @@ impl Connection {
     }
 
     pub async fn run_script(&self, sql: &str) -> Result<()> {
-        let result = self.batch_execute(sql).await.map_err(database_error);
-        result.inspect_err(|error| self.failed(error))
+        let span = statement_span("postgresql", sql);
+        let result = self.batch_execute(sql).instrument(span.clone()).await;
+        let result = result.map_err(database_error);
+        result.inspect_err(|error| {
+            record_error(&span, error);
+            self.failed(error);
+        })
     }
 
     fn failed(&self, error: &Error) {

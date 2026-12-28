@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use cargohold_contracts::{Entity, Error, FieldError, I18n, Result, SanitizedConfig};
+use cargohold_contracts::{
+    Entity, Error, FieldError, I18n, Result, SanitizedConfig, statement_span,
+};
 use mongodb::{
     ClientSession, Collection,
     bson::{Bson, Document, doc},
@@ -8,6 +10,7 @@ use mongodb::{
     options::{Collation, FindOneAndUpdateOptions, FindOptions, Hint, ReturnDocument},
 };
 use tokio::sync::Mutex;
+use tracing::{Instrument, field::display};
 
 use crate::schema::{Model, Models};
 
@@ -51,37 +54,57 @@ trait Optional: Sized {
 impl<T> Optional for T {}
 
 macro_rules! run {
-    ($access:ident, $action:expr) => {
-        match &$access.session {
-            Some(session) => {
-                let mut session = session.lock().await;
-                $action.session(&mut *session).await
+    ($access:ident, $operation:expr, $target:expr, $action:expr) => {
+        spanned($operation, $target, async {
+            match &$access.session {
+                Some(session) => {
+                    let mut session = session.lock().await;
+                    $action.session(&mut *session).await
+                }
+                None => $action.await,
             }
-            None => $action.await,
-        }
+        })
+        .await
     };
 }
 
 macro_rules! collect {
-    ($access:ident, $action:expr) => {{
-        let mut documents = Vec::new();
-        match &$access.session {
-            Some(session) => {
-                let mut session = session.lock().await;
-                let mut cursor = $action.session(&mut *session).await?;
-                while cursor.advance(&mut session).await? {
-                    documents.push(Document::try_from(cursor.current())?);
+    ($access:ident, $operation:expr, $target:expr, $action:expr) => {
+        spanned($operation, $target, async {
+            let mut documents = Vec::new();
+            match &$access.session {
+                Some(session) => {
+                    let mut session = session.lock().await;
+                    let mut cursor = $action.session(&mut *session).await?;
+                    while cursor.advance(&mut session).await? {
+                        documents.push(Document::try_from(cursor.current())?);
+                    }
+                }
+                None => {
+                    let mut cursor = $action.await?;
+                    while cursor.advance().await? {
+                        documents.push(Document::try_from(cursor.current())?);
+                    }
                 }
             }
-            None => {
-                let mut cursor = $action.await?;
-                while cursor.advance().await? {
-                    documents.push(Document::try_from(cursor.current())?);
-                }
-            }
-        }
-        Ok(documents)
-    }};
+            mongodb::error::Result::Ok(documents)
+        })
+        .await
+    };
+}
+
+async fn spanned<T>(
+    operation: &str,
+    target: Option<&str>,
+    work: impl Future<Output = mongodb::error::Result<T>>,
+) -> mongodb::error::Result<T> {
+    let span = statement_span("mongodb", None, || (operation, target));
+    let result = work.instrument(span.clone()).await;
+    result.inspect_err(|error| {
+        span.record("error.type", "MongoError");
+        span.record("otel.status_code", "ERROR");
+        span.record("otel.status_description", display(error));
+    })
 }
 
 impl<'a> Access<'a> {
@@ -116,10 +139,13 @@ impl<'a> Access<'a> {
         let collection = self.collection(model);
         collect!(
             self,
+            "find",
+            Some(&model.collection),
             collection
                 .find(filter.clone())
                 .with_options(options.clone())
         )
+        .map_err(Error::from)
     }
 
     pub async fn find_first(
@@ -131,6 +157,8 @@ impl<'a> Access<'a> {
         let collection = self.collection(model);
         Ok(run!(
             self,
+            "find",
+            Some(&model.collection),
             collection
                 .find_one(filter.clone())
                 .optional(projection.clone(), |find, projection| find
@@ -147,16 +175,24 @@ impl<'a> Access<'a> {
         let collection = self.collection(model);
         collect!(
             self,
+            "aggregate",
+            Some(&model.collection),
             collection
                 .aggregate(pipeline.to_vec())
                 .optional(collation.clone(), |aggregate, collation| aggregate
                     .collation(collation))
         )
+        .map_err(Error::from)
     }
 
     pub async fn distinct(&self, model: &Model, path: &str, filter: Document) -> Result<Vec<Bson>> {
         let collection = self.collection(model);
-        Ok(run!(self, collection.distinct(path, filter.clone()))?)
+        Ok(run!(
+            self,
+            "distinct",
+            Some(&model.collection),
+            collection.distinct(path, filter.clone())
+        )?)
     }
 
     pub async fn count(
@@ -173,6 +209,8 @@ impl<'a> Access<'a> {
                 .then(|| Hint::Keys(doc! { "_id": 1 }));
             run!(
                 self,
+                "count",
+                Some(&model.collection),
                 collection
                     .count_documents(filter.clone())
                     .optional(hint.clone(), |count, hint| count.hint(hint))
@@ -190,7 +228,13 @@ impl<'a> Access<'a> {
         entity: Entity<'_>,
     ) -> Result<()> {
         let collection = self.collection(model);
-        run!(self, collection.insert_one(document)).map_err(|error| self.explain(entity, error))?;
+        run!(
+            self,
+            "insert",
+            Some(&model.collection),
+            collection.insert_one(document)
+        )
+        .map_err(|error| self.explain(entity, error))?;
         Ok(())
     }
 
@@ -205,6 +249,8 @@ impl<'a> Access<'a> {
         let collection = self.collection(model);
         run!(
             self,
+            "update",
+            Some(&model.collection),
             collection
                 .update_one(filter.clone(), update.clone())
                 .upsert(is_upsert)
@@ -221,8 +267,13 @@ impl<'a> Access<'a> {
         entity: Entity<'_>,
     ) -> Result<()> {
         let collection = self.collection(model);
-        run!(self, collection.update_many(filter.clone(), update.clone()))
-            .map_err(|error| self.explain(entity, error))?;
+        run!(
+            self,
+            "update",
+            Some(&model.collection),
+            collection.update_many(filter.clone(), update.clone())
+        )
+        .map_err(|error| self.explain(entity, error))?;
         Ok(())
     }
 
@@ -238,6 +289,8 @@ impl<'a> Access<'a> {
         options.return_document = Some(ReturnDocument::After);
         run!(
             self,
+            "findAndModify",
+            Some(&model.collection),
             collection
                 .find_one_and_update(filter.clone(), update.clone())
                 .with_options(options.clone())
@@ -254,6 +307,8 @@ impl<'a> Access<'a> {
         let collection = self.collection(model);
         Ok(run!(
             self,
+            "findAndModify",
+            Some(&model.collection),
             collection
                 .find_one_and_delete(filter.clone())
                 .optional(projection.cloned(), |remove, projection| remove
@@ -263,19 +318,35 @@ impl<'a> Access<'a> {
 
     pub async fn remove_first(&self, model: &Model, filter: &Document) -> Result<()> {
         let collection = self.collection(model);
-        run!(self, collection.delete_one(filter.clone()))?;
+        run!(
+            self,
+            "delete",
+            Some(&model.collection),
+            collection.delete_one(filter.clone())
+        )?;
         Ok(())
     }
 
     pub async fn remove_all(&self, model: &Model, filter: &Document) -> Result<()> {
         let collection = self.collection(model);
-        run!(self, collection.delete_many(filter.clone()))?;
+        run!(
+            self,
+            "delete",
+            Some(&model.collection),
+            collection.delete_many(filter.clone())
+        )?;
         Ok(())
     }
 
     pub async fn command(&self, command: Document) -> Result<Document> {
         let database = &self.storage.database;
-        Ok(run!(self, database.run_command(command.clone()))?)
+        let name = command.keys().next().map_or("", String::as_str);
+        Ok(run!(
+            self,
+            name,
+            None,
+            database.run_command(command.clone())
+        )?)
     }
 
     fn explain(&self, entity: Entity<'_>, error: mongodb::error::Error) -> Error {

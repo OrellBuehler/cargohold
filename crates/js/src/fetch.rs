@@ -4,7 +4,7 @@ use std::{
 };
 
 use bytes::Bytes;
-use cargohold_contracts::{Error, Result, Value};
+use cargohold_contracts::{Error, Result, Value, fetch_span, record_error};
 use http::{
     HeaderMap, HeaderValue, Method, Request, Uri,
     header::{
@@ -21,6 +21,7 @@ use tokio::{
     time::timeout,
 };
 use tokio_rustls::TlsConnector;
+use tracing::Instrument;
 use url::Url;
 
 use crate::{Header, Js, SearchParams, syntax::json_of};
@@ -173,6 +174,21 @@ async fn follow(request: Fetch) -> Result<Fetched> {
 }
 
 async fn send(url: &Url, method: &Method, headers: &HeaderMap, body: Bytes) -> Result<Fetched> {
+    let host = url.host_str().unwrap_or_default();
+    let port = url.port_or_known_default();
+    let span = fetch_span(method, url.scheme(), host, port, url.path());
+    let answer = exchange(url, method, headers, body);
+    let answer = answer.instrument(span.clone()).await;
+    match &answer {
+        Ok(answer) => {
+            span.record("http.response.status_code", answer.status);
+        }
+        Err(error) => record_error(&span, error),
+    }
+    answer
+}
+
+async fn exchange(url: &Url, method: &Method, headers: &HeaderMap, body: Bytes) -> Result<Fetched> {
     let (Some(host), Some(port)) = (url.host_str(), url.port_or_known_default()) else {
         return Err(Error::internal(format!("{url} has no host")));
     };

@@ -2,6 +2,7 @@ use std::{
     env,
     future::poll_fn,
     io,
+    panic::{AssertUnwindSafe, catch_unwind, resume_unwind},
     path::Path,
     process::{self, ExitCode},
     sync::Arc,
@@ -13,34 +14,41 @@ use async_trait::async_trait;
 use cargohold_app::generate_rust_types;
 use cargohold_cli::{MigrationStep, Program, Project, write_output};
 use cargohold_contracts::{
-    Cms, Command, CommandArgs, CommandRuntime, Config, Db, DocumentExt, Error, IdType, Result,
-    SanitizedConfig, Value,
+    Cms, Command, CommandArgs, CommandRuntime, Config, Db, DocumentExt, Error, IdType, PRINTED,
+    Result, SanitizedConfig, Value,
     db::{DatabaseAdapter, Migrate, MigrationResult, MigrationStatus, PushSchema},
     json,
 };
 use cargohold_graphql::print_schema;
-use cargohold_http::{Server, Tls, handle, log_to_stderr};
+use cargohold_http::{Server, Tls};
 use cargohold_migrate::{
     migrate, migrate_down, migrate_fresh, migrate_refresh, migrate_reset, migrate_status,
 };
+use cargohold_monitoring::Monitoring;
 use indexmap::IndexMap;
 use tokio::{
     net::TcpListener,
     signal::unix::{SignalKind, signal},
     sync::OnceCell,
 };
+use tracing::{error, warn};
 
-use crate::{Start, connect, finish, start_crons};
+use crate::{Start, connect, finish, handle, start_crons};
 
 struct App {
     config: Arc<SanitizedConfig>,
     db: Db,
     cms: OnceCell<Cms>,
+    monitoring: Monitoring,
 }
 
 impl App {
     async fn start(&self, mode: Start) -> Result<Cms> {
-        let start = || connect(self.config.clone(), self.db.clone(), mode);
+        let start = || async {
+            let cms = connect(self.config.clone(), self.db.clone(), mode).await?;
+            self.monitoring.watch(&cms.db);
+            Ok(cms)
+        };
         self.cms.get_or_try_init(start).await.cloned()
     }
 }
@@ -208,17 +216,38 @@ fn stop_signal() -> Result<impl Future<Output = ()>> {
     }))
 }
 
-async fn run_app(mut program: Program, config: Config, arguments: &[String]) -> Result<u8> {
+fn check_sentry(config: &Config) {
+    let has_plugin = config
+        .plugins
+        .iter()
+        .any(|plugin| plugin.slug.as_deref() == Some("@payloadcms/plugin-sentry"));
+    if !cfg!(feature = "sentry") && !has_plugin && env::var_os("SENTRY_DSN").is_some() {
+        warn!("no errors are sent to Sentry: this program was built without the feature `sentry`");
+    }
+}
+
+async fn run_app(
+    mut program: Program,
+    config: Config,
+    arguments: &[String],
+    monitoring: Monitoring,
+) -> Result<u8> {
+    check_sentry(&config);
     let (config, db) = finish(config).await?;
     let app = Arc::new(App {
         config: Arc::new(config),
         db,
         cms: OnceCell::new(),
+        monitoring,
     });
     let server = app.clone();
     let start = start_command().handler(move |args: CommandArgs| {
         let app = server.clone();
-        async move { serve(&app, args).await }
+        async move {
+            serve(&app, args)
+                .await
+                .inspect_err(|error| report_error("the server stopped", error))
+        }
     });
     program.commands.insert("start".into(), start);
     let compare = cargohold_compare::command(app.db.default_id_type(), app.db.allow_id_on_create());
@@ -239,22 +268,48 @@ async fn run_app(mut program: Program, config: Config, arguments: &[String]) -> 
     Ok(exit_code)
 }
 
-pub fn run_command(program: Program, config: Config, arguments: &[String]) -> ExitCode {
-    log_to_stderr();
+fn report_error(what: &str, error: &Error) {
+    error!(
+        target: PRINTED,
+        { "exception.message" = error.message, "exception.type" = &*error.name },
+        "{what}: {error}",
+    );
+}
+
+fn execute(program: Program, config: impl FnOnce() -> Config, arguments: &[String]) -> Result<u8> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
-        .build();
-    let result = match runtime {
-        Ok(runtime) => runtime.block_on(run_app(program, config, arguments)),
-        Err(error) => Err(error.into()),
+        .build()?;
+    let monitoring = {
+        let _runtime = runtime.enter();
+        Monitoring::start()
     };
-    result.map_or_else(
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        runtime.block_on(run_app(program, config(), arguments, monitoring.clone()))
+    }));
+    if let Ok(Err(error)) = &result {
+        report_error("the app did not start", error);
+    }
+    runtime.block_on(monitoring.stop());
+    result.unwrap_or_else(|panic| resume_unwind(panic))
+}
+
+fn execute_or_report(
+    program: Program,
+    config: impl FnOnce() -> Config,
+    arguments: &[String],
+) -> ExitCode {
+    execute(program, config, arguments).map_or_else(
         |error| {
             cargohold_cli::report(error, arguments);
             ExitCode::FAILURE
         },
         ExitCode::from,
     )
+}
+
+pub fn run_command(program: Program, config: Config, arguments: &[String]) -> ExitCode {
+    execute_or_report(program, || config, arguments)
 }
 
 pub fn run(config: impl FnOnce() -> Config) -> ExitCode {
@@ -275,5 +330,5 @@ pub fn run(config: impl FnOnce() -> Config) -> ExitCode {
         description: "Serve, manage and operate this Cargohold project.".into(),
         commands: IndexMap::new(),
     };
-    run_command(program, config(), &arguments.collect::<Vec<_>>())
+    execute_or_report(program, config, &arguments.collect::<Vec<_>>())
 }

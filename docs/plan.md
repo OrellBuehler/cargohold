@@ -3,7 +3,7 @@
 Cargohold is a headless CMS in Rust that existing [Payload](https://github.com/payloadcms/payload) 4 apps can move to. An app is translated to Rust once and then checked against the original. The server runs no JavaScript.
 
 - [contracts.md](contracts.md): the seven interfaces that all areas share
-- [areas/](areas/README.md): the work, split into 23 areas, with the rules for working in parallel
+- [areas/](areas/README.md): the work, split into 24 areas, with the rules for working in parallel
 - [compatibility.md](compatibility.md): how compatibility is proven, and which test suite belongs to which area
 
 ## Decisions
@@ -119,6 +119,7 @@ Everything here except MongoDB and GraphQL was built together with the C compile
 | File storage | `object_store` with its `*-base` features | No C with these features |
 | Email | `lettre` | No C |
 | GraphQL | Our own parser and executor | `async-graphql` needs a C toolchain at build time |
+| Monitoring | The official `opentelemetry` crates, our own client for Sentry | No C with OTLP over HTTP |
 | Reading TypeScript | `oxc` | Port tool only |
 
 ## Order of work

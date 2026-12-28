@@ -10,7 +10,7 @@ use std::{
 };
 
 use bytes::Bytes;
-use cargohold_contracts::{Body, Error, Response, Result};
+use cargohold_contracts::{Body, Error, Response, Result, fetch_span, record_error};
 use http::{
     HeaderMap, HeaderValue, Method, Request, StatusCode,
     header::{CONTENT_LENGTH, HOST, USER_AGENT},
@@ -28,6 +28,7 @@ use tokio::{
     time::{sleep, timeout},
 };
 use tokio_rustls::TlsConnector;
+use tracing::{Instrument, Span};
 use url::{Host, Position, Url};
 
 use crate::source::{Chunks, read_file};
@@ -163,6 +164,12 @@ impl Outbound {
         }
     }
 
+    fn span(&self) -> Span {
+        let host = self.url.host_str().unwrap_or_default();
+        let port = self.url.port_or_known_default();
+        fetch_span(&self.method, self.url.scheme(), host, port, self.url.path())
+    }
+
     async fn request(&self) -> Result<Request<Outgoing>> {
         let target = &self.url[Position::BeforePath..Position::AfterQuery];
         let mut request = Request::new(self.payload.open().await?);
@@ -187,6 +194,15 @@ type Sender = SendRequest<Outgoing>;
 #[derive(Debug, Default)]
 pub struct Client {
     idle: Mutex<HashMap<String, Vec<Sender>>>,
+}
+
+fn record_answer(span: &Span, answer: &Result<Response>) {
+    match answer {
+        Ok(response) => {
+            span.record("http.response.status_code", response.status().as_u16());
+        }
+        Err(error) => record_error(span, error),
+    }
 }
 
 fn can_retry(status: StatusCode) -> bool {
@@ -223,7 +239,7 @@ impl Client {
         Ok(sender)
     }
 
-    async fn exchange(&self, outbound: &Outbound) -> Result<Response> {
+    pub async fn send_once(&self, outbound: &Outbound) -> Result<Response> {
         let origin = outbound.url[..Position::BeforePath].to_owned();
         let mut request = outbound.request().await?;
         while let Some(mut sender) = self.take(&origin) {
@@ -247,7 +263,9 @@ impl Client {
     pub async fn send(&self, outbound: &Outbound) -> Result<Response> {
         let mut attempt = 1;
         loop {
-            let answer = self.exchange(outbound).await;
+            let span = outbound.span();
+            let answer = self.send_once(outbound).instrument(span.clone()).await;
+            record_answer(&span, &answer);
             let is_final = answer
                 .as_ref()
                 .is_ok_and(|response| !can_retry(response.status()));

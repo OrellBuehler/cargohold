@@ -6,6 +6,10 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+otel = ["cargohold/otel"]
+sentry = ["cargohold/sentry"]
+
 [dependencies]
 bytes.workspace = true
 cargohold.workspace = true

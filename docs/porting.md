@@ -56,6 +56,8 @@ config.plugin(redirects_plugin(
 ))
 ```
 
+The app's own setup of Sentry or OpenTelemetry, such as `Sentry.init` in `instrumentation.ts`, becomes a few [environment variables](monitoring.md).
+
 A community plugin has to be written in Rust. `Plugin::new` takes a function that changes the config.
 
 ## 4. Build the admin panel

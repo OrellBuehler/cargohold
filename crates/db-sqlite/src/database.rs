@@ -9,7 +9,7 @@ use std::{
 use async_trait::async_trait;
 use cargohold_contracts::{
     Database, DistinctPage, Document, DocumentExt, IdType, Page, Result, TotalDocs, TransactionId,
-    db::{self, DbContext, Migrations},
+    db::{self, DbContext, Migrations, PoolStatus},
 };
 use cargohold_migrate::{
     TablesFilter,
@@ -130,6 +130,10 @@ macro_rules! stored {
                 let sql = "select name from sqlite_master \
                            where type = 'table' and name = 'payload_migrations'";
                 Ok(!execute(&session, db::Execute::new(sql)).await?.is_empty())
+            }
+
+            fn pool(&self) -> Option<PoolStatus> {
+                Some(self.engine.status())
             }
 
             async fn disconnect(&self) -> Result<()> {

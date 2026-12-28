@@ -21,7 +21,9 @@ pub use cargohold_files::{
     AdminHandler, CloudAdapter, CloudCollection, CloudFile, CloudFolder, CloudStorage, CloudUpload,
     file_at, register_upload_variants,
 };
-pub use cargohold_http::{Server, Tls, handle, log_to_stderr, read_data, serve};
+#[cfg(not(feature = "otel"))]
+pub use cargohold_http::handle;
+pub use cargohold_http::{Server, Tls, read_data, serve};
 pub use cargohold_images::{
     self as images, SharpCollection, SharpDynamic, SharpTransformer, sharp_transformer,
 };
@@ -30,6 +32,7 @@ pub use cargohold_local_api::{AuthResult, LocalApi};
 pub use cargohold_migrate::{
     migrate, migrate_down, migrate_fresh, migrate_refresh, migrate_reset, migrate_status,
 };
+pub use cargohold_monitoring::{Monitoring, log_to_stderr};
 pub use cargohold_panel::PanelFiles;
 pub use cargohold_plugins as plugins;
 pub use cargohold_richtext as richtext;
@@ -71,6 +74,16 @@ pub async fn start_with(config: Config, mode: Start) -> Result<Cms> {
         start_crons(&cms).await?;
     }
     Ok(cms)
+}
+
+#[cfg(feature = "otel")]
+pub async fn handle(cms: &Cms, request: http::Request<Body>) -> Response {
+    use cargohold_monitoring::FutureExt;
+
+    let trace = cargohold_monitoring::remote_trace(request.headers());
+    cargohold_http::handle(cms, request)
+        .with_context(trace)
+        .await
 }
 
 async fn start_crons(cms: &Cms) -> Result<()> {
@@ -130,7 +143,8 @@ async fn connect(config: Arc<SanitizedConfig>, db: Db, mode: Start) -> Result<Cm
             jobs: Arc::new(JobQueue::default()),
             panel: Arc::new(AdminPanel::new(PanelFiles::from_env()?)),
             data_loader: || Arc::new(cargohold_hooks::Loader::default()),
-        },
+        }
+        .traced(),
     });
     if runs_migrations && migrate(&cms, Migrate::default()).await?.cancelled {
         return Err(Error::internal(

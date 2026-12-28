@@ -1,24 +1,5 @@
-use std::{
-    env,
-    io::{IsTerminal, stderr},
-};
-
-use cargohold_contracts::{Error, LogLevel, Req};
-use tracing::{debug, error, info, level_filters::LevelFilter, trace, warn};
-
-pub fn log_to_stderr() {
-    if env::var("DISABLE_LOGGING").is_ok_and(|value| value == "true") {
-        return;
-    }
-    let level = env::var("LOG_LEVEL").ok();
-    let level = level.and_then(|level| level.parse().ok());
-    let _ = tracing_subscriber::fmt()
-        .with_ansi(stderr().is_terminal())
-        .with_max_level(level.unwrap_or(LevelFilter::INFO))
-        .with_target(false)
-        .with_writer(stderr)
-        .try_init();
-}
+use cargohold_contracts::{Error, LogLevel, REQUEST_ERROR, Req};
+use tracing::{debug, error, info, trace, warn};
 
 pub fn log_error(req: &Req, error: &Error) {
     let level = req.cms.config.logging_levels.get(&*error.name);
@@ -35,7 +16,9 @@ pub fn log_error(req: &Req, error: &Error) {
         LogLevel::Debug => debug!(%method, path, "{error}"),
         LogLevel::Info => info!(%method, path, "{message}"),
         LogLevel::Warn => warn!(%method, path, "{error}"),
-        LogLevel::Error | LogLevel::Fatal => error!(%method, path, "{error}"),
+        LogLevel::Error | LogLevel::Fatal => {
+            error!(target: REQUEST_ERROR, %method, path, "{error}");
+        }
     }
 }
 

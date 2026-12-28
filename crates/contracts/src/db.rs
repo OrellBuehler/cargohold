@@ -60,6 +60,13 @@ pub trait DatabaseAdapter: Send + Sync + fmt::Debug {
     async fn connect(&self, config: Arc<SanitizedConfig>) -> Result<Arc<dyn Database>>;
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PoolStatus {
+    pub idle: usize,
+    pub max: usize,
+    pub used: usize,
+}
+
 macro_rules! database {
     ($($method:ident($args:ty) -> $output:ty;)+) => {
         #[async_trait]
@@ -85,6 +92,10 @@ macro_rules! database {
 
             async fn disconnect(&self) -> Result<()> {
                 Ok(())
+            }
+
+            fn pool(&self) -> Option<PoolStatus> {
+                None
             }
 
             async fn begin_transaction(&self) -> Result<Option<TransactionId>> {
