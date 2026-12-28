@@ -6,7 +6,7 @@ RUN cd packages/panel && bun install --frozen-lockfile --production
 RUN cd examples/website/panel && bun install --frozen-lockfile
 RUN bun packages/panel/build.ts --components examples/website/panel/components.json --out /panel
 
-FROM rust:1.101-slim-trixie AS builder
+FROM rust:1-slim-trixie AS builder
 ARG FEATURES=""
 WORKDIR /repo
 COPY . .

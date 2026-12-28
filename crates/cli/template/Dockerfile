@@ -1,4 +1,4 @@
-FROM rust:1.101-slim-trixie AS builder
+FROM rust:1-slim-trixie AS builder
 ARG FEATURES=""
 WORKDIR /app
 COPY . .
