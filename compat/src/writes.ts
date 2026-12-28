@@ -391,7 +391,8 @@ export const normalize = (value: any, names: Map<unknown, string>, slug?: string
     return value.map((item) => normalize(item, names, slug, at))
   }
   if (value && typeof value === 'object') {
-    const isOther = slug && typeof value.relationTo === 'string' && value.relationTo !== slug
+    const from = at.at(-1) === 'user' ? value.collection : value.relationTo
+    const isOther = slug && typeof from === 'string' && from !== slug
     return Object.fromEntries(
       Object.keys(value)
         .sort()
@@ -727,7 +728,7 @@ const withCases = <T>(
           if (kind === 'create') {
             ;[own[0], own[1]] = remember(answers, 'this document')
           } else if (kind === 'duplicate') {
-            remember(answers, 'its copy')
+            remember(answers, `copy ${made.length} of it`)
           }
           if (isGlobal && hasFailed(answers[0])) {
             failed.add(slug)

@@ -55,6 +55,8 @@ test('names every difference', () => {
   expect(
     differences({ docs: [3, 3, 1], hasNextPage: true }, { docs: [3, 2, 1], hasNextPage: false }, 'body'),
   ).toEqual(['body.docs: Payload 3 items, Cargohold 2 items'])
+  const same = { docs: [3, 3, 1], hasNextPage: true }
+  expect(differences(same, structuredClone(same), 'body')).toEqual([])
 })
 
 test('ignores the order of invalid fields', () => {

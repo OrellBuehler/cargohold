@@ -217,7 +217,6 @@ const run = async (target: string, index: number): Promise<Result[]> => {
     return results
   } finally {
     server.kill()
-    await $`rm -rf ${checkout}/test/__panel-${port} ${checkout}/test/__overlay-${port}`.quiet()
   }
 }
 
@@ -283,6 +282,10 @@ await Promise.all(
     }
   }),
 )
+for (const index of targets.keys()) {
+  const port = Number(options.port) + index
+  await $`rm -rf ${checkout}/test/__panel-${port} ${checkout}/test/__overlay-${port}`.quiet()
+}
 
 if (passFile && options.add) {
   const comments = passList.filter((line) => line.startsWith('#'))

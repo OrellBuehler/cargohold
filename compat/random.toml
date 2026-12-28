@@ -237,7 +237,7 @@ difference = '\.\w\w\.\d+\.\w+: Payload (\d+ items, Cargohold 0 items$|0 items, 
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "`select` of a group with a value such as `1` returns all of it, Payload leaves out its plain fields"
-request = '^select=(?!(true|false)?$)'
+request = '^select=(?!(true|false)?$)|[?&]select\[[^=&\n]*=(?!(true|false)?(&|\n|$))'
 difference = ': Payload nothing, Cargohold '
 
 [[on_purpose]]
@@ -342,6 +342,12 @@ difference = '^validate: body\.(errors: Payload 0 items, Cargohold 1 items|valid
 
 [[on_purpose]]
 area = "versions-and-globals"
+reason = "The ID 0 is a folder that does not exist, also when another field is invalid"
+request = '^ *(create|update( many)?|duplicate) [^\n]*\b(folder|tags|parent\w*|_h_\w+)"?: ?(0\b|\[[^\]\n]*\b0\b)'
+difference = '^[\w ]+: (status: Payload 400, Cargohold 404 .*Not Found|body\.errors\.0\.(extensions\.)?(data\.errors: Payload \d+ items, Cargohold \d+ items$|message: Payload "The following fields? (is|are) invalid: .*, Cargohold "The following fields are invalid: ))'
+
+[[on_purpose]]
+area = "versions-and-globals"
 databases = ["postgres", "sqlite"]
 reason = "The parent of a new document has to exist, which is checked before the other fields. In Payload a document can name the ID that it will get, and deleting it never ends"
 request = '^ *(create|duplicate) [^\n]*\b(parent\w*|_h_\w+)"?: ?"?-?\d'
@@ -441,7 +447,7 @@ difference = 'is not a valid date|\.path: Payload .*, Cargohold "(created|delete
 area = "write-path"
 reason = "A copy is made in one language. Payload goes on in all languages when a virtual field reads a related document"
 request = '^ *(create|update) (posts|pages)\b.*"(author|category)":[\s\S]*\n *duplicate (posts|pages)(\?\S*)?$'
-difference = '^duplicate: (status: Payload 400, Cargohold 200 |body\.doc\._status: Payload "published", Cargohold "draft"$)'
+difference = '^duplicate: (status: Payload 400, Cargohold 200 |body\.doc\._status: Payload "published", Cargohold "draft"$|body\.doc\.\w+: Payload nothing, Cargohold null$)'
 
 [[on_purpose]]
 area = "write-path"
