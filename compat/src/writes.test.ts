@@ -120,6 +120,12 @@ test('names a number only where it is the id of this collection', () => {
   expect(normalize({ list: { docs } }, names, 'posts')).toEqual({
     list: { docs: [{ relationTo: 'pages', value: 4 }, { relationTo: 'posts', value: 'this document' }] },
   })
+  expect(normalize({ doc: { id: 4, user: { collection: 'users', id: 4 } } }, names, 'posts')).toEqual({
+    doc: { id: 'this document', user: { collection: 'users', id: 4 } },
+  })
+  expect(normalize({ user: { collection: 'users', id: 4 } }, names, 'users')).toEqual({
+    user: { collection: 'users', id: 'this document' },
+  })
 })
 
 test('finds times that are no dates', () => {

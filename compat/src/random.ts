@@ -352,7 +352,7 @@ export const differences = (a: any, b: any, at: string): string[] => {
     }
     if (a.hasNextPage && Array.isArray(a.docs) && Array.isArray(b.docs)) {
       const { length } = unique(a.docs)
-      if (length < a.docs.length) {
+      if (length < a.docs.length && differences(a.docs, b.docs, at).length) {
         a = { ...a, hasNextPage: b.hasNextPage ?? true }
         b = { ...b, docs: b.docs.slice(0, length) }
       }
