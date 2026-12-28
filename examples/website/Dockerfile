@@ -6,11 +6,13 @@ RUN cd packages/panel && bun install --frozen-lockfile --production
 RUN cd examples/website/panel && bun install --frozen-lockfile
 RUN bun packages/panel/build.ts --components examples/website/panel/components.json --out /panel
 
-FROM rust:1.101-slim-trixie AS builder
+FROM rust:1-slim-trixie AS builder
+ARG FEATURES=""
 WORKDIR /repo
 COPY . .
 COPY --from=panel /panel /panel
-RUN CARGOHOLD_PANEL_DIR=/panel cargo build --release --locked -p website && mkdir media
+RUN CARGOHOLD_PANEL_DIR=/panel \
+  cargo build --release --locked -p website --features "$FEATURES" && mkdir media
 
 FROM gcr.io/distroless/cc-debian13:nonroot
 WORKDIR /app

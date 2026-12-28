@@ -35,6 +35,7 @@ const FILES: &[(&str, &str)] = template! {
     ".github/reviewed-by-cargohold.txt" from "../../.github/unsafe-dependencies.txt",
     ".github/scripts/dependencies.py" from "../../.github/scripts/dependencies.py",
     ".github/workflows/ci.yml",
+    ".github/workflows/images.yml",
     "src/main.rs",
     "src/config.rs",
     "src/collections/folders.rs",

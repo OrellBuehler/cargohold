@@ -13,10 +13,31 @@ sentry = ["cargohold/sentry"]
 ```
 
 ```sh
-cargo build --release --features otel,sentry
+cargohold build --features otel,sentry
 ```
 
 When a variable asks for a part that was not built in, the app says so in its log.
+
+### Images
+
+The `Dockerfile` of an app takes the same names:
+
+```sh
+docker build --build-arg FEATURES=otel,sentry -t my-app .
+```
+
+New apps come with the workflow `.github/workflows/images.yml`. It builds the four variants side by side, and publishes them to the packages of the app's repository when a version is tagged. For the tag `v1.2.0`:
+
+| Image | Contains |
+| --- | --- |
+| `ghcr.io/you/my-app:1.2.0` | The app |
+| `ghcr.io/you/my-app:1.2.0-otel` | and OpenTelemetry |
+| `ghcr.io/you/my-app:1.2.0-sentry` | and Sentry |
+| `ghcr.io/you/my-app:1.2.0-otel-sentry` | and both |
+
+Remove the lines of the matrix that nobody deploys. Both parts together make the program 2 MB larger.
+
+There is no ready-made image of Cargohold, because the config of an app is compiled into its program.
 
 ## OpenTelemetry
 

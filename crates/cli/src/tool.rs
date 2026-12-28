@@ -20,7 +20,8 @@ Commands of this tool:
   port <Payload app> <folder>  Create an app from a Payload app.
   dev                          Build and start the app, and again after every change of its files.
                                Changes the tables in the database to match the config.
-  build                        Build the app for a server, with its admin panel.
+  build [options for cargo]    Build the app for a server, with its admin panel.
+                               --features otel,sentry builds monitoring in.
   panel                        Build the admin panel only, into target/cargohold-panel/dist.
 
 Every other command runs in the app of this folder:
@@ -197,14 +198,15 @@ fn run(arguments: &[String], panel: Panel) -> Result<ExitCode> {
         #[cfg(feature = "port")]
         Some((command, rest)) if command == "port" => crate::port::port_app(rest),
         Some((command, rest)) if command == "dev" => dev(rest, panel),
-        Some((command, [])) if command == "build" => {
+        Some((command, rest)) if command == "build" => {
             let project = project()?;
             let panel = panel.prepare(&project)?;
-            let options: &[&str] = match has_own_lock(&project) {
-                true => &["--release", "--locked"],
-                false => &["--release"],
-            };
-            let program = build(&project, options, Some(panel))?;
+            let mut options = vec!["--release"];
+            if has_own_lock(&project) {
+                options.push("--locked");
+            }
+            options.extend(rest.iter().map(String::as_str));
+            let program = build(&project, &options, Some(panel))?;
             if let Some(program) = &program {
                 println!("{}", program.display());
             }
