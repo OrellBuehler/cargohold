@@ -11,6 +11,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+otel = ["cargohold-monitoring/otel"]
+sentry = ["cargohold-monitoring/sentry"]
+
 [dependencies]
 async-trait.workspace = true
 cargohold-app.workspace = true
@@ -30,6 +34,7 @@ cargohold-images.workspace = true
 cargohold-js.workspace = true
 cargohold-local-api.workspace = true
 cargohold-migrate.workspace = true
+cargohold-monitoring.workspace = true
 cargohold-ops-read.workspace = true
 cargohold-ops-write.workspace = true
 cargohold-panel.workspace = true
@@ -47,5 +52,7 @@ tracing.workspace = true
 
 [dev-dependencies]
 bytes.workspace = true
+opentelemetry-proto.workspace = true
+prost.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros"] }
 tokio-postgres.workspace = true

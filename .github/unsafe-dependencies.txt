@@ -3,6 +3,7 @@ aes processor instructions for AES, encrypts API keys
 ahash processor instructions for AES in a hash, tables of the MongoDB values
 aho-corasick vector instructions for searching several words at once, used by regex
 allocator-api2 the standard library's allocator interface for stable Rust, used by oxc's arena
+anyhow error type with its own table of functions, writes messages of prost's derive macro, runs at build time
 arc-swap swaps a shared pointer without a lock, used by turso
 arrayref views of slices as arrays after a length check, used by tiny-skia
 arrayvec arrays filled item by item, used by tiny-skia
@@ -51,6 +52,7 @@ font-types marker traits for numbers read from fonts, maintained by Google Fonts
 form_urlencoded two text conversions of ASCII bytes, part of url
 futures-channel queue with raw list nodes between tasks, maintained by the Rust async team
 futures-core pin projection for streams and an internal waker cell
+futures-executor a pool of threads that is off, OpenTelemetry waits for its exports with the safe part, maintained by the Rust async team
 futures-macro pins a value that stays on the stack, runs at build time
 futures-sink pin projection for two standard collections
 futures-task wakers built from reference counted pointers
@@ -135,6 +137,7 @@ powerfmt text from checked bytes, prints dates
 ppv-lite86 vector instructions of the random number generator
 prefix-trie tree of address ranges with raw nodes, tested with Miri, part of hickory
 proc-macro2 one move out of a value in the token parser, runs at build time
+prost reads numbers after checking the length and texts after checking UTF-8, writes the messages of OpenTelemetry
 pxfm vector instructions and float conversions for math functions, used by moxcms
 rand a generator for each thread and number conversion, used for the Postgres password exchange
 rand_core random numbers written as bytes
@@ -191,6 +194,7 @@ tokio-util reads into partly filled buffers, used by tokio-postgres
 tracing pin projection and dropping a future inside its span, maintained by the Tokio project
 tracing-core shared log receiver with its own reference counting, maintained by the Tokio project
 tracing-log ties a value to the lifetime of a log record
+tracing-opentelemetry casts between layers of the same receiver, as in tracing-subscriber
 tracing-subscriber casts between layers of the same receiver, maintained by the Tokio project
 try-lock a lock that never waits, used by hyper to ask for the next request
 turso_ast one text from the bytes of a statement that was text before

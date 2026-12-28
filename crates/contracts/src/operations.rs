@@ -4,12 +4,16 @@ use async_trait::async_trait;
 use http::HeaderMap;
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize, Serializer};
+use tracing::{Instrument, field::Empty, info_span};
 
 use crate::{
     CollectionPermissions, DataLoader, DistinctPage, Document, EntityConfig, Error, FallbackLocale,
     FieldError, FieldOperation, File, GlobalPermissions, Id, Joins, Locale, Locales, Page, Panel,
-    Permissions, Populate, Req, RequestOptions, Result, SanitizedCollection, Select, Sort, User,
-    Value, Where, macros::model,
+    Permissions, Populate, Req, RequestOptions, Result, SanitizedCollection, Select, Sort, Traced,
+    User, Value, Where,
+    macros::model,
+    record_error, spans,
+    trace::{Target, first_text},
 };
 
 macro_rules! args {
@@ -21,6 +25,12 @@ macro_rules! args {
                     $($body)*
                     #[serde(flatten)]
                     request: RequestOptions,
+                }
+            }
+
+            impl Target for $name {
+                fn target(&self) -> &str {
+                    first_text(&[$(&self.$req),*])
                 }
             }
 
@@ -465,6 +475,33 @@ args! {
     }
 }
 
+macro_rules! traced {
+    ($(pub trait $trait:ident { $($method:ident($args:ty) -> $output:ty;)+ })+) => {
+        operations! { $(pub trait $trait { $($method($args) -> $output;)+ })+ }
+
+        $(
+            #[async_trait]
+            impl $trait for Traced<dyn $trait> {
+                $(async fn $method(&self, req: Req, args: $args) -> Result<$output> {
+                    let name = stringify!($method);
+                    let target = args.target();
+                    let span = info_span!(
+                        spans::OPERATION,
+                        otel.name = format!("{name} {target}").trim_end(),
+                        otel.status_code = Empty,
+                        otel.status_description = Empty,
+                        cargohold.operation = name,
+                        cargohold.target = Some(target).filter(|target| !target.is_empty()),
+                        error.type = Empty,
+                    );
+                    let result = self.0.$method(req, args).instrument(span.clone()).await;
+                    result.inspect_err(|error| record_error(&span, error))
+                })+
+            }
+        )+
+    };
+}
+
 macro_rules! operations {
     ($(pub trait $trait:ident { $($method:ident($args:ty) -> $output:ty;)+ })+) => {
         $(
@@ -484,7 +521,7 @@ macro_rules! operations {
 #[derive(Clone, Copy, Debug)]
 pub struct NotImplemented;
 
-operations! {
+traced! {
     pub trait ReadOperations {
         find(Find) -> Page;
         find_by_id(FindById) -> Option<Document>;
@@ -543,7 +580,9 @@ operations! {
         cancel(CancelJobs) -> ();
         handle_schedules(HandleSchedules) -> HandledSchedules;
     }
+}
 
+operations! {
     pub trait FileOperations {
         restore_files(RestoreFiles) -> Document;
         remove_version_files(RemoveVersionFiles) -> ();

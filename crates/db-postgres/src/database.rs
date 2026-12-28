@@ -9,7 +9,7 @@ use std::{
 use async_trait::async_trait;
 use cargohold_contracts::{
     Database, DistinctPage, Document, Error, IdType, Page, Result, TotalDocs, TransactionId, Value,
-    db::{self, DbContext, Migrations},
+    db::{self, DbContext, Migrations, PoolStatus},
 };
 use cargohold_migrate::{TablesFilter, migrate_predefined, push, quote};
 use cargohold_sql::{Context, Failure, Rows, Sql, Store, value_text};
@@ -149,6 +149,10 @@ macro_rules! stored {
                 let args = db::Execute::new(sql).params([table]);
                 let rows = execute(&session, args).await?;
                 Ok(rows.first().and_then(|row| row.get("found")) == Some(&Value::Bool(true)))
+            }
+
+            fn pool(&self) -> Option<PoolStatus> {
+                Some(self.connections.status())
             }
 
             async fn disconnect(&self) -> Result<()> {

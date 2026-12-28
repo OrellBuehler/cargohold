@@ -4,15 +4,15 @@ use std::{
     time::{Duration, Instant},
 };
 
-use cargohold_contracts::{Document, Error, Result, Value};
-use cargohold_sql::{Failure, Rows, Unique};
+use cargohold_contracts::{Document, Error, Result, Value, db::PoolStatus, record_error};
+use cargohold_sql::{Failure, Rows, Unique, statement_span};
 use percent_encoding::percent_decode_str;
 use tokio::{
     sync::{Mutex as Turn, OwnedMutexGuard, OwnedSemaphorePermit, Semaphore},
     task::spawn_blocking,
     time::timeout,
 };
-use tracing::{trace, warn};
+use tracing::{Span, trace, warn};
 use turso_core::{
     ConnectOpts, ConstraintKind, Database, LimboError, Numeric, OpenOptions, SessionRole,
     StepResult, Value as Stored,
@@ -139,6 +139,14 @@ impl Engine {
         })
     }
 
+    pub fn status(&self) -> PoolStatus {
+        PoolStatus {
+            idle: lock(&self.idle).len(),
+            max: MAX_CONNECTIONS,
+            used: MAX_CONNECTIONS - self.permits.available_permits(),
+        }
+    }
+
     pub async fn close(&self) -> Result<()> {
         self.permits.close();
         let database = lock(&self.database).take();
@@ -224,7 +232,7 @@ impl Connection {
             };
             let result = match state.is_open() {
                 true if checked.is_err() => checked,
-                true => state.handle.execute(statement).map_err(database_error),
+                true => state.execute(statement).map_err(|failure| failure.error),
                 false if statement == "commit" => Err(lost_transaction()),
                 false => Ok(()),
             };
@@ -288,7 +296,7 @@ impl State {
 
     fn execute(&self, sql: &str) -> Result<(), Failure> {
         trace!("{sql}");
-        self.handle.execute(sql).map_err(failure)
+        spanned(sql, || self.handle.execute(sql).map_err(failure))
     }
 
     fn run_script(&mut self, sql: &str, needs_transaction: bool) -> Result<(), Failure> {
@@ -381,7 +389,8 @@ impl Drop for State {
 }
 
 async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T> {
-    Ok(spawn_blocking(work).await?)
+    let span = Span::current();
+    Ok(spawn_blocking(move || span.in_scope(work)).await?)
 }
 
 fn path(url: &str) -> Result<String> {
@@ -454,9 +463,23 @@ fn close(handle: &Handle) {
 fn each_row(
     handle: &Handle,
     statement: &Statement,
-    mut read: impl FnMut(&[String], &[Stored]) -> Result<()>,
+    read: impl FnMut(&[String], &[Stored]) -> Result<()>,
 ) -> Result<(), Failure> {
     trace!(binds = ?statement.binds, "{}", statement.text);
+    spanned(&statement.text, || read_rows(handle, statement, read))
+}
+
+fn spanned<T>(text: &str, work: impl FnOnce() -> Result<T, Failure>) -> Result<T, Failure> {
+    let span = statement_span("sqlite", text);
+    let result = span.in_scope(work);
+    result.inspect_err(|failure| record_error(&span, &failure.error))
+}
+
+fn read_rows(
+    handle: &Handle,
+    statement: &Statement,
+    mut read: impl FnMut(&[String], &[Stored]) -> Result<()>,
+) -> Result<(), Failure> {
     let mut prepared = handle.prepare(&statement.text).map_err(failure)?;
     for (index, bind) in statement.binds.iter().enumerate() {
         let Some(index) = NonZero::new(index + 1) else {

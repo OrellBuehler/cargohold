@@ -1,6 +1,6 @@
 # Work areas
 
-The work is split into 23 areas. Each has one owner at a time and its own folders, so that work on several areas does not collide. Each page says what the area owns, which [contracts](../contracts.md) it uses, what to do in which order, and how it is proven done.
+The work is split into 24 areas. Each has one owner at a time and its own folders, so that work on several areas does not collide. Each page says what the area owns, which [contracts](../contracts.md) it uses, what to do in which order, and how it is proven done.
 
 | Stage | Area | Owns | Starts after |
 | --- | --- | --- | --- |
@@ -26,6 +26,7 @@ The work is split into 23 areas. Each has one owner at a time and its own folder
 | 4 Completion | [MongoDB](mongodb.md) | `crates/db-mongodb` | Postgres |
 | 4 Completion | [Rich text](rich-text.md) | `crates/richtext` | Read path, Write path, Panel, server side, Panel, browser side |
 | 4 Completion | [Official plugins](official-plugins.md) | `crates/plugins` | Versions and globals, Files, Jobs and services, Panel, server side |
+| 4 Completion | [Monitoring](monitoring.md) | `crates/monitoring` | Web and REST, Jobs and services |
 | 4 Completion | [Speed and first release](speed-and-release.md) | `bench/`, `examples/`, `docs/` | Rich text, Official plugins, MongoDB, SQLite |
 
 ## Rules

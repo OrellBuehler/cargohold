@@ -13,10 +13,11 @@ mod route;
 mod server;
 mod temp_files;
 mod tls;
+mod trace;
 
 pub use body::read_data;
 pub use handle::handle;
-pub use log::{log_error, log_to_stderr};
+pub use log::log_error;
 pub use params::pick;
 pub use query::parse_query;
 pub use route::params as path_params;

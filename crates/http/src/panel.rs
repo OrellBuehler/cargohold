@@ -56,6 +56,13 @@ fn arguments<T: serde::de::DeserializeOwned>(req: &Req) -> Result<T> {
     T::deserialize(data).map_err(|error| Error::api(error.to_string(), StatusCode::BAD_REQUEST))
 }
 
+pub(crate) fn route(base: &str, path: &str) -> String {
+    let is_file = path
+        .strip_prefix(FILES)
+        .is_some_and(|path| path.starts_with('/'));
+    format!("{base}{}/*", if is_file { FILES } else { "" })
+}
+
 pub(crate) async fn respond(req: &Req, base: &str, path: &str) -> Result<Option<Response>> {
     let config = &req.cms.config;
     if config.admin.disable || ![Method::GET, Method::HEAD].contains(&req.method) {

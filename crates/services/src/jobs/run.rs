@@ -4,9 +4,10 @@ use cargohold_contracts::{
     Document, DocumentExt, Error, Id, ProcessingOrder, Req, Result, RunJobs, RunJobsResult, Select,
     Sort, Value, Where, Workflow, WorkflowArgs,
     db::{DbContext, DeleteMany, Find, UpdateJobs},
-    document, field, js_date_string, json,
+    document, field, js_date_string, json, record_error, spans,
 };
 use tokio::{sync::oneshot, task::JoinSet, time::timeout};
+use tracing::{Instrument, Span, field::Empty, info_span};
 
 use super::{
     DEFAULT_QUEUE, JOBS, JobQueue, Silent,
@@ -21,7 +22,8 @@ pub(super) async fn run(jobs: &JobQueue, req: Req, args: RunJobs) -> Result<RunJ
         check(req.cms.config.jobs.access.run.as_ref(), &req).await?;
     }
     let jobs = jobs.clone();
-    match tokio::spawn(async move { claim_and_run(&jobs, &req, args).await }).await {
+    let run = async move { claim_and_run(&jobs, &req, args).await };
+    match tokio::spawn(run.in_current_span()).await {
         Ok(result) => result,
         Err(_) => Err(Error::internal("Running the jobs panicked")),
     }
@@ -282,7 +284,48 @@ fn single_task(slug: &str) -> Workflow {
     })
 }
 
+fn job_span(job: &Document) -> Span {
+    let text = |name| job.text(name).filter(|text| !text.is_empty());
+    let name = text("workflowSlug").or(text("taskSlug")).unwrap_or("job");
+    info_span!(
+        spans::JOB,
+        otel.name = format!("job {name}"),
+        otel.kind = "consumer",
+        otel.status_code = Empty,
+        otel.status_description = Empty,
+        cargohold.job.id = job.id().map(|id| id.to_string()),
+        cargohold.job.name = name,
+        cargohold.job.queue = text("queue"),
+        cargohold.job.outcome = Empty,
+        error.type = Empty,
+    )
+}
+
 async fn run_job(
+    queue: JobQueue,
+    req: Req,
+    silent: Silent,
+    job: Document,
+) -> Result<Option<(Id, Outcome)>> {
+    let span = job_span(&job);
+    let run = attempt_job(queue, req, silent, job);
+    let result = run.instrument(span.clone()).await;
+    match &result {
+        Ok(Some((_, outcome))) => {
+            span.record("cargohold.job.outcome", outcome.as_str());
+            if *outcome != Outcome::Success {
+                span.record("otel.status_code", "ERROR");
+            }
+        }
+        Ok(None) => {
+            span.record("cargohold.job.outcome", "aborted");
+        }
+        Err(error) => record_error(&span, error),
+    }
+    result
+}
+
+async fn attempt_job(
     queue: JobQueue,
     req: Req,
     silent: Silent,

@@ -27,6 +27,7 @@ This needs Rust, and [Bun](https://bun.sh) to build the admin panel.
 ## Read on
 
 - [Port an app](docs/porting.md): the steps from a Payload app to Cargohold
+- [Monitoring](docs/monitoring.md): logs, traces, metrics and errors for OpenTelemetry, Sentry and GlitchTip
 - [Speed](bench/README.md): measured against Payload, with the way to repeat it
 - [Compatibility](docs/compatibility.md): how it is proven that Cargohold behaves like Payload
 - [Plan](docs/plan.md): what Cargohold is, and the order of work

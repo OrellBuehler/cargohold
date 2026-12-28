@@ -7,8 +7,8 @@ use cargohold_contracts::{
     AfterErrorArgs, Config, Document, Error, Plugin, Req, Result, Value, document, json,
 };
 use cargohold_js::{Fetch, Header, Prop, fetch, now_ms, random_hex};
+use cargohold_monitoring::Dsn;
 use tokio::sync::Semaphore;
-use url::Url;
 
 use crate::options::options;
 
@@ -42,7 +42,7 @@ pub struct SentryContextArgs {
 pub fn sentry_plugin(mut options: SentryOptions) -> Plugin {
     if let (None, Some(dsn)) = (&options.capture_exception, &options.dsn) {
         match Dsn::parse(dsn) {
-            Some(dsn) => options = options.capture_exception(move |args| dsn.capture(&args)),
+            Some(dsn) => options = options.capture_exception(move |args| send(&dsn, &args)),
             None => tracing::error!("The Sentry DSN is not valid, no errors are sent"),
         }
     }
@@ -79,6 +79,7 @@ async fn after_error(options: &SentryOptions, args: AfterErrorArgs) -> Result<()
         };
         context = change.call(args).await?;
     }
+    tracing::Span::current().record("error.reported", true);
     let message = error.message.clone();
     let id = capture.call(CaptureExceptionArgs { context, error });
     if options.debug {
@@ -116,62 +117,29 @@ fn user(req: &Req) -> Option<Document> {
     Some(values.collect())
 }
 
-struct Dsn {
-    dsn: String,
-    key: String,
-    url: String,
-}
-
-impl Dsn {
-    fn parse(dsn: &str) -> Option<Self> {
-        let mut url = Url::parse(dsn).ok()?;
-        let key = url.username().to_owned();
-        let (folder, project) = url.path().trim_end_matches('/').rsplit_once('/')?;
-        if key.is_empty() || project.is_empty() || !url.has_host() {
-            return None;
-        }
-        let path = format!("{folder}/api/{project}/envelope/");
-        url.set_username("").ok()?;
-        url.set_password(None).ok()?;
-        url.set_path(&path);
-        Some(Self {
-            dsn: dsn.into(),
-            key,
-            url: url.into(),
-        })
+fn send(dsn: &Dsn, args: &CaptureExceptionArgs) -> String {
+    let id = random_hex(16);
+    let event = event(&id, args).to_string();
+    let request = Fetch::new(dsn.url().as_str())
+        .method("POST")
+        .set("Content-Type", "application/x-sentry-envelope")
+        .set("X-Sentry-Auth", dsn.authorization())
+        .timeout(30_000)
+        .body(dsn.envelope("event", &id, &event));
+    if let Ok(place) = WAITING.clone().try_acquire_owned() {
+        tokio::spawn(async move {
+            let problem = match fetch(request).await {
+                Ok(answer) if answer.is_ok() => None,
+                Ok(answer) => Some(format!("Sentry answered with status {}", answer.status)),
+                Err(error) => Some(error.message.clone()),
+            };
+            if let Some(problem) = problem {
+                tracing::warn!("An error did not reach Sentry: {problem}");
+            }
+            drop(place);
+        });
     }
-
-    fn capture(&self, args: &CaptureExceptionArgs) -> String {
-        let id = random_hex(16);
-        let event = event(&id, args).to_string();
-        let header = json!({ "dsn": self.dsn, "event_id": id });
-        let item = json!({ "length": event.len(), "type": "event" });
-        let auth = format!(
-            "Sentry sentry_version=7, sentry_client=cargohold/{}, sentry_key={}",
-            env!("CARGO_PKG_VERSION"),
-            self.key
-        );
-        let request = Fetch::new(&self.url)
-            .method("POST")
-            .set("Content-Type", "application/x-sentry-envelope")
-            .set("X-Sentry-Auth", auth)
-            .timeout(30_000)
-            .body(format!("{header}\n{item}\n{event}\n"));
-        if let Ok(place) = WAITING.clone().try_acquire_owned() {
-            tokio::spawn(async move {
-                let problem = match fetch(request).await {
-                    Ok(answer) if answer.is_ok() => None,
-                    Ok(answer) => Some(format!("Sentry answered with status {}", answer.status)),
-                    Err(error) => Some(error.message.clone()),
-                };
-                if let Some(problem) = problem {
-                    tracing::warn!("An error did not reach Sentry: {problem}");
-                }
-                drop(place);
-            });
-        }
-        id
-    }
+    id
 }
 
 fn event(id: &str, args: &CaptureExceptionArgs) -> Value {
@@ -195,25 +163,4 @@ fn event(id: &str, args: &CaptureExceptionArgs) -> Value {
         }
     }
     event.into()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn events_go_to_the_project_in_the_dsn() {
-        let dsn = Dsn::parse("https://key@errors.example.com/some/folder/42").unwrap();
-        assert_eq!(dsn.key, "key");
-        assert_eq!(
-            dsn.url,
-            "https://errors.example.com/some/folder/api/42/envelope/"
-        );
-        let url = |dsn: &str| Dsn::parse(dsn).map(|dsn| dsn.url);
-        let expected = "http://localhost:9000/api/1/envelope/";
-        assert_eq!(url("http://key:old@localhost:9000/1").unwrap(), expected);
-        assert_eq!(url("https://example.com/1"), None);
-        assert_eq!(url("https://key@example.com"), None);
-        assert_eq!(url("nothing"), None);
-    }
 }

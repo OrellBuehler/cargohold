@@ -13,7 +13,7 @@ use http::{
     },
     request::Parts,
 };
-use tracing::error;
+use tracing::{Instrument, error};
 
 use crate::{
     body::{content_type, parse_json, read_all, read_data},
@@ -23,6 +23,7 @@ use crate::{
     panel,
     query::parse_query,
     route,
+    trace::{PanicWatch, request_span, set_error, set_response, set_route},
 };
 
 const ALLOWED_HEADERS: &str = "Origin, X-Requested-With, Content-Type, Accept, Authorization, \
@@ -30,8 +31,16 @@ const ALLOWED_HEADERS: &str = "Origin, X-Requested-With, Content-Type, Accept, A
 
 pub async fn handle(cms: &Cms, request: Request<Body>) -> Response {
     let (head, body) = request.into_parts();
-    let mut collection = None;
     let req = new_request(cms, head, body);
+    let span = request_span(&req);
+    let _watch = PanicWatch(&span);
+    let response = answer(req).instrument(span.clone()).await;
+    set_response(&span, &response);
+    response
+}
+
+async fn answer(req: Req) -> Response {
+    let mut collection = None;
     let result = match override_method(&req).await {
         Ok(req) => respond(&req, &mut collection)
             .await
@@ -170,7 +179,10 @@ async fn respond(req: &Req, collection: &mut Option<Arc<SanitizedCollection>>) -
     let Some(path) = below(&api, pathname) else {
         let admin = format!("{base}{}", without_trailing_slash(&config.routes.admin));
         let page = match below(&admin, pathname) {
-            Some(path) => panel::respond(req, &admin, path).await?,
+            Some(path) => {
+                set_route(req, || panel::route(&admin, path));
+                panel::respond(req, &admin, path).await?
+            }
             None => None,
         };
         return page.map_or_else(|| not_found(req, pathname), Ok);
@@ -217,6 +229,14 @@ async fn respond(req: &Req, collection: &mut Option<Arc<SanitizedCollection>>) -
         }
         return not_found(req, pathname);
     };
+    set_route(req, || {
+        let pattern = without_trailing_slash(&endpoint.path);
+        match (current, global) {
+            (Some(collection), _) => format!("{api}/{}{pattern}", collection.slug),
+            (None, Some(global)) => format!("{api}/globals/{}{pattern}", global.slug),
+            (None, None) => format!("{api}{pattern}"),
+        }
+    });
     if let Some(collection) = current {
         params.insert("collection".into(), collection.slug.as_str().into());
     } else if let Some(global) = global {
@@ -315,6 +335,7 @@ async fn error_response(
     error: Error,
 ) -> Response {
     let config = &req.cms.config;
+    set_error(&error);
     log_error(req, &error);
     let mut status = error.status;
     let mut body = if config.debug || error.is_public {

@@ -6,7 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use cargohold_contracts::Result;
+use cargohold_contracts::{Result, db::PoolStatus};
 use tracing::warn;
 
 use crate::pool::{Connection, Pool, lock};
@@ -56,6 +56,10 @@ impl Connections {
         if !self.replicas.is_empty() {
             *lock(&self.last_write) = Some(Instant::now());
         }
+    }
+
+    pub fn status(&self) -> PoolStatus {
+        self.primary.status()
     }
 
     pub fn close(&self) {

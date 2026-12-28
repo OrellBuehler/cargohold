@@ -27,7 +27,7 @@ use tokio::{
     runtime::Handle,
     time::{Instant, Sleep, sleep, sleep_until, timeout},
 };
-use tracing::{debug, error, warn};
+use tracing::{debug, warn};
 
 use crate::tls::Tls;
 
@@ -157,7 +157,7 @@ impl Server {
             let response = tokio::spawn(handler(request));
             async move {
                 let response = response.await.unwrap_or_else(|error| {
-                    error!("a request handler stopped: {error}");
+                    warn!("a request handler stopped: {error}");
                     let mut response = Response::default();
                     *response.status_mut() = StatusCode::INTERNAL_SERVER_ERROR;
                     response
