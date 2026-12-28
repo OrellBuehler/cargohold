@@ -1,5 +1,6 @@
 use cargohold::{
-    Block, Collection, ValidateArgs, Validity, Value, array, blocks, group, json, tab, tabs, text,
+    Block, Collection, ValidateArgs, Validity, Value, array, blocks, group, js::Js, json, tab,
+    tabs, text,
 };
 
 pub fn validate_matching_text(args: ValidateArgs) -> Validity {
@@ -8,7 +9,7 @@ pub fn validate_matching_text(args: ValidateArgs) -> Validity {
 }
 
 fn matches(args: &ValidateArgs, expected: &[Option<&Value>], message: &str) -> Validity {
-    let Some(value) = args.value.as_ref().filter(|value| !is_empty(value)) else {
+    let Some(value) = args.value.as_ref().filter(|value| value.is_truthy()) else {
         return Validity::Valid;
     };
     if expected.iter().all(|expected| *expected == Some(value)) {
@@ -16,10 +17,6 @@ fn matches(args: &ValidateArgs, expected: &[Option<&Value>], message: &str) -> V
     } else {
         message.into()
     }
-}
-
-fn is_empty(value: &Value) -> bool {
-    value.is_null() || value.as_str() == Some("")
 }
 
 pub fn locale_validation_block() -> Block {
