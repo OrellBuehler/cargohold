@@ -4,10 +4,12 @@ use std::{
 };
 
 use cargohold_contracts::PRINTED;
-use tracing::{Level, level_filters::LevelFilter};
+use tracing::level_filters::LevelFilter;
 use tracing_subscriber::{Layer, filter::filter_fn, fmt};
 
 use crate::BoxedLayer;
+
+const EXPORTS: [&str; 3] = ["Export.", "ExportError", "ExportFailed"];
 
 pub(crate) fn level() -> LevelFilter {
     let level = env::var("LOG_LEVEL").ok();
@@ -21,8 +23,7 @@ pub(crate) fn layer() -> Option<BoxedLayer> {
     }
     let events = filter_fn(|metadata| {
         let is_export = metadata.target().starts_with("opentelemetry")
-            && *metadata.level() == Level::ERROR
-            && metadata.name().contains("Export");
+            && EXPORTS.iter().any(|name| metadata.name().contains(name));
         metadata.is_event() && metadata.target() != PRINTED && !is_export
     });
     let layer = fmt::layer()

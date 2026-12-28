@@ -445,10 +445,10 @@ fn a_missing_receiver_is_told_once_and_stops_nothing() {
         "missing",
         &[
             ("OTEL_BSP_SCHEDULE_DELAY", "50"),
+            ("OTEL_METRIC_EXPORT_INTERVAL", "50"),
             ("OTEL_EXPORTER_OTLP_ENDPOINT", &endpoint),
             ("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc"),
             ("OTEL_LOGS_EXPORTER", "none"),
-            ("OTEL_METRICS_EXPORTER", "none"),
             ("SENTRY_DSN", &dsn),
         ],
     );
@@ -464,5 +464,5 @@ fn a_missing_receiver_is_told_once_and_stops_nothing() {
     ] {
         assert_eq!(log.matches(text).count(), 1, "{log}");
     }
-    assert!(!log.contains("ExportError"), "{log}");
+    assert!(!log.contains("Export"), "{log}");
 }
