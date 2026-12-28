@@ -687,7 +687,7 @@ const withCases = <T>(
         const random = generator(1)
         const resetIn = async (query: string) => {
           const isReset = async (data: Data) => (await ask('POST', () => query, data)).every(({ status }) => status === 200)
-          let reset = await isReset(emptied(fields))
+          let reset = await isReset({ ...emptied(fields), _status: 'draft' })
           for (let left = 10; left > 0 && !reset; left--) {
             reset = await isReset(dataFor(random, collection, ids, true))
           }

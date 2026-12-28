@@ -51,7 +51,7 @@ What differs from Payload on purpose:
 - `contains` on a relationship to one document means `equals`, like on Postgres. Payload looks for the text `1` in the ID, so `contains=1` also finds 10.
 - `select` returns points. Payload leaves them out.
 - A number is not less or greater than a list. Payload compares it with the text of the list, which is greater than every number.
-- With `locale=all`, a list in place of an object with languages is left out. Payload stores the places in the list as languages.
+- With `locale=all`, a list or the fields of a group in place of an object with languages are left out. Payload stores the places in the list and the names of the fields as languages.
 - A list or an object in a text field is stored as JSON. Payload answers with an error, because its driver refuses them.
 - Turso keeps a small table `__turso_internal_seq_…` next to each table that it creates with `AUTOINCREMENT`, which is off by default.
 

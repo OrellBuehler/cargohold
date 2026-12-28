@@ -921,6 +921,6 @@ difference = '^[\w -]+: (status: Payload 20\d, Cargohold 400 |body\.)'
 [[on_purpose]]
 area = "sqlite"
 databases = ["sqlite"]
-reason = "A list in place of an object with languages is left out. Payload stores the places in the list as languages"
-request = '\?(\S*&)?locale=all .*":\['
-difference = '\.\d+: Payload .*, Cargohold nothing$|(\.\w\w|^delete: body\.doc\.\S+): Payload nothing, Cargohold \[\]$'
+reason = "A list or the fields of a group in place of languages are left out. Payload stores the places in the list and the names of the fields as languages"
+request = '\?(\S*&)?locale=all .*(":\[|"(?![a-z]{2}(-[A-Z]{2})?")[^"]+":\{"(?![a-z]{2}(-[A-Z]{2})?"))'
+difference = '\.\d+: Payload .*, Cargohold nothing$|(\.\w\w|^delete: body\.doc\.\S+): Payload nothing, Cargohold (\[\]|null|\{("\w+":null,?)*\})$|: Payload null, Cargohold nothing$'
