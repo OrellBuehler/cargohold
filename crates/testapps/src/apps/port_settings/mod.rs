@@ -5,4 +5,5 @@
 )]
 
 pub mod collections;
+pub mod environment;
 pub mod payload_config;

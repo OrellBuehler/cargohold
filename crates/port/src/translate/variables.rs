@@ -2,9 +2,7 @@ use std::collections::BTreeMap;
 
 use oxc::ast::{
     AstKind,
-    ast::{
-        Argument, ArrayExpressionElement, CallExpression, Expression, IdentifierReference,
-    },
+    ast::{Argument, ArrayExpressionElement, CallExpression, Expression, IdentifierReference},
 };
 
 use super::{checked_environment, functions::function_of};

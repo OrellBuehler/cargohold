@@ -409,7 +409,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
             }
         }
         let notes = self.notes.pop().unwrap_or_default();
-        body.push_str(&not_ported(&notes, &["cors", "csrf", "secret", "serverURL"]));
+        body.push_str(&not_ported(
+            &notes,
+            &["cors", "csrf", "secret", "serverURL"],
+        ));
         self.modules[module].add(Definition {
             name: "config".into(),
             at: u32::MAX,
@@ -2860,7 +2863,11 @@ fn not_ported(notes: &[String], names: &[&str]) -> String {
         let name = note.split(['.', ',', ' ']).next();
         name.is_some_and(|name| names.contains(&name))
     };
-    let notes: Vec<String> = notes.iter().filter(protects).map(|own| quote(own)).collect();
+    let notes: Vec<String> = notes
+        .iter()
+        .filter(protects)
+        .map(|own| quote(own))
+        .collect();
     match notes.is_empty() {
         true => String::new(),
         false => format!("\n.not_ported([{}])", notes.join(", ")),

@@ -51,7 +51,9 @@ pub fn or_exit(code: &str) -> String {
         .filter(|inner| is_whole(inner))
         .filter(|inner| !["run(", "return "].iter().any(|own| inner.contains(own)));
     let Some(inner) = inner else {
-        return match find(code, |rest| rest.starts_with("Ok(") || rest.starts_with('{')) {
+        return match find(code, |rest| {
+            rest.starts_with("Ok(") || rest.starts_with('{')
+        }) {
             Some(_) => format!("run(|| -> Result<_> {{\n{code}\n}}).or_exit()"),
             None => format!("{code}.or_exit()"),
         };

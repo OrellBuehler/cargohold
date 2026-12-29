@@ -359,10 +359,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
             _ => None,
         };
         let declared = declaration.into_iter().flat_map(|own| &own.declarations);
-        let mut values: Vec<&'a Expression<'a>> = declared
-            .rev()
-            .filter_map(|own| own.init.as_ref())
-            .collect();
+        let mut values: Vec<&'a Expression<'a>> =
+            declared.rev().filter_map(|own| own.init.as_ref()).collect();
         while let Some(value) = values.pop() {
             match value.get_inner_expression() {
                 Expression::ObjectExpression(object) => values.extend(

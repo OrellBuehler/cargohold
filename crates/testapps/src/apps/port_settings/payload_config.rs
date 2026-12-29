@@ -3,12 +3,12 @@ use std::{env, time::Duration};
 use cargohold::{
     AdminConfig, AutoLogin, CloudCollection, Config, Cors, Global, GraphqlConfig, IdColumn,
     Origins, TypescriptConfig, UploadConfig, Value, document, email,
-    js::{Js, When, list_of, node_env, parse_int},
-    postgres, redis_kv, resend_email, smtp_email, sqlite,
+    js::{Js, OrExit, When, join_lists, list_of, node_env, parse_int},
+    json, postgres, redis_kv, resend_email, smtp_email, sqlite,
     storage::{S3Storage, s3},
 };
 
-use crate::apps::port_settings::collections;
+use crate::apps::port_settings::{collections, environment};
 
 fn support() -> Global {
     Global::new("support").field(
@@ -19,6 +19,7 @@ fn support() -> Global {
 }
 
 pub fn config(config: Config) -> Config {
+    environment::check_settings().or_exit();
     config
         .admin(
             AdminConfig::new()
@@ -64,7 +65,12 @@ pub fn config(config: Config) -> Config {
             ),
             headers: Vec::new(),
         })
-        .csrf(list_of::<String>(
+        .csrf(list_of::<String>(join_lists([
+            Some(json!([environment::require_env(
+                Some(&Value::from("FRONTEND_URL")),
+                Some(&Value::from("http://localhost:3001"))
+            )
+            .or_exit()])),
             env::var("ORIGINS")
                 .ok()
                 .defined_or("")
@@ -84,7 +90,7 @@ pub fn config(config: Config) -> Config {
                         .cloned()
                         .collect::<Value>()
                 }),
-        ))
+        ])))
         .when(env::var("DATABASE_FILE").ok().is_truthy(), |config| {
             config.db(sqlite(env::var("DATABASE_FILE").unwrap_or_default())
                 .busy_timeout(Duration::from_millis(5000))
@@ -113,7 +119,10 @@ pub fn config(config: Config) -> Config {
                         .ok()
                         .truthy_or("shop@example.com")
                         .to_text(),
-                    "Shop",
+                    environment::require_env(Some(&Value::from("SHOP_NAME")), Some(&Value::from("Shop")))
+                        .or_exit()
+                        .string()
+                        .unwrap_or_default(),
                 )
                 .skip_verify(node_env() != "production")
                 .when(env::var("SMTP_USER").ok().is_truthy(), |options| {
@@ -146,7 +155,15 @@ pub fn config(config: Config) -> Config {
                 .truthy_or("redis://localhost:6379")
                 .to_text(),
         ))
-        .secret(env::var("PAYLOAD_SECRET").unwrap_or_default())
+        .when_some(
+            environment::require_env(
+                Some(&Value::from("PAYLOAD_SECRET")),
+                Some(&Value::from("secret-of-the-settings-app")),
+            )
+            .or_exit()
+            .string(),
+            |config, value| config.secret(value),
+        )
         .server_url(
             env::var("SERVER_URL")
                 .ok()

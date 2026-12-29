@@ -17,8 +17,8 @@ use crate::{
     graph::{Graph, Item, NodeIndex},
     project::{FileId, Project, Resolved},
     schemas::{
-        can_be_missing, holds_date, holds_strict_date, index_of, is_changed, is_date,
-        part_of, problem, schema_of,
+        can_be_missing, holds_date, holds_strict_date, index_of, is_changed, is_date, part_of,
+        problem, schema_of,
     },
 };
 

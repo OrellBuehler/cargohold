@@ -6,8 +6,13 @@
     "reports": "ace8b2f8",
     "users": "f2adbb3f"
   },
+  "environment.rs": {
+    "check_settings": "dfdeed3e",
+    "fail": "23159006",
+    "require_env": "9cbbad2d"
+  },
   "payload_config.rs": {
-    "config": "500ea1f8",
+    "config": "ca8f540e",
     "support": "5fe88126"
   }
 }
