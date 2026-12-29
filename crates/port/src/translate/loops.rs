@@ -656,7 +656,7 @@ impl<'a> Translator<'_, 'a> {
     ) -> Result<String> {
         let names = self.names.clone();
         match self.for_count(statement, output) {
-            Err(Stop::Reason(reason)) if reason == UNUSUAL_COUNT => {
+            Err(Stop::Reason(reason)) if reason.is(UNUSUAL_COUNT) => {
                 self.names = names;
                 self.for_steps(statement, output)
             }

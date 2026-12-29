@@ -100,10 +100,10 @@ pub fn everyday_before_change_7(mut args: BeforeChangeArgs) -> Option<Document> 
         for item in args.data.prop("items").list().into_iter().flatten() {
             acc = run(|| {
                 let key = item.prop("id").to_text();
-                if !acc.prop(&key.to_string()).is_truthy() {
-                    acc.assign(&key.to_string(), json!([]));
+                if !acc.prop(&key).is_truthy() {
+                    acc.assign(&key, json!([]));
                 }
-                acc.append_at(&[&key.to_string()], item.prop("name"));
+                acc.append_at(&[&key], item.prop("name"));
                 acc
             });
         }

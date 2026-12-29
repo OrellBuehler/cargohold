@@ -1,4 +1,20 @@
 {
+  "addresses.rs": {
+    "addresses_before_change": "c19d9316",
+    "addresses_before_change_10": "3f735865",
+    "addresses_before_change_11": "3c35d575",
+    "addresses_before_change_12": "9bacd547",
+    "addresses_before_change_2": "fac8e509",
+    "addresses_before_change_3": "57720f15",
+    "addresses_before_change_4": "af23b03f",
+    "addresses_before_change_5": "cfb81bf0",
+    "addresses_before_change_6": "ae688be2",
+    "addresses_before_change_7": "f4b8e775",
+    "addresses_before_change_8": "14459612",
+    "addresses_before_change_9": "28dfebfa",
+    "parsed": "66562215",
+    "without_2": "81ace24f"
+  },
   "changes.rs": {
     "changes_before_change": "96420b61",
     "changes_before_change_10": "4ec080d1",
@@ -23,12 +39,14 @@
     "codes_before_change_6": "7b34099a"
   },
   "collections.rs": {
+    "addresses_collection": "aa9c8538",
     "changes": "c2055506",
     "codes": "6f40913d",
-    "collections": "fd2b3d71",
+    "collections": "4c2a2395",
     "counters": "9708d1dc",
     "country": "7a26b656",
     "everyday": "e68b3979",
+    "failures": "e874fd48",
     "given": "32927560",
     "kept": "5ab6d0b7",
     "later": "6433fd4c",
@@ -141,9 +159,16 @@
     "everyday_before_change_61": "65e0ebbb",
     "everyday_before_change_62": "9ea2b040",
     "everyday_before_change_63": "eba8a27a",
-    "everyday_before_change_7": "8c4e253a",
+    "everyday_before_change_7": "8721569d",
     "everyday_before_change_8": "17cdbbb5",
     "everyday_before_change_9": "cf80f20a"
+  },
+  "failures.rs": {
+    "failures_before_change": "5b63c834",
+    "failures_before_change_2": "b806edc7",
+    "failures_before_change_3": "f54421b2",
+    "is_taken": "d4f6a949",
+    "refuse": "28b573b7"
   },
   "given.rs": {
     "cells_of": "aa197d4d",
@@ -171,7 +196,7 @@
   },
   "kept.rs": {
     "is_limited": "2e4c91fc",
-    "kept_before_change": "66fce7d2",
+    "kept_before_change": "5675c358",
     "kept_before_change_10": "5e42c464",
     "kept_before_change_11": "2161004b",
     "kept_before_change_12": "0322800a",

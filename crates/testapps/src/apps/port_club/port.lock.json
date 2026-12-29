@@ -4,13 +4,26 @@
     "own_teams": "be46eef3",
     "rank_update_access": "71a2e5ac"
   },
-  "collections.rs": {
+  "collections/mod.rs": {
     "audit_log": "271b4e31",
     "end_validate": "38f73125",
     "events": "abf33a34",
     "news": "2ab4aedd",
     "teams": "6aa93076",
     "users": "3b3b36a4"
+  },
+  "collections/shop.rs": {
+    "goods": "3b07e064",
+    "name_validate": "7aac5eeb",
+    "numbers_collection": "37927099",
+    "orders": "fc452435",
+    "orders_after_read": "1a42b585",
+    "orders_before_change": "471eaa68",
+    "orders_before_change_2": "653da40b",
+    "orders_before_change_3": "a84fc9b4",
+    "orders_before_operation": "6f4c70eb",
+    "orders_before_operation_2": "4448f73d",
+    "orders_before_operation_3": "da0e2cb6"
   },
   "endpoints/feeds.rs": {
     "calendar": "fed22893",
@@ -26,7 +39,7 @@
     "leave_handler": "bc8aea89",
     "request_link": "b3ac0588",
     "request_link_handler": "f9c94c6c",
-    "sign_in": "574aecc2",
+    "sign_in": "f0450cef",
     "start_o_auth": "2cac18c6",
     "start_o_auth_handler": "60229721",
     "use_link": "a936f7e1",
@@ -42,6 +55,28 @@
     "sign_up_handler": "e95d146e"
   },
   "endpoints/mod.rs": {},
+  "endpoints/shop.rs": {
+    "answer": "1aa2e811",
+    "by_team": "e35bf975",
+    "by_team_handler": "fb72325b",
+    "count_reads": "bebf2ee6",
+    "count_reads_handler": "3238d7fe",
+    "details": "e20b740e",
+    "details_handler": "eb1e8036",
+    "draft_only": "0668bffc",
+    "draft_only_handler": "dc276845",
+    "errors": "8310d418",
+    "errors_handler": "9537988f",
+    "extremes": "1abc1fc9",
+    "extremes_handler": "de00008e",
+    "link_of": "ca9b9839",
+    "query": "ffe3ac1c",
+    "refused": "ed55e971",
+    "refused_handler": "11e7e9f3",
+    "types": "20de7066",
+    "types_handler": "1bba584a",
+    "values_2": "a2b953c7"
+  },
   "hooks/audit.rs": {
     "audit": "47aebf69",
     "audit_delete": "d0a1c53e",
@@ -66,6 +101,12 @@
     "remind_members_handler": "5fa3d852",
     "report_handler": "44e83549"
   },
+  "lib/db.rs": {
+    "database_of": "935107fd",
+    "locked_database": "acb2e181",
+    "next_number": "1c6acaa8",
+    "session_of": "844193ff"
+  },
   "lib/list.rs": {
     "chunk": "bfdc51b9",
     "group_by": "fb2471c9",
@@ -82,6 +123,6 @@
     "tag": "30ccbe16"
   },
   "payload_config.rs": {
-    "config": "ee03ff24"
+    "config": "a3368ea2"
   }
 }

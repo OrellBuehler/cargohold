@@ -31,7 +31,7 @@ Nothing.
 | `@payloadcms/richtext-lexical` | done, the editors use `cargohold::richtext` | `src/blocks/ArchiveBlock/config.ts`, `src/blocks/Banner/config.ts`, `src/blocks/CallToAction/config.ts`, 7 other files |
 | `@payloadcms/transformer-sharp` | done, the config uses `cargohold::sharp_transformer` | `src/payload.config.ts` |
 | `next` | belongs to the browser or the website, not to the server | `src/Footer/hooks/revalidateFooter.ts`, `src/Header/hooks/revalidateHeader.ts`, `src/app/(frontend)/next/preview/route.ts`, 3 other files |
-| `node:path` | part of Node, use Rust's standard library | `src/collections/Media.ts`, `src/payload.config.ts` |
+| `node:path` | the most used functions are in `cargohold::js`, others are listed as left to do | `src/collections/Media.ts`, `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/collections/Media.ts`, `src/payload.config.ts` |
 
 ## Components of the admin panel

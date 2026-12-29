@@ -7,13 +7,15 @@ use oxc::{
 };
 
 use super::{
-    Body, Kind, Local, Mode, Output, Result, Source, Stop, Term, Translation, Translator, attempts,
+    Body, Kind, Local, Mode, Output, Reason, Result, Source, Stop, Term, Translation, Translator,
+    attempts,
     calls::single,
     closures::Work,
     is_whole, locks,
     locks::Access,
+    maybe::{LINK_OUTPUTS, SQL_OUTPUTS},
     members::PARSED,
-    mentions, passed,
+    mentions, passed, replaced,
     responses::Answers,
     source_of, stop,
     values::{Property, bare},
@@ -51,14 +53,17 @@ pub enum Given {
     Cms,
     Date,
     Document,
+    Drizzle,
     Failure,
     FormerDocument,
     Function(Work),
     Json,
+    Link,
     Parsed,
     Request,
     Response,
     Schema,
+    Sql,
     User,
 }
 
@@ -68,6 +73,9 @@ impl Given {
             Self::Cms => Kind::Cms,
             Self::Date => Kind::Date,
             Self::Document => Kind::Document,
+            Self::Drizzle => Kind::Drizzle,
+            Self::Link => Kind::Link,
+            Self::Sql => Kind::Sql,
             Self::Failure => Kind::SchemaError,
             Self::FormerDocument | Self::User => Kind::Optional,
             Self::Function(work) => Kind::Function(work),
@@ -84,6 +92,9 @@ impl Given {
             Self::Cms => format!("&{life}Cms"),
             Self::Date => "f64".into(),
             Self::Document => format!("&{life}Document"),
+            Self::Drizzle => format!("&{life}Drizzle"),
+            Self::Link => format!("&{life}Url"),
+            Self::Sql => format!("&{life}Sql"),
             Self::Failure => format!("Option<&{life}Error>"),
             Self::FormerDocument => format!("Option<&{life}Document>"),
             Self::Function(work) => work.rust(!life.is_empty()),
@@ -324,6 +335,7 @@ impl<'a> Translator<'_, 'a> {
         if !self.is_own_call(call) {
             return Ok(None);
         }
+        self.note_unclear(call);
         let called = self.function_called(&call.callee);
         let mut given = call.arguments.iter().filter_map(Argument::as_expression);
         let has_function = given.any(|own| self.function_at(own).is_some());
@@ -422,6 +434,9 @@ impl<'a> Translator<'_, 'a> {
             let is_shared = self.is_shared(file, &source);
             let kinds = given.iter().map(|term| match self.given_as(term) {
                 own @ (Given::Cms
+                | Given::Drizzle
+                | Given::Link
+                | Given::Sql
                 | Given::Failure
                 | Given::Function(_)
                 | Given::Parsed
@@ -478,7 +493,13 @@ impl<'a> Translator<'_, 'a> {
             Output::Answer => Kind::Answer,
             Output::Condition => Kind::Bool,
             Output::Date => Kind::Date,
+            Output::Drizzle => Kind::Drizzle,
+            Output::Link => Kind::Link,
+            Output::MaybeDrizzle => Kind::MaybeDrizzle,
+            Output::MaybeLink => Kind::MaybeLink,
             Output::MaybeResponse => Kind::MaybeResponse,
+            Output::MaybeSql => Kind::MaybeSql,
+            Output::Sql => Kind::Sql,
             Output::Response => Kind::Response,
             Output::String => Kind::Text,
             Output::Unit => Kind::Undefined,
@@ -542,6 +563,9 @@ impl<'a> Translator<'_, 'a> {
         match term.kind {
             Kind::Cms if term.is_place => Given::Cms,
             Kind::Date => Given::Date,
+            Kind::Drizzle => Given::Drizzle,
+            Kind::Link => Given::Link,
+            Kind::Sql => Given::Sql,
             Kind::Document if term.is_place => Given::Document,
             Kind::Function(work) => Given::Function(work),
             Kind::Optional if ends("req.user") => Given::User,
@@ -626,7 +650,7 @@ impl<'a> Translator<'_, 'a> {
                     self.functions.remove(&key);
                     return Err(match error {
                         Stop::Reason(reason) => {
-                            Stop::Reason(format!("calls `{called}`, which {reason}"))
+                            Stop::Reason(reason.through(format!("calls `{called}`")))
                         }
                         error => error,
                     });
@@ -671,7 +695,7 @@ impl<'a> Translator<'_, 'a> {
                 Err(own) => reason = Some(own),
             }
         }
-        let mut last = "calls a function".to_string();
+        let mut last = Reason::from("calls a function");
         for output in self.shared_outputs(key.0, source) {
             match self.define_as(callee, key, source, function(output)) {
                 Ok(defined) => {
@@ -684,6 +708,12 @@ impl<'a> Translator<'_, 'a> {
         if !mentions_response && let Ok(true) = self.define_answer(callee, key, source, &function) {
             return Ok(());
         }
+        for output in self.own_outputs(key.0, source) {
+            if let Ok(defined) = self.define_as(callee, key, source, function(output)) {
+                self.functions.insert(key, defined);
+                return Ok(());
+            }
+        }
         Err(Stop::Reason(reason.unwrap_or(last)))
     }
 
@@ -693,7 +723,7 @@ impl<'a> Translator<'_, 'a> {
         key: Key,
         source: &Source<'a>,
         function: &impl Fn(Output) -> Function,
-    ) -> std::result::Result<bool, String> {
+    ) -> std::result::Result<bool, Reason> {
         let answer = self.define_as(callee, key, source, function(Output::Answer))?;
         let found = &answer.answers;
         if found.key.is_none() && !found.is_whole {
@@ -702,7 +732,7 @@ impl<'a> Translator<'_, 'a> {
         if found.key.is_some() && found.is_whole {
             return Err("returns responses in two ways".into());
         }
-        let mut defined = Err(String::new());
+        let mut defined = Err(Reason::from(""));
         if !found.has_values {
             defined = self
                 .define_as(callee, key, source, function(Output::Response))
@@ -718,11 +748,13 @@ impl<'a> Translator<'_, 'a> {
         key: Key,
         source: &Source<'a>,
         mut function: Function,
-    ) -> std::result::Result<Function, String> {
+    ) -> std::result::Result<Function, Reason> {
         let mut done = None;
+        let names = self.names.clone();
         let result = attempts((true, true), false, |mode| {
             function.throws = mode.throws;
             loop {
+                self.names.clone_from(&names);
                 self.functions.insert(key, function.clone());
                 let defined = self.defined(callee, key, source, &function, mode.clone())?;
                 if defined.waits && !function.waits {
@@ -754,6 +786,18 @@ impl<'a> Translator<'_, 'a> {
     pub fn mentions_response(&self, file: FileId, source: &Source<'a>) -> bool {
         let text = source.span.source_text(self.project.files[file].source);
         text.contains("Response")
+    }
+
+    pub fn own_outputs(&self, file: FileId, source: &Source<'a>) -> Vec<Output> {
+        let text = source.span.source_text(self.project.files[file].source);
+        let mut outputs = Vec::new();
+        if text.contains("URL") {
+            outputs.extend(LINK_OUTPUTS);
+        }
+        if self.project.uses_sql {
+            outputs.extend(SQL_OUTPUTS);
+        }
+        outputs
     }
 
     pub fn shared_outputs(&self, file: FileId, source: &Source<'a>) -> Vec<Output> {
@@ -900,6 +944,16 @@ impl<'a> Translator<'_, 'a> {
             return stop("changes its parameters");
         }
         let mut code = inner.with_changes(inner.with_first(code));
+        let reserved = format!("{}_2", inner.root);
+        if function.is_shared && parameters.contains(&reserved) {
+            code = replaced(&code, &reserved, inner.root);
+            for name in parameters.iter_mut().filter(|name| **name == reserved) {
+                *name = inner.root.into();
+            }
+            if inner.changed.remove(&reserved) {
+                inner.changed.insert(inner.root.into());
+            }
+        }
         let is_waiting = waits(&code);
         let states = match is_waiting {
             true => Vec::new(),

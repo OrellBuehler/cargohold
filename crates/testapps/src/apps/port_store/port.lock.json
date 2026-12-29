@@ -44,7 +44,7 @@
     "sync": "88d3d6b0",
     "sync_handler": "1921d8da",
     "view": "0868e5e4",
-    "view_handler": "85bebf1e"
+    "view_handler": "10a381aa"
   },
   "hooks/mod.rs": {},
   "hooks/order.rs": {

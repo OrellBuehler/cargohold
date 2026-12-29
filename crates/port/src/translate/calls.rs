@@ -5,8 +5,8 @@ use oxc::ast::ast::{
 use serde_json::Value;
 
 use super::{
-    Body, HashMap, HashSet, Jumps, Kind, Local, Mode, Output, Part, Result, Source, Stop, Term,
-    Translator,
+    Body, HashMap, HashSet, Jumps, Kind, Local, MAYBE_PARAMS, Mode, Output, Part, Result, Source,
+    Stop, Term, Translator,
     callbacks::only_expressions,
     conditions::{Condition, variant},
     intl::intl_name,
@@ -24,6 +24,11 @@ use crate::{
 };
 
 pub const MAX_DEPTH: usize = 5;
+pub const VALIDATORS: [&str; 10] = [
+    "checkbox", "code", "date", "email", "number", "password", "point", "text", "textarea",
+    "username",
+];
+const SPECIAL_CASES: [&str; 5] = ["az", "el", "hy", "lt", "tr"];
 
 fn is_optional(callee: &Expression<'_>) -> bool {
     match part(callee) {
@@ -78,6 +83,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             given: self.given.clone(),
             variables: HashSet::new(),
             copies: self.copies.clone(),
+            origins: self.origins.clone(),
             reassigned: HashSet::new(),
             changed: HashSet::new(),
             captures: None,
@@ -181,6 +187,24 @@ impl<'a> Translator<'_, 'a> {
         if let ("some" | "every", Some(first)) = (method, first) {
             let object = self.value(&callee.object)?;
             return self.any_or_all(&object, first, method == "every").map(Some);
+        }
+        if let ("has", Some([name, value])) = (method, only_expressions(&call.arguments).as_deref())
+            && let Ok(object) = self.value(&callee.object)
+            && matches!(object.kind, Kind::LinkParams | Kind::Params)
+        {
+            let (name, value) = (self.value(name)?, self.value(value)?);
+            let name = self.by_reference(&name)?;
+            let value = match value.constant.as_str() {
+                Some(value) => quote(value),
+                None => self.text(&value)?,
+            };
+            let params = object
+                .code
+                .strip_suffix(MAYBE_PARAMS)
+                .unwrap_or(&object.code);
+            return Ok(Some(Condition::new(format!(
+                "{params}{MAYBE_PARAMS}.all({name}).includes({value})"
+            ))));
         }
         let (Some(first), true) = (
             first,
@@ -326,6 +350,39 @@ impl<'a> Translator<'_, 'a> {
         Ok(Term::new(code, Kind::Scalar))
     }
 
+    fn default_validator(&mut self, call: &CallExpression<'a>) -> Result<Option<Term>> {
+        let name = match part(&call.callee) {
+            Some(Part::Static(member))
+                if self.package_function(&member.object).as_deref() == Some("validations") =>
+            {
+                member.property.name.to_string()
+            }
+            _ => match self.package_function(&call.callee) {
+                Some(name) => name,
+                None => return Ok(None),
+            },
+        };
+        if !VALIDATORS.contains(&name.as_str()) {
+            return Ok(None);
+        }
+        let arguments = only_expressions(&call.arguments).unwrap_or_default();
+        let [value, options] = arguments.as_slice() else {
+            return stop(format!("calls `{name}` without its options"));
+        };
+        let options = self.value(options)?;
+        let is_own = matches!(options.kind, Kind::Fields(fields)
+            if fields.iter().any(|(name, ..)| *name == "previousValue"));
+        if !is_own {
+            return stop(format!("calls `{name}` with other options"));
+        }
+        let value = self.value(value)?;
+        let value = self.by_reference(&value)?;
+        Ok(Some(Term::new(
+            format!("{}.valid_{name}({value})", options.code),
+            Kind::Item,
+        )))
+    }
+
     fn call_result(&mut self, call: &CallExpression<'a>) -> Result<Term> {
         if let Some(term) = self.call_choice(call)? {
             return Ok(term);
@@ -342,10 +399,16 @@ impl<'a> Translator<'_, 'a> {
         if let Some(term) = self.package_call(call)? {
             return Ok(term);
         }
+        if let Some(term) = self.default_validator(call)? {
+            return Ok(term);
+        }
         if let Some(term) = self.web_call(call)? {
             return Ok(term);
         }
         if let Some(term) = self.stripe_call(call)? {
+            return Ok(term);
+        }
+        if let Some(term) = self.sql_call(call)? {
             return Ok(term);
         }
         if self.is_own_member(&call.callee) {
@@ -397,14 +460,6 @@ impl<'a> Translator<'_, 'a> {
                         Kind::Text => Ok(term),
                         _ => Ok(Term::new(self.text(&term)?, Kind::Text)),
                     }
-                }
-                ("encodeURIComponent", Some(first)) => {
-                    let term = self.value(first)?;
-                    let code = self.by_reference(&term)?;
-                    Ok(Term::new(
-                        format!("encode_uri_component({code})"),
-                        Kind::Text,
-                    ))
                 }
                 ("Number", Some(first)) => {
                     let term = self.value(first)?;
@@ -592,8 +647,15 @@ impl<'a> Translator<'_, 'a> {
                 | Kind::Text,
                 "toLocaleLowerCase" | "toLocaleUpperCase" | "toLowerCase" | "toString"
                 | "toUpperCase" | "trim" | "trimEnd" | "trimStart",
-                None,
-            ) => {
+                locale,
+            ) if locale.is_none() || method.starts_with("toLocale") => {
+                if let Some(locale) = locale {
+                    let locale = self.value(locale)?;
+                    let language = locale.constant.as_str().map(|own| own.get(..2));
+                    if !matches!(language, Some(Some(own)) if !SPECIAL_CASES.contains(&own)) {
+                        return stop("changes the case of a text by the rules of a language");
+                    }
+                }
                 let code = self.reference(&object)?;
                 Ok(match method {
                     "toLocaleUpperCase" | "toUpperCase" => {
@@ -720,10 +782,9 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn inside_of(&self, call: &CallExpression<'a>, stop: Stop) -> Stop {
         match stop {
-            Stop::Reason(reason) => Stop::Reason(format!(
-                "calls {}, which {reason}",
-                self.snippet(&call.callee)
-            )),
+            Stop::Reason(reason) => {
+                Stop::Reason(reason.through(format!("calls {}", self.snippet(&call.callee))))
+            }
             stop => stop,
         }
     }
@@ -743,7 +804,22 @@ impl<'a> Translator<'_, 'a> {
                 answer => answer,
             };
         }
-        self.own_json(call)
+        match self.own_json(call) {
+            Err(Stop::Reason(reason)) => {
+                let outputs = self.try_out(|own| match own.helper(call) {
+                    Ok((inner, source)) => own.own_outputs(inner.file, &source),
+                    Err(_) => Vec::new(),
+                });
+                for output in outputs {
+                    match self.own_steps(call, output) {
+                        Err(Stop::Reason(_)) => {}
+                        term => return term,
+                    }
+                }
+                stop(reason)
+            }
+            term => term,
+        }
     }
 
     fn own_json(&mut self, call: &CallExpression<'a>) -> Result<Term> {
@@ -822,6 +898,10 @@ impl<'a> Translator<'_, 'a> {
             (Output::Answer, false, false) => return stop("gives no response"),
             (Output::Answer, true, true) => return stop("returns responses in two ways"),
             (Output::Answer, ..) => Kind::Answer,
+            (Output::Drizzle, ..) => Kind::Drizzle,
+            (Output::MaybeDrizzle, ..) => Kind::MaybeDrizzle,
+            (Output::MaybeSql, ..) => Kind::MaybeSql,
+            (Output::Sql, ..) => Kind::Sql,
             _ => Kind::Owned,
         };
         let with_key = |term: Term| Term {
@@ -847,6 +927,7 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn helper(&mut self, call: &CallExpression<'a>) -> Result<(Self, Source<'a>)> {
+        self.note_unclear(call);
         let callee = self.snippet(&call.callee);
         let unknown = || stop(format!("calls {callee}"));
         let (mut inner, source) = match self.function_at(&call.callee) {
@@ -898,7 +979,7 @@ impl<'a> Translator<'_, 'a> {
                 continue;
             }
             let term = match argument {
-                Some(argument) => self.value(argument),
+                Some(argument) => self.value(argument).map_err(Stop::outside),
                 None => Ok(Term::undefined()),
             };
             let term = match &parameter.initializer {

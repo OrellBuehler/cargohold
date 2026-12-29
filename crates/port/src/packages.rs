@@ -169,6 +169,10 @@ const ADAPTERS: &[(&str, &str)] = &[
         "@payloadcms/storage-vercel-blob",
         "done, the config uses `cargohold::storage`",
     ),
+    (
+        "drizzle-orm",
+        "queries with `sql` are converted, write others in SQL",
+    ),
     ("nodemailer", "`cargohold::smtp_email` sends the emails"),
 ];
 
@@ -176,11 +180,17 @@ pub fn advice(name: &str) -> &'static str {
     if name == "node:crypto" {
         return "hashes, signatures and random values are in `cargohold::js`";
     }
+    if name == "node:path" {
+        return "the most used functions are in `cargohold::js`, others are listed as left to do";
+    }
     if name.starts_with("node:") {
         return "part of Node, use Rust's standard library";
     }
     if name == "zod" {
         return "schemas are in `cargohold::js`, the few that are not are listed as left to do";
+    }
+    if name.starts_with("@sentry/") {
+        return "build with the feature `sentry` and set `SENTRY_DSN`, see docs/monitoring.md";
     }
     if translate::is_known_package(name) {
         return "the most used functions are in `cargohold::js`, others are listed as left to do";
@@ -197,7 +207,7 @@ pub fn advice(name: &str) -> &'static str {
     };
     match own.split('-').next().unwrap_or_default() {
         "db" => "choose a database in the config, such as `cargohold::postgres`",
-        "drizzle" => "write the query in SQL",
+        "drizzle" => "queries with `sql` are converted, write others in SQL",
         "email" | "storage" => "use Cargohold's own adapter",
         "plugin" => "use Cargohold's version of the plugin",
         "richtext" => "use Cargohold's rich text",

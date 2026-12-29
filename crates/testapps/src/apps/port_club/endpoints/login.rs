@@ -15,15 +15,11 @@ use cargohold::{
 
 use crate::apps::port_club::lib::tokens;
 
-async fn sign_in(
-    req_2: &Req,
-    user: Option<&Value>,
-    redirect_to: Option<&Value>,
-) -> Result<Response> {
+async fn sign_in(req: &Req, user: Option<&Value>, redirect_to: Option<&Value>) -> Result<Response> {
     let redirect_to = redirect_to.defined_or("/admin");
-    let collection = req_2.cms.config.collection("users");
+    let collection = req.cms.config.collection("users");
     let source = create_auth_token(
-        req_2,
+        req,
         collection,
         Document::new().with("email", user.prop("email")).with(
             "user",
@@ -31,7 +27,7 @@ async fn sign_in(
         ),
     )
     .await?;
-    let cookie = payload_cookie(&req_2.cms, collection, source.prop("token"))?;
+    let cookie = payload_cookie(&req.cms, collection, source.prop("token"))?;
     empty_response(StatusCode::FOUND)
         .with_header("Location", &redirect_to)
         .with_header("Set-Cookie", &cookie)

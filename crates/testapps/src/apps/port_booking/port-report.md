@@ -28,7 +28,7 @@ Nothing.
 | --- | --- | --- |
 | `@payloadcms/db-sqlite` | done, the config uses `cargohold::sqlite` | `src/payload.config.ts` |
 | `node:crypto` | hashes, signatures and random values are in `cargohold::js` | `src/lib/notify.ts` |
-| `node:path` | part of Node, use Rust's standard library | `src/payload.config.ts` |
+| `node:path` | the most used functions are in `cargohold::js`, others are listed as left to do | `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/payload.config.ts` |
 | `zod` | schemas are in `cargohold::js`, the few that are not are listed as left to do | `src/endpoints/requests.ts`, `src/env.ts`, `src/lib/schemas.ts`, `src/lib/validate.ts` |
 

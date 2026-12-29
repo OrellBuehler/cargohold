@@ -26,7 +26,7 @@ Nothing.
 | `@payloadcms/plugin-mcp` | done, the config uses `cargohold::plugins::mcp` | `src/payload.config.ts` |
 | `@payloadcms/richtext-lexical` | done, the editors use `cargohold::richtext` | `src/payload.config.ts` |
 | `@payloadcms/transformer-sharp` | done, the config uses `cargohold::sharp_transformer` | `src/payload.config.ts` |
-| `node:path` | part of Node, use Rust's standard library | `src/payload.config.ts` |
+| `node:path` | the most used functions are in `cargohold::js`, others are listed as left to do | `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/payload.config.ts` |
 
 ## Components of the admin panel

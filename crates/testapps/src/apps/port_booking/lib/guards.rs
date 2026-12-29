@@ -15,8 +15,8 @@ pub fn answer(data: Option<&Value>, status: Option<&Value>) -> Result<Response> 
         .with_header("Cache-Control", "no-store")
 }
 
-pub fn check_key(req_2: &Req) -> Result<Option<Response>> {
-    if !req_2.headers.header("x-key").is("wrong") {
+pub fn check_key(req: &Req) -> Result<Option<Response>> {
+    if !req.headers.header("x-key").is("wrong") {
         return Ok(None);
     }
     Ok(Some(
@@ -28,8 +28,8 @@ pub fn check_key(req_2: &Req) -> Result<Option<Response>> {
     ))
 }
 
-pub fn check_origin(req_2: &Req) -> Result<Option<Response>> {
-    let origin = req_2.headers.header("x-origin");
+pub fn check_origin(req: &Req) -> Result<Option<Response>> {
+    let origin = req.headers.header("x-origin");
     if origin.is_truthy() && !origin.is("https://example.com") {
         return Ok(Some(json_response(
             StatusCode::FORBIDDEN,
@@ -41,10 +41,10 @@ pub fn check_origin(req_2: &Req) -> Result<Option<Response>> {
     Ok(None)
 }
 
-pub async fn check_rooms(req_2: &Req, max: Option<&Value>) -> Result<Option<Response>> {
-    let source = req_2
+pub async fn check_rooms(req: &Req, max: Option<&Value>) -> Result<Option<Response>> {
+    let source = req
         .cms
-        .count(Count::new("rooms").override_access(true).req(req_2))
+        .count(Count::new("rooms").override_access(true).req(req))
         .await?;
     if (source.total_docs as f64) <= max.to_number() {
         return Ok(None);
@@ -58,20 +58,20 @@ pub async fn check_rooms(req_2: &Req, max: Option<&Value>) -> Result<Option<Resp
     ))
 }
 
-pub fn require_user(req_2: &Req) -> Result<Answer> {
-    if req_2.user.is_none() {
+pub fn require_user(req: &Req) -> Result<Answer> {
+    if req.user.is_none() {
         return Ok(Answer::of(json!({ "ok": false })).and(json_response(
             StatusCode::UNAUTHORIZED,
             &json!({ "error": "Log in first" }),
         )?));
     }
     Ok(Answer::of(Value::from(
-        Document::new().with("ok", true).with("user", &req_2.user),
+        Document::new().with("ok", true).with("user", &req.user),
     )))
 }
 
-pub fn require_admin(req_2: &Req) -> Result<Answer> {
-    let guard = require_user(req_2)?;
+pub fn require_admin(req: &Req) -> Result<Answer> {
+    let guard = require_user(req)?;
     if !guard.value.prop("ok").is_truthy() {
         return Ok(guard);
     }
@@ -90,9 +90,9 @@ pub fn require_admin(req_2: &Req) -> Result<Answer> {
     Ok(guard)
 }
 
-pub async fn read_title(req_2: &Req) -> Result<Answer> {
+pub async fn read_title(req: &Req) -> Result<Answer> {
     match run_async(async {
-        let data = read_json(req_2).await?;
+        let data = read_json(req).await?;
         if !data.is_truthy() || data.prop("title").type_of() != "string" {
             return Ok(Answer::of(json!({})).and(json_response(
                 StatusCode::UNPROCESSABLE_ENTITY,
@@ -114,18 +114,18 @@ pub async fn read_title(req_2: &Req) -> Result<Answer> {
     }
 }
 
-pub async fn room_or_response(req_2: &Req) -> Result<Answer> {
-    let id = req_2.route_params.prop("id").to_number();
+pub async fn room_or_response(req: &Req) -> Result<Answer> {
+    let id = req.route_params.prop("id").to_number();
     if !id.is_whole() {
         return Ok(Answer::default().and(text_response(StatusCode::BAD_REQUEST, "Wrong ID")?));
     }
-    let room = req_2
+    let room = req
         .cms
         .find_by_id(
             FindById::new("rooms", id.to_id())
                 .disable_errors(true)
                 .override_access(true)
-                .req(req_2),
+                .req(req),
         )
         .await?;
     if room.is_none() {
@@ -141,8 +141,8 @@ pub async fn room_or_response(req_2: &Req) -> Result<Answer> {
     )))
 }
 
-pub fn first_name(req_2: &Req) -> Result<Answer> {
-    let name = req_2.headers.header("x-name");
+pub fn first_name(req: &Req) -> Result<Answer> {
+    let name = req.headers.header("x-name");
     if !name.is_truthy() {
         return Ok(Answer::of(json!([null, null])).and(json_response(
             StatusCode::BAD_REQUEST,
@@ -185,19 +185,19 @@ pub fn redirect_to(path: Option<&Value>, status: Option<&Value>) -> Result<Respo
     empty_response(status_code(&status)?).with_headers(&headers)
 }
 
-pub fn chosen(req_2: &Req) -> Result<Response> {
+pub fn chosen(req: &Req) -> Result<Response> {
     let mut response: Response = answer(Some(&json!({ "is": "first" })), None)?;
-    if req_2.query.prop("second").is_truthy() {
+    if req.query.prop("second").is_truthy() {
         response = answer(Some(&json!({ "is": "second" })), Some(&json!(202)))?;
     }
     Ok(response)
 }
 
 pub async fn with_user<'f>(
-    req_2: &Req,
+    req: &Req,
     work: impl Fn(Option<Value>) -> BoxFuture<'f, Result<Response>> + Send + Sync,
 ) -> Result<Response> {
-    let guard = require_user(req_2)?;
+    let guard = require_user(req)?;
     if !guard.value.prop("ok").is_truthy() {
         return guard.response.answered();
     }

@@ -1,3 +1,5 @@
+pub mod shop;
+
 use std::env;
 
 use cargohold::{

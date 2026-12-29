@@ -54,7 +54,7 @@
     "add_duration": "1e333ded",
     "clean_up": "040da7eb",
     "durations": "eaced83e",
-    "plan_booking": "72bf5434",
+    "plan_booking": "98873e67",
     "protect_past": "d7b26814",
     "tell_booking": "af7030fe"
   },
@@ -71,19 +71,19 @@
   },
   "lib/guards.rs": {
     "answer": "c4a1990c",
-    "check_key": "6d58b620",
-    "check_origin": "86de44ea",
-    "check_rooms": "66ac63da",
-    "chosen": "eb19f663",
-    "first_name": "892e341e",
+    "check_key": "11fce5b6",
+    "check_origin": "7efb9e10",
+    "check_rooms": "ed33db3a",
+    "chosen": "417f91e8",
+    "first_name": "3659dcdc",
     "no_store": "6be65275",
-    "read_title": "d7a75135",
+    "read_title": "431ab1ff",
     "redirect_to": "43f47484",
-    "require_admin": "b9bfe6cd",
-    "require_user": "b7e12cf9",
-    "room_or_response": "870e0079",
+    "require_admin": "16f9fbb4",
+    "require_user": "e2ecc843",
+    "room_or_response": "52c21bfb",
     "sized": "a89f8022",
-    "with_user": "7a9c154e"
+    "with_user": "a0e476de"
   },
   "lib/mod.rs": {},
   "lib/notify.rs": {

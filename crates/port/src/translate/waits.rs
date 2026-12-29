@@ -10,7 +10,7 @@ use super::{
     Body, Kind, LATER_WAIT, Part, Result, Source, Stop, Term, Translator,
     blocks::{always_leaves, before_returns, end_of, optional_returns},
     calls::single,
-    ends, is_whole,
+    can_fail, ends, is_whole,
     loops::CONTINUE_EACH,
     mentions,
     outputs::Output,
@@ -18,6 +18,7 @@ use super::{
     values::Property,
     waits,
 };
+use crate::rust::names;
 
 pub const WAITS_IN_CALLBACK: &str = "waits inside of a list callback";
 
@@ -29,6 +30,11 @@ fn only<'a>(body: Body<'a>) -> Option<&'a Expression<'a>> {
         }
         Body::Statements(_) => None,
     }
+}
+
+fn is_used(code: &str, name: &str) -> bool {
+    let is_written = |quoted: &str| code.contains(&format!("{{{name}{quoted}"));
+    names(code).iter().any(|token| token.text == name) || is_written("}") || is_written(":")
 }
 
 impl<'a> Translator<'_, 'a> {
@@ -48,7 +54,7 @@ impl<'a> Translator<'_, 'a> {
             (_, Some(Part::Call(call))) => match self.value(expression) {
                 Ok(term) => Ok(term),
                 Err(Stop::Reason(reason))
-                    if reason == format!("calls {}", self.snippet(&call.callee)) =>
+                    if reason.is(&format!("calls {}", self.snippet(&call.callee))) =>
                 {
                     stop(format!("waits for {}", self.snippet(expression)))
                 }
@@ -312,11 +318,11 @@ impl<'a> Translator<'_, 'a> {
         let mut is_partial = false;
         let (body, returns) = match (plain, work_tail) {
             (Ok(body), _) => (Ok(format!("{body}\nOk(())")), false),
-            (Err(Stop::Reason(reason)), Some(tail)) if reason == "returns early" => (
+            (Err(Stop::Reason(reason)), Some(tail)) if reason.is("returns early") => (
                 self.statements(&statement.block.body, Some(tail), Some(tail)),
                 true,
             ),
-            (Err(Stop::Reason(reason)), None) if reason == "returns early" => {
+            (Err(Stop::Reason(reason)), None) if reason.is("returns early") => {
                 is_partial = !ends(&statement.block.body);
                 match (is_partial, given == Some(Output::Next)) {
                     (false, _) => (self.statements(&statement.block.body, output, output), true),
@@ -344,7 +350,7 @@ impl<'a> Translator<'_, 'a> {
         let name = self.caught(handler)?;
         let own_tail = tail.filter(|_| returns);
         let catch = self.statements(&handler.body.body, given, own_tail)?;
-        let name = match mentions(&catch, &name) {
+        let name = match is_used(&catch, &name) {
             true => name,
             false => "_".into(),
         };
@@ -374,6 +380,17 @@ impl<'a> Translator<'_, 'a> {
                 false,
             ));
         }
+        let whole = body
+            .strip_prefix("Ok(Some(")
+            .and_then(|own| own.strip_suffix("?))"))
+            .filter(|own| !can_fail(own) && is_whole(own));
+        if let (true, Some(whole), "None") = (returns, whole, catch.as_str()) {
+            let value = self.leaf(format!("{whole}.ok()"));
+            return Ok(match tail {
+                Some(_) => (value, true),
+                None => (format!("return {value};"), false),
+            });
+        }
         Ok(match returns {
             true if tail.is_none() => (
                 format!(
@@ -389,6 +406,9 @@ impl<'a> Translator<'_, 'a> {
                 ),
                 true,
             ),
+            false if statement.finalizer.is_none() && catch == format!("return Err({name});") => {
+                (format!("{work}?;"), false)
+            }
             false => (on_error(&work, &name, &catch), false),
         })
     }
@@ -427,7 +447,7 @@ impl<'a> Translator<'_, 'a> {
         let mut is_partial = false;
         let (work, returns) = match self.steps_to_try(body, None, None) {
             Err(Stop::Reason(reason))
-                if reason == "returns early" && output != Some(Output::Next) =>
+                if reason.is("returns early") && output != Some(Output::Next) =>
             {
                 is_partial = !ends(body);
                 let keeps_values = std::mem::replace(&mut self.keeps_values, true);
@@ -495,6 +515,21 @@ impl<'a> Translator<'_, 'a> {
         code
     }
 
+    pub fn handled(
+        &mut self,
+        handler: &'a CatchClause<'a>,
+        output: Option<Output>,
+    ) -> Result<(String, String)> {
+        let locals = self.locals.clone();
+        let name = self.caught(handler)?;
+        let steps = self.statements(&handler.body.body, output, None)?;
+        self.locals = locals;
+        Ok(match is_used(&steps, &name) {
+            true => (name, steps),
+            false => ("_".into(), steps),
+        })
+    }
+
     fn caught(&mut self, handler: &'a CatchClause<'a>) -> Result<String> {
         let Some(parameter) = &handler.param else {
             return Ok("_".into());
@@ -534,7 +569,7 @@ impl<'a> Translator<'_, 'a> {
         {
             self.must_throw()?;
             let error = self.error(&statement.argument)?;
-            let name = if mentions(&error, &name) { &name } else { "_" };
+            let name = if is_used(&error, &name) { &name } else { "_" };
             let code = format!("{code}.await.map_err(|{name}| {error})?");
             return Ok(Term { code, ..term });
         }
@@ -549,7 +584,7 @@ impl<'a> Translator<'_, 'a> {
         if waits(&other) {
             return stop("waits while it handles an error");
         }
-        let name = if mentions(&other, &name) { &name } else { "_" };
+        let name = if is_used(&other, &name) { &name } else { "_" };
         let failing = value.strip_suffix(")?").map(|call| format!("{call})"));
         let work = match (waits(&value), failing) {
             (true, _) => format!("run_async(async {{ Ok({value}) }}).await"),
@@ -610,7 +645,7 @@ impl<'a> Translator<'_, 'a> {
         };
         let name = self.bind_error(&source)?;
         let catch = self.quiet_steps(source.body)?;
-        let name = match mentions(&catch, &name) {
+        let name = match is_used(&catch, &name) {
             true => name,
             false => "_".into(),
         };

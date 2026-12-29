@@ -16,11 +16,13 @@ pub enum Kind {
     Context,
     Cookies,
     Data,
+    Database,
     Date,
     Dated,
     DateFormat,
     Document,
     Documents,
+    Drizzle,
     Entry,
     Enumeration(&'static str, bool),
     Environment,
@@ -45,7 +47,10 @@ pub enum Kind {
     Localization,
     Logger,
     Map,
+    MaybeDrizzle,
+    MaybeLink,
     MaybeResponse,
+    MaybeSql,
     Number,
     NumberFormat,
     Object,
@@ -62,7 +67,10 @@ pub enum Kind {
     Scalar,
     Schema,
     SchemaError,
+    Sessions,
     Set,
+    Sql,
+    SqlParts,
     Stripe,
     Tasks,
     Text,
@@ -136,7 +144,7 @@ pub const FETCHED: &[Member] = &[
 pub const CMS: &[Member] = &[
     ("collections", ".config", Kind::Collections),
     ("config", ".config", Fields(CONFIG)),
-    ("db", ".db", Fields(DATABASE)),
+    ("db", "", Kind::Database),
     ("jobs", "", Kind::Jobs),
     ("logger", "", Kind::Logger),
 ];
@@ -172,11 +180,15 @@ pub const UPLOAD: &[Member] = &[
     ("size", ".as_ref().map(|file| file.size)", Scalar),
 ];
 
-const DATABASE: &[Member] = &[(
-    "defaultIDType",
-    ".default_id_type()",
-    Enumeration("IdType", false),
-)];
+pub const DATABASE: &[Member] = &[
+    (
+        "defaultIDType",
+        ".db.default_id_type()",
+        Enumeration("IdType", false),
+    ),
+    ("drizzle", ".drizzle()", Kind::Drizzle),
+    ("sessions", "", Kind::Sessions),
+];
 
 pub const CONFIG: &[Member] = &[
     ("cookiePrefix", ".cookie_prefix", Text),
@@ -314,7 +326,15 @@ const ID: Member = ("id", ".id", Scalar);
 const DATA: Member = ("data", ".data", Object);
 const OWN_DATA: Member = ("data", ".data", Document);
 const COLLECTION_SLUG: Member = ("collectionSlug", ".collection_slug", Text);
-const COLLECTION: Member = ("collection", ".collection", Fields(&[SLUG]));
+const COLLECTION: Member = ("collection", ".collection", Fields(COLLECTION_PARTS));
+const COLLECTION_PARTS: &[Member] = &[
+    SLUG,
+    ("auth", ".auth.get()", Flag),
+    ("timestamps", ".timestamps", Bool),
+    ("trash", ".trash", Bool),
+    ("upload", ".upload.get()", Flag),
+    ("versions", ".versions.get()", Flag),
+];
 const GLOBAL: Member = ("global", ".global", Fields(&[SLUG]));
 const ENTITY_COLLECTION: Member = (
     "collection",
@@ -578,7 +598,7 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
         "BreadcrumbArgs" => table(&[
             (".docs", Documents),
             (".doc", Object),
-            (".collection", Fields(&[SLUG])),
+            (".collection", Fields(COLLECTION_PARTS)),
             (".req", Request),
         ]),
         "BaseFilterArgs" => table(&[(

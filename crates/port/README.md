@@ -8,7 +8,7 @@ cargohold port ../my-app my-new-app
 
 This creates an app like `cargohold new` and writes one Rust file for each original file to `src/app`, with the same folders but without the original's `src`. Next to them are `port-report.md` with everything that is left to do, and `port.lock.json`, which belongs into version control. The config is found through `tsconfig.json` like in Payload, or named with `--config`. Run the command again after a change of the original: what you changed in Rust stays.
 
-`.env` gets a new secret, the address of a new database, and the names of the app's other variables. Their values are not copied, so that nobody changes the tables of the original database by accident. When the port is done, give it the original's `PAYLOAD_SECRET` and database: Cargohold uses the same tables, and passwords and API keys go on working.
+`.env` gets a new secret, the address of a new database, and the names of the app's other variables. When port 5432 is taken on the machine, that database gets the next free one. Their values are not copied, so that nobody changes the tables of the original database by accident. When the port is done, give it the original's `PAYLOAD_SECRET` and database: Cargohold uses the same tables, and passwords and API keys go on working.
 
 To add an app to an existing program, use the tool behind it:
 
@@ -94,6 +94,14 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `if (!parsed.ok) return parsed.response` | `if !parsed.value.prop("ok").is_truthy() { return parsed.response.answered(); }` |
 | `req.responseHeaders`, `generateCookie`, `parseCookies` | `add_response_headers`, `generate_cookie`, `cookie` |
 | `createHmac('sha256', key).update(body).digest('hex')` | `hmac_sha256_hex(key, body)` |
+| ``await req.payload.db.drizzle.execute(sql`SELECT … WHERE "id" = ${id}`)`` | `req.cms.drizzle().execute(sql(r#"SELECT … WHERE "id" = $1"#, [id])).await?`, [see below](#sql) |
+| `catch (error) { if (error.cause?.code === '23505') … }`, `typeof error === 'object'` | `error.part("cause").prop("code").is("23505")`, `error.part(…)` reads what JavaScript sees on the error |
+| `args.where = { and: [args.where, own] }`, `return { ...args, draft: false }` before an operation | `args.args.set_arg("where", …)?`, `args.args.with_arg("draft", false)?` |
+| `req.context[key]`, `` req.context[`count:${name}`] = 1 `` | `req.context.get(&key)`, `req.context.assign(&key, 1)` |
+| `path.basename(file)`, `path.join('a', name)` of `node:path` | `basename(file, …)?`, `join_paths([…])?` |
+| `Sentry.captureException(error, { tags, extra })` | `capture_exception(&error, …)`, which [the feature `sentry`](../../docs/monitoring.md) sends |
+| `validate: text`, `text(value, options)` of `payload/shared`, also `number`, `email` and others that do not wait | `args.valid_text(value)` |
+| `payload.find({ …, populate, joins, select })` | `Find::new(…).populate(…).joins(…).select(…)` |
 | `new Set(tags)`, `new Map(rows.map((row) => [row.id, row]))` | `Set::new(…)`, `Map::new(…)`, which keep the order like JavaScript |
 | `const { password, ...rest } = user` | `without(&user, &["password"])` |
 | `due.setDate(due.getDate() + 14)` | `due = set_date(due, [get_date(due) + 14.0])` |
@@ -151,6 +159,36 @@ Other requests wait while a function holds such a value. In JavaScript they also
 A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that changes nothing becomes `Ok(None)`.
 
 Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package without a counterpart, or that waits in the middle of a statement that uses a value kept in memory. The report says for each one what stopped it.
+
+### SQL
+
+Queries with `sql` of Drizzle keep their text, with the values as parameters. `sql.join`, `sql.raw`, `sql.identifier` and a piece of SQL inside of another one work too, and so does a list, as in `IN ${ids}`:
+
+```ts
+const db = req.payload.db.sessions?.[await req.transactionID]?.db ?? req.payload.db.drizzle
+const { rows } = await db.execute(sql`
+  UPDATE "goods" SET "stock" = "stock" - ${data.count} WHERE "id" = ${data.id} RETURNING "stock"`)
+```
+
+```rust
+let db = args
+    .req
+    .cms
+    .drizzle_session(args.req.transaction.as_ref())
+    .unwrap_or_else(|| args.req.cms.drizzle());
+let source = db
+    .execute(sql(
+        r#"
+  UPDATE "goods" SET "stock" = "stock" - $1 WHERE "id" = $2 RETURNING "stock""#,
+        [
+            args.data.prop("count").cloned(),
+            args.data.prop("id").cloned(),
+        ],
+    ))
+    .await?;
+```
+
+A query in the session of a request belongs to its transaction. The rows have the types that the original gets, such as a text for a `numeric` and for a count. An error has the same message, and its `cause` the database's `code`, `constraint`, `detail` and `table`. Queries that Drizzle builds from tables, such as `db.select().from(posts)`, stay by hand.
 
 ## Settings from the environment
 
@@ -468,6 +506,16 @@ fn set_prefix(_: BeforeChangeArgs) -> Result<Option<Document>> {
 }
 ```
 
+The report names everything that stopped a function, not only the first thing:
+
+```md
+- `set_prefix` needs to be written by hand for 2 reasons, `src/hooks/setPrefix.ts:4`
+  - uses `shortHash`, `src/hooks/setPrefix.ts:5`
+  - calls `data.title.anchor`, `src/hooks/setPrefix.ts:6`
+```
+
+A table above that counts for each reason how many functions have it, and how many have nothing else. So it is clear which one is worth to be solved first. The tool cannot judge what a function does with a value that it could not read, so a reason may only show up once another one is gone.
+
 Write the body, name the argument and remove the comment. Keep the name of the function. The tool can run again at any time: it leaves every function alone that differs from what it wrote, and updates the others. A function that you deleted stays away.
 
 ## Database and migrations
@@ -515,7 +563,7 @@ In Payload, a component without `'use client'` runs on the server. Here it runs 
 
 ## Packages
 
-The report ends with the packages that the app's server code uses and what to do about each: what Cargohold has itself, what belongs to the browser, and what needs a crate or code of your own.
+The report has the packages that the app's server code uses and what to do about each: what Cargohold has itself, what belongs to the browser, and what needs a crate or code of your own. It also names the patches in the app's folder `patches`, because nothing of them is ported.
 
 ## Check the functions
 
@@ -528,7 +576,7 @@ The report ends with the packages that the app's server code uses and what to do
 ```sh
 crates/port/check.sh booking                              # SQLite, 105 comparisons
 crates/port/check.sh store                                # MongoDB, 117 comparisons, needs Docker
-crates/port/check.sh club postgres://user:password@host   # Postgres, 138 comparisons
+crates/port/check.sh club postgres://user:password@host   # Postgres, 194 comparisons
 ```
 
 All are the same. With `SHOW=1` it prints what it compares, and `KEEP=<folder>` keeps the logs when something differs.
@@ -537,7 +585,7 @@ All are the same. With `SHOW=1` it prints what it compares, and `KEEP=<folder>` 
 
 `crates/port/testapps.sh` converts the configs in `testapps.txt`, the small apps, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script. [`settings`](settings/src) depends on environment variables in many ways. The script converts it a second time with other values, which has to give the same Rust, and compares its settings with the original under both.
 
-[`samples`](samples/src) holds 284 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
+[`samples`](samples/src) holds 299 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
 
 To check the functions of the test configs, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 

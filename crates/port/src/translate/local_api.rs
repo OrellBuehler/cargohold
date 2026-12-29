@@ -106,6 +106,20 @@ fn known(name: &str, has_id: bool) -> Option<Method> {
     })
 }
 
+fn selected(select: &Value) -> String {
+    format!("Select(document! {})", json_code(select))
+}
+
+fn selects(populate: &Value) -> Option<Vec<String>> {
+    let selects = populate.as_object()?.iter();
+    selects
+        .map(|(slug, select)| {
+            let code = format!("({}.into(), {})", quote(slug), selected(select));
+            select.is_object().then_some(code)
+        })
+        .collect()
+}
+
 impl<'a> Translator<'_, 'a> {
     pub fn local_api(
         &mut self,
@@ -295,8 +309,23 @@ impl<'a> Translator<'_, 'a> {
             "user" if term.code.ends_with("req.user") => format!("{}.clone()", term.code),
             "context" if term.kind == Kind::Context => format!("{}.to_document()", term.code),
             "context" => self.document(&term)?,
-            "select" if term.constant.is_object() => {
-                format!("Select(document! {})", json_code(&term.constant))
+            "select" if term.constant.is_object() => selected(&term.constant),
+            "populate" if let Some(selects) = selects(&term.constant) => {
+                format!("[{}]", selects.join(", "))
+            }
+            "joins" if term.constant == Value::Bool(false) => "Joins::Disabled".into(),
+            "joins" => {
+                self.must_throw()?;
+                let value = self.by_reference(&term)?;
+                return Ok(format!(
+                    ".when_some(joins_of({value})?, |query, own| query.joins(own))"
+                ));
+            }
+            "populate" | "select" => {
+                let value = self.by_reference(&term)?;
+                return Ok(format!(
+                    ".when_some({key}_of({value}), |query, own| query.{key}(own))"
+                ));
             }
             _ => return stop(format!("passes `{key}` to the Local API")),
         };

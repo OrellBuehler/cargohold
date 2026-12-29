@@ -23,7 +23,9 @@ pub enum Package {
     Lodash,
     MultiTenant,
     Nanoid,
+    Path,
     RichText,
+    Sentry,
     Slugify,
     Uuid,
 }
@@ -73,6 +75,12 @@ fn known(package: &str, name: &str) -> Option<(Package, String)> {
     }
     if package.starts_with("@payloadcms/richtext-lexical") && name.starts_with("convertLexicalTo") {
         return Some((Package::RichText, name.into()));
+    }
+    if matches!(package.trim_start_matches("node:"), "path" | "path/posix") {
+        return Some((Package::Path, name.into()));
+    }
+    if package.starts_with("@sentry/") {
+        return Some((Package::Sentry, name.into()));
     }
     let (own, inner) = match package.split_once('/') {
         Some((own, inner)) => (own, Some(inner)),
@@ -131,7 +139,11 @@ impl<'a> Translator<'_, 'a> {
         let Some(Part::Static(member)) = part(callee) else {
             return None;
         };
-        let (package, name) = self.imported(&member.object)?;
+        let object = match part(&member.object) {
+            Some(Part::Static(inner)) if inner.property.name == "posix" => &inner.object,
+            _ => &member.object,
+        };
+        let (package, name) = self.imported(object)?;
         matches!(&*name, "*" | "default")
             .then(|| known(&package, member.property.name.as_str()))
             .flatten()
@@ -171,7 +183,37 @@ impl<'a> Translator<'_, 'a> {
                 let length = self.passed_value(length)?;
                 Some(Term::new(format!("nanoid({length})"), Kind::Text))
             }
+            (Package::Path, "basename", [path, rest @ ..]) if rest.len() < 2 => {
+                let path = self.passed_value(path)?;
+                let suffix = match rest.first() {
+                    Some(suffix) => self.passed_value(suffix)?,
+                    None => "None::<String>".into(),
+                };
+                self.must_throw()?;
+                Some(Term::new(
+                    format!("basename({path}, {suffix})?"),
+                    Kind::Text,
+                ))
+            }
+            (Package::Path, "dirname" | "extname", [path]) => {
+                let path = self.passed_value(path)?;
+                self.must_throw()?;
+                Some(Term::new(format!("{name}({path})?"), Kind::Text))
+            }
+            (Package::Path, "join", [_, ..]) => {
+                let mut paths = Vec::new();
+                for path in &arguments {
+                    let path = self.passed_value(path)?;
+                    paths.push(format!("{path}.string()"));
+                }
+                self.must_throw()?;
+                Some(Term::new(
+                    format!("join_paths([{}])?", paths.join(", ")),
+                    Kind::Text,
+                ))
+            }
             (Package::RichText, name, [options]) => self.converted_text(name, options)?,
+            (Package::Sentry, name, arguments) => self.sentry_function(name, arguments)?,
             (Package::Slugify, _, [text, options @ ..]) if options.len() < 2 => {
                 Some(self.slug_of(text, options.first().copied())?)
             }
@@ -182,6 +224,40 @@ impl<'a> Translator<'_, 'a> {
             Some(term) => Ok(Some(term)),
             None => stop(format!("calls {} of a package", self.snippet(&call.callee))),
         }
+    }
+
+    fn sentry_function(
+        &mut self,
+        name: &str,
+        arguments: &[&Expression<'a>],
+    ) -> Result<Option<Term>> {
+        let (first, rest) = match (name, arguments) {
+            ("close" | "flush", _) => return Ok(Some(Term::constant(true.into()))),
+            ("captureException" | "captureMessage", [first, rest @ ..]) if rest.len() < 2 => {
+                (*first, rest)
+            }
+            _ => return Ok(None),
+        };
+        let first = match (name, first.get_inner_expression()) {
+            ("captureException", Expression::NewExpression(_)) => {
+                format!("&{}", self.error(first)?)
+            }
+            ("captureException", _) => {
+                let term = self.value(first)?;
+                match term.kind {
+                    Kind::Error | Kind::Failure => format!("&{}", term.code),
+                    _ => return stop("sends an unknown error to Sentry"),
+                }
+            }
+            _ => self.passed_value(first)?,
+        };
+        let context = match rest.first() {
+            Some(context) if self.function_at(context).is_some() => return Ok(None),
+            Some(context) => self.passed_value(context)?,
+            None => "Value::Null".into(),
+        };
+        let code = format!("{}({first}, {context})", snake(name));
+        Ok(Some(Term::new(code, Kind::Text)))
     }
 
     fn passed_value(&mut self, expression: &Expression<'a>) -> Result<String> {

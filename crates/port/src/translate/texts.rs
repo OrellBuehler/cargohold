@@ -224,6 +224,30 @@ impl<'a> Translator<'_, 'a> {
                 let time = self.date_of_parts("utc_time", parts)?;
                 Term::new(time.code, Kind::Number)
             }
+            ("Date.parse", [text]) => {
+                let text = self.value(text)?;
+                let text = match text.kind {
+                    Kind::Date => self.text(&text)?,
+                    _ => self.by_reference(&text)?,
+                };
+                Term::new(format!("date_parse({text})"), Kind::Number)
+            }
+            ("decodeURI" | "decodeURIComponent", [text]) => {
+                let text = self.value(text)?;
+                let text = self.by_reference(&text)?;
+                self.must_throw()?;
+                Term::new(format!("{}({text})?", crate::rust::snake(name)), Kind::Text)
+            }
+            ("encodeURI" | "encodeURIComponent", [text]) => {
+                let text = self.value(text)?;
+                let text = self.by_reference(&text)?;
+                Term::new(format!("{}({text})", crate::rust::snake(name)), Kind::Text)
+            }
+            ("URL.parse", [address]) => {
+                let address = self.value(address)?;
+                let address = self.by_reference(&address)?;
+                Term::new(format!("Url::new({address}).ok()"), Kind::MaybeLink)
+            }
             ("atob", [text]) => self.recoded(text, "base64", "latin1")?,
             ("btoa", [text]) => self.recoded(text, "latin1", "base64")?,
             ("parseFloat" | "Number.parseFloat", [text]) => {
@@ -261,8 +285,12 @@ impl<'a> Translator<'_, 'a> {
                 let number = self.value(number)?;
                 match number.kind {
                     Kind::Number => boolean(format!("{}.is_nan()", number.code)),
-                    _ => return Ok(None),
+                    _ => boolean(format!("{}.is_nan()", self.reference(&number)?)),
                 }
+            }
+            ("Number.isSafeInteger", [number]) => {
+                let number = self.value(number)?;
+                boolean(format!("{}.is_safe_integer()", self.reference(&number)?))
             }
             ("Number.isInteger", [number]) => {
                 let number = self.value(number)?;
