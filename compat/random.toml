@@ -243,6 +243,14 @@ difference = '\.\w\w\.\d+\.\w+: Payload (\d+ items, Cargohold 0 items$|0 items, 
 [[on_purpose]]
 area = "postgres"
 databases = ["postgres", "sqlite"]
+apps = ["database", "database/row-id-migration"]
+reason = "Leaving out a relationship also leaves out the virtual fields that read from it, Payload returns them when they come before it in the config"
+request = '\bselect\S*\[posts\]=false'
+difference = '\.postsTitles: Payload \[.*, Cargohold nothing$'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
 reason = "`select` of a group with a value such as `1` returns all of it, Payload leaves out its plain fields"
 request = '^select=(?!(true|false)?$)|[?&]select\[[^=&\n]*=(?!(true|false)?(&|\n|$))'
 difference = ': Payload nothing, Cargohold '
@@ -308,7 +316,7 @@ difference = '(\.(id|_h_\w+): Payload (nothing|null)|\.(parent|value): Payload (
 area = "graphql"
 apps = ["database", "database/row-id-migration"]
 reason = "With `select: true`, a related document is there when a virtual field of it is selected that reads another document, Payload answers null"
-request = '\bselect: true\b[\s\S]*\bcategory(ID|Title|SimpleText)\b'
+request = '\bselect: true\b[\s\S]*\b(category(ID|Title|SimpleText)|post(Title(Hidden)?|ID|Localized|sTitles|Categor(iesTitles|y(ID|CustomID|Title)))|customIDValue)\b'
 difference = '^body\.data\.\S+: Payload (0 items|null), Cargohold '
 
 [[on_purpose]]
