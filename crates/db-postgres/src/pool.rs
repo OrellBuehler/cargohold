@@ -10,7 +10,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-use cargohold_contracts::{Error, Result, Value, db::PoolStatus, record_error};
+use cargohold_contracts::{
+    DatabaseError, Error, Result, Value,
+    db::{PoolStatus, Query, QueryResult},
+    record_error,
+};
 use cargohold_sql::{Failure, Rows, Sql, Unique, statement_span};
 use tokio::{
     sync::{OwnedSemaphorePermit, Semaphore},
@@ -25,7 +29,7 @@ use tracing::{Instrument, info, trace, warn};
 
 use cargohold_migrate::quote;
 
-use crate::{tls::Tls, url::parse};
+use crate::{query::query, tls::Tls, url::parse};
 
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -58,7 +62,7 @@ pub(crate) struct Connection {
 type Running<'q> = Pin<Box<dyn Future<Output = Result<Rows, Failure>> + Send + 'q>>;
 
 #[derive(Debug)]
-struct Text<'a>(Option<&'a str>);
+pub(crate) struct Text<'a>(pub Option<&'a str>);
 
 impl ToSql for Text<'_> {
     fn to_sql(
@@ -304,9 +308,18 @@ impl Connection {
     }
 
     pub async fn run_script(&self, sql: &str) -> Result<()> {
+        let result = async { self.batch_execute(sql).await.map_err(database_error) };
+        self.watch(sql, result).await
+    }
+
+    pub async fn run_query(&self, args: &Query) -> Result<QueryResult> {
+        self.watch(&args.statement, query(self, self.is_open(), args))
+            .await
+    }
+
+    async fn watch<T>(&self, sql: &str, result: impl Future<Output = Result<T>>) -> Result<T> {
         let span = statement_span("postgresql", sql);
-        let result = self.batch_execute(sql).instrument(span.clone()).await;
-        let result = result.map_err(database_error);
+        let result = result.instrument(span.clone()).await;
         result.inspect_err(|error| {
             record_error(&span, error);
             self.failed(error);
@@ -357,7 +370,13 @@ fn failure(error: tokio_postgres::Error) -> Failure {
 
 pub(crate) fn database_error(error: tokio_postgres::Error) -> Error {
     match error.as_db_error() {
-        Some(error) => Error::internal(error.message()),
+        Some(error) => Error::database(DatabaseError {
+            code: error.code().code().into(),
+            message: error.message().into(),
+            constraint: error.constraint().map(Into::into),
+            detail: error.detail().map(Into::into),
+            table: error.table().map(Into::into),
+        }),
         None => Error::internal(reason(&error)),
     }
 }

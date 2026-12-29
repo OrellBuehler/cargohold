@@ -16,6 +16,7 @@ async-trait.workspace = true
 cargohold-contracts.workspace = true
 cargohold-migrate.workspace = true
 cargohold-sql.workspace = true
+futures-core.workspace = true
 rustls.workspace = true
 rustls-graviola.workspace = true
 serde_json.workspace = true

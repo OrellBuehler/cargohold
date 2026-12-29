@@ -352,7 +352,7 @@ fn number(value: Value) -> Value {
     }
 }
 
-fn js_numbers(value: Value) -> Value {
+pub fn js_numbers(value: Value) -> Value {
     match value {
         Value::Array(items) => items.into_iter().map(js_numbers).collect(),
         Value::Number(_) => number(value),
