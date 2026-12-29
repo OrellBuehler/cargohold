@@ -69,6 +69,8 @@ A function that the tool could not convert is a stub that answers with status 50
 
 Check the code that looks for errors of the database. Payload 4 has the database's own code, such as `23505` for a value that exists already, in `error.cause.code` and not in `error.code`. When `payload.create` meets such a value, it throws a `ValidationError` that has no code at all. The port behaves the same, so a check that does nothing in the original does nothing in Rust either.
 
+Be careful when you repair such a check. On Postgres, a refused statement has already cancelled the whole transaction, with everything that the request wrote before. Payload can then still answer with success although all of that is lost. Cargohold answers with an error instead. So look for the value first, write it with `ON CONFLICT DO NOTHING`, or give the call no `req`, then it has a transaction of its own that can fail alone.
+
 For an npm package that a hook uses, look for a Rust library or call the service over HTTP. Add no library that brings C code.
 
 To check a function against the original, wrap the original's config with the [recorder](../packages/recorder), use the app for a while, and let [`cargohold-replay`](../crates/replay) repeat what it saved.

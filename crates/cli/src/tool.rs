@@ -23,6 +23,7 @@ Commands of this tool:
   build [options for cargo]    Build the app for a server, with its admin panel.
                                --features otel,sentry builds monitoring in.
   panel                        Build the admin panel only, into target/cargohold-panel/dist.
+  --version                    Show the version of this tool.
 
 Every other command runs in the app of this folder:
   cargohold help                List the app's commands.
@@ -203,12 +204,30 @@ fn help(arguments: &[String]) -> Option<&'static str> {
     rest.iter().any(is_help).then_some(help)
 }
 
+fn version(source: &str) -> String {
+    let mut parts = Path::new(source)
+        .iter()
+        .skip_while(|part| *part != "checkouts");
+    let commit = parts
+        .nth(2)
+        .map(|commit| format!(" ({})", commit.to_string_lossy()));
+    format!(
+        "cargohold {}{}",
+        env!("CARGO_PKG_VERSION"),
+        commit.unwrap_or_default()
+    )
+}
+
 fn run(arguments: &[String], panel: Panel) -> Result<ExitCode> {
     if let Some(help) = help(arguments) {
         println!("{}", help.trim_end());
         return Ok(ExitCode::SUCCESS);
     }
     match arguments.split_first() {
+        Some((command, _)) if ["--version", "-V"].contains(&command.as_str()) => {
+            println!("{}", version(env!("CARGO_MANIFEST_DIR")));
+            Ok(ExitCode::SUCCESS)
+        }
         Some((command, rest)) if command == "new" => new(rest),
         #[cfg(feature = "port")]
         Some((command, rest)) if command == "port" => crate::port::port_app(rest),
@@ -254,6 +273,14 @@ mod tests {
         assert_eq!(help("dev --help"), Some(HELP));
         assert_eq!(help("new shop"), None);
         assert_eq!(help("migrate --help"), None);
+    }
+
+    #[test]
+    fn an_installed_tool_names_its_commit() {
+        let version = |source: &str| version(source).replace(env!("CARGO_PKG_VERSION"), "1.2.3");
+        let installed = "/home/a/.cargo/git/checkouts/cargohold-1f2e/19eef29/crates/cli";
+        assert_eq!(version(installed), "cargohold 1.2.3 (19eef29)");
+        assert_eq!(version("/home/a/cargohold/crates/cli"), "cargohold 1.2.3");
     }
 
     #[test]

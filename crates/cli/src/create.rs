@@ -1,13 +1,15 @@
 use std::{
     fs,
-    net::{TcpListener, TcpStream},
+    net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
     path::Path,
     process::Command,
+    time::Duration,
 };
 
 use cargohold_contracts::{Error, Result};
 
 const NAME: &str = "cargohold-template";
+const ANSWER_TIME: Duration = Duration::from_millis(200);
 const MAX_PORTS: usize = 100;
 const PORTS: [u16; 2] = [5432, 27017];
 const SOURCE: &str = "git = \"https://github.com/OrellBuehler/cargohold\"";
@@ -125,8 +127,9 @@ pub(crate) fn check_new(folder: &Path) -> Result<()> {
 
 fn free_port(first: u16) -> Option<u16> {
     let is_free = |port: &u16| {
-        let address = ("127.0.0.1", *port);
-        TcpStream::connect(address).is_err() && TcpListener::bind(address).is_ok()
+        let address = SocketAddr::from((Ipv4Addr::LOCALHOST, *port));
+        TcpStream::connect_timeout(&address, ANSWER_TIME).is_err()
+            && TcpListener::bind(address).is_ok()
     };
     (first..).take(MAX_PORTS).find(is_free)
 }
