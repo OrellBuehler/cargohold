@@ -380,6 +380,13 @@ const emptied = (fields: Field[] = []): Data =>
     }),
   )
 
+export const complete = (data: any, empty: any): any =>
+  [data, empty].every((value) => value && typeof value === 'object' && !Array.isArray(value))
+    ? Object.fromEntries(Object.keys({ ...empty, ...data }).map((name) => [name, complete(data[name], empty[name])]))
+    : data === undefined
+      ? empty
+      : data
+
 const isWrite = (kind: string) => /^(create|delete|duplicate|restore|update)/.test(kind)
 
 const isRefused = ({ body, status }: Answer) => status >= 400 || Boolean((body as any)?.errors?.length)
@@ -687,9 +694,10 @@ const withCases = <T>(
         const random = generator(1)
         const resetIn = async (query: string) => {
           const isReset = async (data: Data) => (await ask('POST', () => query, data)).every(({ status }) => status === 200)
-          let reset = await isReset({ ...emptied(fields), _status: 'draft' })
+          const empty = { ...emptied(fields), _status: 'draft' }
+          let reset = await isReset(empty)
           for (let left = 10; left > 0 && !reset; left--) {
-            reset = await isReset(dataFor(random, collection, ids, true))
+            reset = await isReset(complete(dataFor(random, collection, ids, true), empty))
           }
           return reset
         }

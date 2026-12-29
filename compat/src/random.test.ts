@@ -54,7 +54,7 @@ test('names every difference', () => {
   ).toEqual(['body.docs: Payload 3 items, some twice, Cargohold 2 items'])
   expect(
     differences({ docs: [3, 3, 1], hasNextPage: true }, { docs: [3, 2, 1], hasNextPage: false }, 'body'),
-  ).toEqual(['body.docs: Payload 3 items, Cargohold 2 items'])
+  ).toEqual(['body.docs.1: Payload 3, Cargohold 2', 'body.hasNextPage: Payload true, Cargohold false'])
   const same = { docs: [3, 3, 1], hasNextPage: true }
   expect(differences(same, structuredClone(same), 'body')).toEqual([])
 })
