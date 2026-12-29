@@ -256,7 +256,8 @@ struct Reporter {
 
 impl Reporter {
     fn send(&self, kind: &str, mut item: Fields) {
-        let id = long_id();
+        let id = item.get("event_id").and_then(Value::as_str);
+        let id = id.map_or_else(long_id, str::to_string);
         item.insert("event_id".into(), id.as_str().into());
         item.extend(self.common.clone());
         self.sender.send(kind, &id, &Value::from(item).to_string());
@@ -280,11 +281,15 @@ impl Reporter {
 
 fn add_root(event: &mut Fields, root: &Root, tracked: &Tracked, metadata: &Metadata<'_>) {
     event.insert("transaction".into(), tracked.name(metadata).into());
-    let mut contexts = json!({ "trace": tracked.context(root, metadata) });
+    let mut contexts = match event.remove("contexts") {
+        Some(Value::Object(contexts)) => contexts,
+        _ => Fields::new(),
+    };
+    contexts.insert("trace".into(), tracked.context(root, metadata));
     if let Some(status) = tracked.status_code() {
-        contexts["response"] = json!({ "status_code": status });
+        contexts.insert("response".into(), json!({ "status_code": status }));
     }
-    event.insert("contexts".into(), contexts);
+    event.insert("contexts".into(), contexts.into());
     if let Some(request) = tracked.request() {
         event.insert("request".into(), request);
     }
@@ -314,6 +319,8 @@ fn error_event(metadata: &Metadata<'_>, mut fields: Fields) -> Fields {
     let mut kind = take("exception.type");
     let mut value = take("exception.message");
     let place = take("code.location");
+    let captured = take("sentry.context").and_then(|text| serde_json::from_str(&text).ok());
+    let id = take("sentry.event_id");
     let target = metadata.target();
     if target == REQUEST_ERROR
         && let Some((name, text)) = message.split_once(": ")
@@ -351,6 +358,9 @@ fn error_event(metadata: &Metadata<'_>, mut fields: Fields) -> Fields {
     if !fields.is_empty() {
         event.insert("extra".into(), fields.into());
     }
+    let captured: Fields = captured.unwrap_or_default();
+    event.extend(captured.into_iter().filter(|(_, value)| !value.is_null()));
+    event.extend(id.map(|id| ("event_id".into(), id.into())));
     event
 }
 
@@ -438,7 +448,8 @@ where
         event.record(&mut values);
         let root = context.event_scope(event);
         let root = root.and_then(|scope| scope.from_root().next());
-        if *metadata.level() == Level::ERROR {
+        let is_captured = values.0.contains_key("sentry.event_id");
+        if *metadata.level() == Level::ERROR || is_captured {
             let event = error_event(metadata, values.0);
             if metadata.target() == REQUEST_ERROR
                 && let Some(span) = &root

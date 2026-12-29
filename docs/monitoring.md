@@ -108,6 +108,7 @@ These are sent:
 - Panics, with their stack
 - Everything that is logged as an error, such as an email that could not be sent
 - What ended the server, or kept it from starting
+- What the app reports itself with `cargohold::js::capture_exception` and `capture_message`, the counterparts of `Sentry.captureException` and `captureMessage`, with their tags and extra data
 
 Each comes with the log lines of its request. Errors that differ only in numbers and IDs are one issue.
 

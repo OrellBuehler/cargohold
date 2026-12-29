@@ -74,6 +74,13 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `sendMail(doc).catch(log)` without `await` | `in_background(async move { … })` |
 | `await fetch(url, { method: 'POST', headers: { a: 'b' }, body })`, `answer.ok`, `await answer.json()` | `fetch(Fetch::new(url).method("POST").set("a", "b").body(body)).await?`, `answer.is_ok()`, `answer.json()?` |
 | `return { ok: false, response }` in a function that others call | `Answer::of(json!({ "ok": false })).and(response)`, read with `.value` and `.response` |
+| `error.code`, `error.cause?.detail`, `'code' in error` | `error.part("code")`, `error.part("cause").prop("detail")`, `!error.part("code").is_undefined()` |
+| ``drizzle.execute(sql`SELECT * FROM "posts" WHERE "id" = ${id}`)`` | `req.cms.drizzle().execute(sql(r#"SELECT * FROM "posts" WHERE "id" = $1"#, [id])).await?` |
+| ``sql.join(parts, sql` AND `)``, `sql.identifier(name)`, `sql.raw(text)` | `sql_list(parts, &sql(" AND ", []))`, `sql_name(name)`, `sql(text, [])` |
+| `path.basename(file)`, `path.extname(file)`, `path.join('a', name)` | `basename(file, None::<String>)?`, `extname(file)?`, `join_paths(["a".string(), name.string()])?` |
+| `args.where`, `args.draft = true`, `{ ...args, limit: 1 }` before an operation | `args.args.arg("where")`, `args.args.set_arg("draft", true)?`, `args.args.with_arg("limit", 1)?` |
+| `Sentry.captureException(error, { tags })` | `capture_exception(&error, json!({ "tags": tags }))` |
+| `text(value, options)` of `payload/shared` | `args.valid_text(value)`, which gives `true` or the message |
 | `new Response(csv, { headers: { 'Content-Type': 'text/csv' } })`, `new Response(await answer.arrayBuffer())` | `text_response(StatusCode::OK, csv).with_header("Content-Type", "text/csv")`, `bytes_response(StatusCode::OK, answer.bytes())` |
 | `new Headers({ a: 'b' })`, `req.responseHeaders.set('a', 'b')` | `headers(json!({ "a": "b" }))?`, `set_response_header(&req, "a", "b")?` |
 | `generateCookie({ name, value })`, `parseCookies(req.headers).get('a')` | `generate_cookie(json!({ "name": name, "value": value }))`, `req.headers.cookie("a")` |

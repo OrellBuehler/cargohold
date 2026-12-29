@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use cargohold_contracts::{
-    Access, BlocksFilter, Document, EntityConfig, Error, FieldKind, FieldOperation, FilterOptions,
-    FilterOptionsArgs, Find, Id, IdType, PathSegment, Relation, Req, Result,
+    Access, BlocksFilter, Document, EntityConfig, Error, Field, FieldKind, FieldOperation,
+    FilterOptions, FilterOptionsArgs, Find, Id, IdType, PathSegment, Relation, Req, Result,
     SelectFilterOptionsArgs, SelectOption, Timezone, ValidateArgs, ValidateEvent, Validity, Value,
     document, field, js_number,
 };
@@ -31,20 +31,13 @@ pub async fn validate_default(args: ValidateArgs) -> Result<Validity> {
         },
         FieldKind::Checkbox(_) => checkbox(&args),
         FieldKind::Code(_) => required(&args),
-        FieldKind::Date(_) if is_replaced(&args) => None,
-        FieldKind::Date(kind) => date(&args, kind.timezone.as_ref()),
+        FieldKind::Date(_) => return Ok(validate_date(&args)),
         FieldKind::Email(_) => email(&args),
         FieldKind::Json(kind) => match (json(&args), &kind.json_schema) {
             (None, Some(schema)) => json_schema::validate(schema, args.value.as_ref())?,
             (error, _) => error,
         },
-        FieldKind::Number(kind) => {
-            let rows = kind
-                .has_many
-                .then(|| rows(&args, kind.min_rows, kind.max_rows))
-                .flatten();
-            rows.or_else(|| number(&args, kind.min, kind.max))
-        }
+        FieldKind::Number(_) => return Ok(validate_number(&args)),
         FieldKind::Point(_) => point(&args),
         FieldKind::Radio(kind) => radio(&args, &kind.options),
         FieldKind::Relationship(kind) => {
@@ -72,19 +65,8 @@ pub async fn validate_default(args: ValidateArgs) -> Result<Validity> {
             };
             select(&args, options, kind.has_many)
         }
-        FieldKind::Text(kind) => {
-            if !args.field.required && is_nullish(args.value.as_ref()) {
-                return Ok(Validity::Valid);
-            }
-            let rows = kind
-                .has_many
-                .then(|| rows(&args, kind.min_rows, kind.max_rows))
-                .flatten();
-            rows.or_else(|| text(&args, kind.min_length, kind.max_length))
-        }
-        FieldKind::Textarea(kind) => {
-            length(&args, kind.min_length, kind.max_length).or_else(|| required(&args))
-        }
+        FieldKind::Text(_) => return Ok(validate_text(&args)),
+        FieldKind::Textarea(_) => return Ok(validate_textarea(&args)),
         FieldKind::Upload(kind) => {
             let limits = (kind.min_rows, kind.max_rows);
             relationship(&args, &kind.relation_to, limits, &kind.filter_options).await?
@@ -101,11 +83,71 @@ pub async fn validate_default(args: ValidateArgs) -> Result<Validity> {
     Ok(validity(error))
 }
 
-pub fn validate_password(args: ValidateArgs) -> Validity {
-    let (min, max) = match &args.field.kind {
+fn lengths(field: &Field) -> (Option<i64>, Option<i64>) {
+    match &field.kind {
         FieldKind::Text(kind) => (kind.min_length, kind.max_length),
+        FieldKind::Textarea(kind) => (kind.min_length, kind.max_length),
         _ => (None, None),
+    }
+}
+
+pub fn validate_checkbox(args: &ValidateArgs) -> Validity {
+    validity(checkbox(args))
+}
+
+pub fn validate_code(args: &ValidateArgs) -> Validity {
+    validity(required(args))
+}
+
+pub fn validate_date(args: &ValidateArgs) -> Validity {
+    let timezone = match &args.field.kind {
+        FieldKind::Date(kind) => kind.timezone.as_ref(),
+        _ => None,
     };
+    match is_replaced(args) {
+        true => Validity::Valid,
+        false => validity(date(args, timezone)),
+    }
+}
+
+pub fn validate_email(args: &ValidateArgs) -> Validity {
+    validity(email(args))
+}
+
+pub fn validate_number(args: &ValidateArgs) -> Validity {
+    let FieldKind::Number(kind) = &args.field.kind else {
+        return validity(number(args, None, None));
+    };
+    let rows = kind
+        .has_many
+        .then(|| rows(args, kind.min_rows, kind.max_rows))
+        .flatten();
+    validity(rows.or_else(|| number(args, kind.min, kind.max)))
+}
+
+pub fn validate_point(args: &ValidateArgs) -> Validity {
+    validity(point(args))
+}
+
+pub fn validate_text(args: &ValidateArgs) -> Validity {
+    if !args.field.required && is_nullish(args.value.as_ref()) {
+        return Validity::Valid;
+    }
+    let rows = match &args.field.kind {
+        FieldKind::Text(kind) if kind.has_many => rows(args, kind.min_rows, kind.max_rows),
+        _ => None,
+    };
+    let (min, max) = lengths(&args.field);
+    validity(rows.or_else(|| text(args, min, max)))
+}
+
+pub fn validate_textarea(args: &ValidateArgs) -> Validity {
+    let (min, max) = lengths(&args.field);
+    validity(length(args, min, max).or_else(|| required(args)))
+}
+
+pub fn validate_password(args: ValidateArgs) -> Validity {
+    let (min, max) = lengths(&args.field);
     let min = min.unwrap_or(MIN_PASSWORD_LENGTH);
     validity(length(&args, Some(min), max).or_else(|| required(&args)))
 }

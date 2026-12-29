@@ -1,6 +1,6 @@
 use std::fmt;
 
-use cargohold_contracts::{Value, json};
+use cargohold_contracts::{Error, Result, Value, json};
 
 use http::Uri;
 use url::form_urlencoded;
@@ -81,6 +81,12 @@ impl Query for Uri {
     }
 }
 
+impl<Q: Query> Query for Option<Q> {
+    fn params(&self) -> SearchParams {
+        self.as_ref().map(Q::params).unwrap_or_default()
+    }
+}
+
 impl Query for SearchParams {
     fn params(&self) -> SearchParams {
         self.clone()
@@ -100,6 +106,51 @@ impl From<&str> for SearchParams {
 
 pub fn encode_uri_component(value: impl Js) -> String {
     encode(&value.to_text(), |byte| b"-_.!~*'()".contains(&byte), "%20")
+}
+
+pub fn encode_uri(value: impl Js) -> String {
+    encode(
+        &value.to_text(),
+        |byte| b";/?:@&=+$,#-_.!~*'()".contains(&byte),
+        "%20",
+    )
+}
+
+pub fn decode_uri_component(value: impl Js) -> Result<String> {
+    decode(&value.to_text(), "")
+}
+
+pub fn decode_uri(value: impl Js) -> Result<String> {
+    decode(&value.to_text(), ";/?:@&=+$,#")
+}
+
+fn decode(text: &str, kept: &str) -> Result<String> {
+    let malformed = || Error::internal("URI malformed").with_name("URIError");
+    let mut decoded = Vec::with_capacity(text.len());
+    let mut rest = text.as_bytes();
+    while let [first, after @ ..] = rest {
+        rest = after;
+        if *first != b'%' {
+            decoded.push(*first);
+            continue;
+        }
+        let digits = after
+            .get(..2)
+            .and_then(|digits| str::from_utf8(digits).ok());
+        let byte = digits
+            .filter(|digits| !digits.as_bytes().contains(&b'+'))
+            .and_then(|digits| u8::from_str_radix(digits, 16).ok())
+            .ok_or_else(malformed)?;
+        rest = &after[2..];
+        match kept.as_bytes().contains(&byte) {
+            true => {
+                decoded.push(b'%');
+                decoded.extend(&after[..2]);
+            }
+            false => decoded.push(byte),
+        }
+    }
+    String::from_utf8(decoded).map_err(|_| malformed())
 }
 
 pub fn search_params(values: impl Js) -> SearchParams {
@@ -157,6 +208,22 @@ mod tests {
         params.set("a", 3);
         params.set("c", true);
         assert_eq!(params.to_string(), "a=3&b=x+y&c=true");
+    }
+
+    #[test]
+    fn text_is_decoded_like_in_javascript() {
+        let decoded = |text: &str| decode_uri_component(text).unwrap();
+        assert_eq!(decoded("%C3%A4%20b%2Fc'(d)+%f0%9f%98%80"), "ä b/c'(d)+😀");
+        assert_eq!(decode_uri_component(None::<String>).unwrap(), "undefined");
+        assert_eq!(decode_uri("a%20b%2Fc%3f%C3%A4").unwrap(), "a b%2Fc%3fä");
+        assert_eq!(encode_uri("a b/ä?x=1&y=%"), "a%20b/%C3%A4?x=1&y=%25");
+        for text in ["%", "%2", "%zz", "%+1", "%C3", "%ff", "%é"] {
+            let error = decode_uri_component(text).unwrap_err();
+            assert_eq!(
+                (&*error.name, &*error.message),
+                ("URIError", "URI malformed")
+            );
+        }
     }
 
     #[test]
