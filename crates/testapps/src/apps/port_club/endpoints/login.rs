@@ -15,6 +15,28 @@ use cargohold::{
 
 use crate::apps::port_club::lib::tokens;
 
+async fn sign_in(
+    req_2: &Req,
+    user: Option<&Value>,
+    redirect_to: Option<&Value>,
+) -> Result<Response> {
+    let redirect_to = redirect_to.defined_or("/admin");
+    let collection = req_2.cms.config.collection("users");
+    let source = create_auth_token(
+        req_2,
+        collection,
+        Document::new().with("email", user.prop("email")).with(
+            "user",
+            Document::new().with_all(user).with("collection", "users"),
+        ),
+    )
+    .await?;
+    let cookie = payload_cookie(&req_2.cms, collection, source.prop("token"))?;
+    empty_response(StatusCode::FOUND)
+        .with_header("Location", &redirect_to)
+        .with_header("Set-Cookie", &cookie)
+}
+
 pub fn start_o_auth() -> Endpoint {
     Endpoint::get("/oauth/start", start_o_auth_handler)
 }
@@ -141,20 +163,7 @@ async fn finish_o_auth_handler(req: Req) -> Result<Response> {
                 .await?,
         )),
     };
-    let collection = req.cms.config.collection("users");
-    let source_3 = create_auth_token(
-        &req,
-        collection,
-        Document::new().with("email", user.prop("email")).with(
-            "user",
-            Document::new().with_all(&user).with("collection", "users"),
-        ),
-    )
-    .await?;
-    let cookie = payload_cookie(&req.cms, collection, source_3.prop("token"))?;
-    empty_response(StatusCode::FOUND)
-        .with_header("Location", "/admin")
-        .with_header("Set-Cookie", &cookie)
+    sign_in(&req, user.as_ref(), None).await
 }
 
 pub fn request_link() -> Endpoint {
@@ -255,23 +264,17 @@ async fn use_link_handler(req: Req) -> Result<Response> {
             .override_access(true),
         )
         .await?;
-    let user_2 = Document::new()
-        .with_all(user)
-        .with("linkExpires", Value::Null)
-        .with("linkHash", Value::Null);
-    let collection = req.cms.config.collection("users");
-    let source_2 = create_auth_token(
+    sign_in(
         &req,
-        collection,
-        Document::new()
-            .with("email", user_2.prop("email"))
-            .with("user", user_2.with("collection", "users")),
+        Some(&Value::from(
+            Document::new()
+                .with_all(user)
+                .with("linkExpires", Value::Null)
+                .with("linkHash", Value::Null),
+        )),
+        Some(&Value::from("/")),
     )
-    .await?;
-    let cookie = payload_cookie(&req.cms, collection, source_2.prop("token"))?;
-    empty_response(StatusCode::FOUND)
-        .with_header("Location", "/")
-        .with_header("Set-Cookie", &cookie)
+    .await
 }
 
 pub fn leave() -> Endpoint {

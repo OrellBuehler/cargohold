@@ -141,6 +141,43 @@ for (const [path, bodies] of requests) {
 for (const query of ['', '?q=a&limit=1&page=2&sort=-name', '?sort=name', '?limit=0&page=x', '?limit=2.5', '?q=a&q=Saal']) {
   await step(`find ${query}`, { path: `/find${query}` })
 }
+const guarded: [string, Record<string, string>?][] = [
+  ['plain'],
+  ['key'],
+  ['key', { 'x-key': 'wrong' }],
+  ['count?max=1'],
+  ['count?max=100'],
+  ['any'],
+  ['any', { 'x-key': 'wrong' }],
+  ['any', { 'x-origin': 'https://example.org' }],
+  ['user'],
+  ['admin'],
+  ['admin', { 'x-origin': 'https://example.org' }],
+  ['rooms/1'],
+  ['rooms/99'],
+  ['rooms/x'],
+  ['name'],
+  ['name', { 'x-name': 'Ada Lovelace' }],
+  ['sizes?values=a,bcd'],
+  ['sizes?values=a,x,'],
+  ['sizes'],
+  ['headers'],
+  ['headers?text=1'],
+  ['redirect'],
+  ['redirect?to=/a'],
+  ['chosen'],
+  ['chosen?second=1'],
+  ['work'],
+]
+for (const [path, headers] of guarded) {
+  for (const as of ['admin', 'uma', '']) {
+    await step(`guarded ${path} as ${as} ${JSON.stringify(headers)}`, { as, headers, path: `/guarded/${path}` })
+  }
+}
+for (const body of [{ title: ' a ' }, { title: 1 }, { title: 'throw' }, 'text']) {
+  await step(`guarded title ${JSON.stringify(body)}`, { body: () => body, method: 'POST', path: '/guarded/title' })
+}
+await step('guarded title without a body', { method: 'POST', path: '/guarded/title' })
 await step('delete', { as: 'uma', method: 'DELETE', path: '/bookings/1' })
 await step('delete the past', { as: 'uma', method: 'DELETE', path: '/bookings/4' })
 await step('delete many', { as: 'admin', method: 'DELETE', path: '/bookings?where[room][equals]=2' })

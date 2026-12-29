@@ -4,8 +4,10 @@ use serde_json::Value;
 use super::{
     COLLECTION_IN, Kind, Part, Result, Term, Translator,
     members::{OPERATION_RESULT, VARIANTS},
-    part, stop,
-    values::bare,
+    part,
+    responses::answered_value,
+    stop,
+    values::{bare, constant_code},
 };
 use crate::rust::quote;
 
@@ -267,9 +269,17 @@ impl<'a> Translator<'_, 'a> {
                 Value::Array(_) | Value::Object(_) => true,
             }),
             Kind::Undefined => Condition::constant(false),
+            Kind::Answer => {
+                let value = Condition::new(format!("{code}.value.is_truthy()"));
+                match term.constant.is_null() {
+                    true => existence(&format!("{code}.response"), true).or(value),
+                    false => value,
+                }
+            }
             Kind::Optional
             | Kind::Failure
             | Kind::Flag
+            | Kind::MaybeResponse
             | Kind::SchemaError
             | Kind::Upload
             | Kind::Localization
@@ -311,6 +321,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Raw
             | Kind::Refinement
             | Kind::Request
+            | Kind::Response
             | Kind::ResponseHeaders
             | Kind::Schema
             | Kind::Set
@@ -368,6 +379,13 @@ impl<'a> Translator<'_, 'a> {
             In => {
                 let object = self.value(&binary.right)?;
                 match object.kind {
+                    Kind::Answer if !object.constant.is_null() => {
+                        let key = self.key(&binary.left)?;
+                        match key == constant_code(&object.constant) {
+                            true => existence(&format!("{}.response", object.code), true),
+                            false => Condition::new(format!("{}.value.has({key})", object.code)),
+                        }
+                    }
                     Kind::Fields(OPERATION_RESULT) if self.key(&binary.left)? == "\"docs\"" => {
                         Condition::new(format!("{}.has_docs()", object.code))
                     }
@@ -386,7 +404,19 @@ impl<'a> Translator<'_, 'a> {
             BinaryOperator::Instanceof => {
                 let object = self.value(&binary.left)?;
                 match (self.snippet(&binary.right).as_str(), object.kind) {
-                    ("`Error`", Kind::Error) | ("`Date`", Kind::Date) => Condition::constant(true),
+                    ("`Error`", Kind::Error)
+                    | ("`Date`", Kind::Date)
+                    | ("`NextResponse`" | "`Response`", Kind::Response) => {
+                        Condition::constant(true)
+                    }
+                    ("`NextResponse`" | "`Response`", Kind::MaybeResponse) => {
+                        existence(&object.code, true)
+                    }
+                    ("`NextResponse`" | "`Response`", Kind::Answer)
+                        if object.constant.is_null() =>
+                    {
+                        existence(&format!("{}.response", object.code), true)
+                    }
                     (
                         "`Date`",
                         Kind::Bool
@@ -501,6 +531,13 @@ impl<'a> Translator<'_, 'a> {
         let missing = || existence(code, false);
         let is_null = right.kind == Kind::Constant && right.constant.is_null();
         let is_undefined = right.kind == Kind::Undefined;
+        if (is_null || is_undefined) && left.kind == Kind::Answer {
+            let is_missing = self.same(&answered_value(left), right, is_loose)?;
+            return Ok(match left.constant.is_null() {
+                true => existence(&format!("{code}.response"), false).and(is_missing),
+                false => is_missing,
+            });
+        }
         if is_null || is_undefined {
             return Ok(match left.kind {
                 Kind::Constant if left.constant.is_null() => {
@@ -511,6 +548,7 @@ impl<'a> Translator<'_, 'a> {
                 | Kind::Failure
                 | Kind::Flag
                 | Kind::Localization
+                | Kind::MaybeResponse
                 | Kind::SchemaError
                 | Kind::Upload
                 | Kind::Enumeration(_, true) => missing(),

@@ -371,6 +371,21 @@ impl<'a> Translator<'_, 'a> {
             self.locals.insert(symbol, Local::Term(term));
             return Ok(());
         }
+        if is_reassigned && let Some(is_optional) = self.holds_response(symbol, &term) {
+            let name = self.name(identifier.name.as_str());
+            let kind = match is_optional {
+                true => Kind::MaybeResponse,
+                false => Kind::Response,
+            };
+            let place = Term::place(&*name, kind);
+            let value = self.kept_response(&place, &term)?;
+            lines.push(match is_optional {
+                true => format!("let {name}: Option<Response> = {value};"),
+                false => format!("let {name}: Response = {value};"),
+            });
+            self.locals.insert(symbol, Local::Term(place));
+            return Ok(());
+        }
         let changes = self.changes_of(symbol);
         if let Some(init) = init
             && is_reassigned
@@ -1352,6 +1367,15 @@ impl<'a> Translator<'_, 'a> {
                 }
                 if own.kind == Kind::Failure {
                     return self.keep_failure(own, right);
+                }
+                if matches!(own.kind, Kind::MaybeResponse | Kind::Response) {
+                    if assignment.operator != AssignmentOperator::Assign {
+                        return stop("changes a response in an unusual way");
+                    }
+                    let value = self.value(right)?;
+                    let value = self.kept_response(&own, &value)?;
+                    self.changed.insert(own.code.clone());
+                    return Ok(format!("{} = {value};", own.code));
                 }
                 Target::Variable(own.code)
             }

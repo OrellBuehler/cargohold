@@ -4,6 +4,7 @@ import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import { buildConfig } from 'payload'
 import type { Config, Plugin } from 'payload'
 import { Bookings, Comments, Photos, Rooms, Users } from './collections'
+import { guardedEndpoints } from './endpoints/guarded'
 import { requestEndpoints } from './endpoints/requests'
 import { env } from './env'
 import { Settings } from './globals/settings'
@@ -37,7 +38,7 @@ export default buildConfig({
   admin: { user: Users.slug, importMap: { baseDir: path.resolve(dirname) } },
   collections: [Rooms, Bookings, Users, Comments, Photos],
   db: sqliteAdapter({ client: { url: env.DATABASE_URL } }),
-  endpoints: requestEndpoints,
+  endpoints: [...requestEndpoints, ...guardedEndpoints],
   globals: [Settings],
   localization: { locales: ['de', 'en'], defaultLocale: 'de', fallback: true },
   plugins: [timestamps(['comments'])],

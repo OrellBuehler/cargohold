@@ -11,6 +11,7 @@ use super::{
     conditions::{Condition, variant},
     intl::intl_name,
     part,
+    responses::Answers,
     statements::branch,
     stop,
     values::{Property, bare, constant_code, constant_text},
@@ -93,6 +94,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             is_nested: false,
             keeps_values: false,
             jumps: Jumps::default(),
+            answers: Answers::default(),
             depth: self.depth + 1,
         }
     }
@@ -727,6 +729,24 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn own_value(&mut self, call: &CallExpression<'a>) -> Result<Term> {
+        let gives_response = self.try_out(|own| {
+            matches!(own.helper(call), Ok((inner, source))
+                if own.mentions_response(inner.file, &source))
+        });
+        if gives_response {
+            let answer = self.own_steps(call, Output::Answer);
+            return match answer {
+                Err(Stop::Reason(reason)) => match self.own_json(call) {
+                    Err(Stop::Reason(_)) => stop(reason),
+                    value => value,
+                },
+                answer => answer,
+            };
+        }
+        self.own_json(call)
+    }
+
+    fn own_json(&mut self, call: &CallExpression<'a>) -> Result<Term> {
         if self.mentions_dates(call) {
             match self.own_steps(call, Output::Date) {
                 Ok(term) => {
@@ -796,22 +816,34 @@ impl<'a> Translator<'_, 'a> {
         }
         let code = code.map_err(|stop| self.inside_of(call, stop))?;
         let code = inner.with_first(code);
+        let answers = std::mem::take(&mut inner.answers);
         self.absorb(inner);
+        let kind = match (output, answers.key.is_some(), answers.is_whole) {
+            (Output::Answer, false, false) => return stop("gives no response"),
+            (Output::Answer, true, true) => return stop("returns responses in two ways"),
+            (Output::Answer, ..) => Kind::Answer,
+            _ => Kind::Owned,
+        };
+        let with_key = |term: Term| Term {
+            constant: answers.key.map_or(Value::Null, Value::from),
+            ..term
+        };
         if waits || super::waits(&code) {
             if output == Output::String {
                 return stop("waits for a text");
             }
-            return self.wait(&format!("run_async(async {{\n{code}\n}})"), Kind::Owned);
+            let term = self.wait(&format!("run_async(async {{\n{code}\n}})"), kind)?;
+            return Ok(with_key(term));
         }
-        Ok(Term::new(
+        Ok(with_key(Term::new(
             match (can_fail, output) {
                 (true, Output::String) => format!("run(|| -> Result<String> {{\n{code}\n}})?"),
                 (true, _) => format!("run(|| -> Result<_> {{\n{code}\n}})?"),
                 (false, Output::String) => format!("run(|| -> String {{\n{code}\n}})"),
                 (false, _) => format!("run(|| {{\n{code}\n}})"),
             },
-            Kind::Owned,
-        ))
+            kind,
+        )))
     }
 
     pub fn helper(&mut self, call: &CallExpression<'a>) -> Result<(Self, Source<'a>)> {
