@@ -574,7 +574,7 @@ The report has the packages that the app's server code uses and what to do about
 `crates/port/check.sh` converts one of the small apps, builds it, and starts the original in Node and the port next to each other, each with an empty database. The app's `check.ts` sends both the same requests and compares every answer, with its status and headers, and the emails that they would send:
 
 ```sh
-crates/port/check.sh booking                              # SQLite, 105 comparisons
+crates/port/check.sh booking                              # SQLite, 188 comparisons
 crates/port/check.sh store                                # MongoDB, 117 comparisons, needs Docker
 crates/port/check.sh club postgres://user:password@host   # Postgres, 194 comparisons
 ```

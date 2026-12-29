@@ -25,7 +25,7 @@ The test configs contain few functions like those of real apps. So four small ap
 
 The ported website template was started on MongoDB as `cargohold port` writes it, without a change by hand. These were tried: signing up, pages, posts in the search, forms with their email, redirects, and the calls that refresh the website.
 
-Three of the small apps were also compared as a whole. `crates/port/check.sh` starts the original in Node and the port next to each other and sends both the same requests: 105 to `booking` on SQLite, 117 to `store` on MongoDB and 194 to `club` on Postgres, including emails and requests to other servers. All answers are the same.
+Three of the small apps were also compared as a whole. `crates/port/check.sh` starts the original in Node and the port next to each other and sends both the same requests: 188 to `booking` on SQLite, 117 to `store` on MongoDB and 194 to `club` on Postgres, including emails and requests to other servers. All answers are the same.
 
 The components of the templates for the admin panel are listed in `components.json`, and the panel builds with those of the website template.
 

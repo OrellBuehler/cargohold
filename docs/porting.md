@@ -6,12 +6,38 @@ The database, uploaded files, `PAYLOAD_SECRET` and passwords stay as they are. U
 
 ## Before you start
 
-- **Payload 4.** An app on version 3 first runs Payload's [upgrade to version 4](https://github.com/payloadcms/payload/blob/main/docs/migration-guide/v4.mdx).
+- **Payload 4.** An app on version 3 has to be [upgraded first](#from-payload-3).
 - **Migrations.** On Postgres and SQLite the app has to use migrations, not `push`. If it has none, run `payload migrate:create` once in the original.
 - **A copy of the database** for the port, and one for the comparison later.
 - **Tools:** Rust, [Bun](https://bun.sh) for the admin panel, and what the original needs to run.
 
+- **Patches of packages.** If the app changes Payload or another package with `patch-package` or pnpm, the port has nothing of that. Its report names the patches it finds. Look at each one: Payload 4 or Cargohold may not need it any more, or it has to become part of the app.
+
 What does not carry over: community plugins, own database adapters, imports from `payload/internal`, and hosting that runs functions instead of programs, such as Vercel. Everything that is in Payload itself and in its official plugins is on the [area pages](areas/README.md), with the differences.
+
+### From Payload 3
+
+`npx @payloadcms/codemod upgrade` installs version 4 and changes most of the code. Payload's [guide](https://github.com/payloadcms/payload/blob/main/docs/migration-guide/v4.mdx) has the rest, also in which order the database has to be migrated. Start the upgraded app on a copy of the database before you port it.
+
+The guide does not mention folders. `folders` in the config and `folders: true` in a collection became a collection of the app and a field. With the names that version 3 used, the folders in the database stay as they are:
+
+```ts
+import { createFolderField, type CollectionConfig } from 'payload'
+
+export const Folders: CollectionConfig = {
+  slug: 'payload-folders',
+  admin: { useAsTitle: 'name' },
+  fields: [{ name: 'name', type: 'text', index: true, required: true }],
+  folders: { collectionSpecific: { fieldName: 'folderType' }, parentFieldName: 'folder' },
+}
+
+export const Media: CollectionConfig = {
+  slug: 'media',
+  fields: [createFolderField({ relationTo: 'payload-folders' })],
+}
+```
+
+If the old config had its own `slug` or `fieldName` for folders, use those, and without `collectionSpecific` there leave it out here too. In version 3 only users of the admin panel could read and change folders. Give the new collection access rules when the app has other users as well.
 
 ## 1. Convert the config
 
@@ -34,11 +60,14 @@ A function that the tool could not convert is a stub that answers with status 50
 | `({ req }) => Boolean(req.user)` | `\|args\| args.req.user.is_some()` |
 | `req.payload.find({ collection: 'posts', where, overrideAccess: false, user: req.user })` | `req.cms.find(Find::new("posts").filter(field("title").equals("a")).override_access(false).req(&req)).await?` |
 | `data.title?.trim()` | `data.text("title").map(str::trim)` |
+| ``req.payload.db.drizzle.execute(sql`… ${id}`)`` | `req.cms.drizzle().execute(sql("… $1", [id])).await?` |
 | `throw new APIError('No.', 400)` | `return Err(Error::api("No.", StatusCode::BAD_REQUEST))` |
 | `process.env.NAME` | `env::var("NAME")` |
 | `fetch(url)` | `fetch(url).await?` from `cargohold::js` |
 
 `cargohold::js` holds the rules of JavaScript that a port often needs, such as what counts as true, how dates are read and how texts are sorted. It also has the most used functions of `date-fns`, `lodash`, `slugify`, `nanoid` and `uuid`.
+
+Check the code that looks for errors of the database. Payload 4 has the database's own code, such as `23505` for a value that exists already, in `error.cause.code` and not in `error.code`. When `payload.create` meets such a value, it throws a `ValidationError` that has no code at all. The port behaves the same, so a check that does nothing in the original does nothing in Rust either.
 
 For an npm package that a hook uses, look for a Rust library or call the service over HTTP. Add no library that brings C code.
 
