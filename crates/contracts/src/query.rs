@@ -208,7 +208,7 @@ impl From<Where> for Value {
                         .map(|(operator, value)| (operator.to_string(), value))
                         .collect(),
                 ),
-                Clause::Invalid(_) => continue,
+                Clause::Invalid(path) => (path, Self::from("")),
             };
             if object.contains_key(&path) {
                 repeated.push(Self::Object(Document::from_iter([(path, value)])));
@@ -673,6 +673,8 @@ mod tests {
         let filter = json!({ "a": { "nope": 1, "like": "x" }, "b": [1], "c": "xy", "d": "" });
         assert_eq!(invalid(filter), ["a.nope", "b", "c.0", "c.1", "d"]);
         assert_eq!(invalid(json!(["x"])), ["0.0"]);
+        let filter = Where::from(json!({ "a": { "nope": 1 }, "b": { "equals": 2 } }));
+        assert_eq!(invalid(filter.into()), ["a.nope"]);
     }
 
     #[test]
