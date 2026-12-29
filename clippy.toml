@@ -1,0 +1,1 @@
+ignore-interior-mutability = ["cargohold_contracts::db::TransactionId"]

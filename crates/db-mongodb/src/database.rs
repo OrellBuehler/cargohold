@@ -42,14 +42,17 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl MongoDatabase {
-    fn access<'a>(&'a self, ctx: &'a DbContext) -> Access<'a> {
-        let session = ctx.transaction.as_ref();
-        let session = session.and_then(|id| lock(&self.sessions).get(id).cloned());
-        Access {
+    fn access<'a>(&'a self, ctx: &'a DbContext) -> Result<Access<'a>> {
+        let id = ctx.transaction.as_ref();
+        let session = id.and_then(|id| lock(&self.sessions).get(id).cloned());
+        if session.is_none() && id.is_some_and(TransactionId::is_lost) {
+            return Err(Error::lost_transaction());
+        }
+        Ok(Access {
             storage: &self.storage,
             session,
             i18n: &ctx.i18n,
-        }
+        })
     }
 
     async fn commit(&self, session: Session) -> Result<()> {
@@ -114,7 +117,7 @@ macro_rules! stored {
                 let session = lock(&self.sessions).remove(id);
                 match session {
                     Some(session) => self.commit(session).await,
-                    None => Ok(()),
+                    None => Err(Error::lost_transaction()),
                 }
             }
 
@@ -131,7 +134,7 @@ macro_rules! stored {
             }
 
             $(async fn $method(&self, ctx: &DbContext, $given: db::$args) -> Result<$output> {
-                let $access = self.access(ctx);
+                let $access = self.access(ctx)?;
                 $call
             })+
 

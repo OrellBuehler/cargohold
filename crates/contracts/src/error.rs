@@ -117,6 +117,10 @@ impl Error {
         Self::api(message, StatusCode::INTERNAL_SERVER_ERROR)
     }
 
+    pub fn lost_transaction() -> Self {
+        Self::internal("Nothing was saved, because an earlier error ended the transaction")
+    }
+
     pub fn database(error: DatabaseError) -> Self {
         let mut wrapped = Self::internal(&error.message);
         wrapped.source = Some(Box::new(error));

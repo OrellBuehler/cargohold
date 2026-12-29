@@ -40,6 +40,13 @@ What moving documents does differently from Payload:
 What an update of many documents does differently from Payload:
 
 - Documents are updated one after the other, in the order of `sort`. Payload runs them at the same time, so its hooks run in no fixed order.
+- When a document makes Postgres refuse a statement, nothing is saved, and every document is reported as an error. Payload reports the others as saved.
+- With `bulk_operations_single_transaction`, a document that fails undoes only itself. In Payload's update it also undoes the documents before it, although they are reported as saved.
+
+What transactions do differently from Payload:
+
+- An operation that fails inside another one does not end the transaction of the outer one. When a hook catches the error, the rest is saved, also what the inner operation had written until then. Payload undoes everything so far, goes on without a transaction and reports success.
+- When a hook rolls back the transaction of the operation around it, that operation fails and saves nothing. Payload reports success.
 
 What validation does differently from Payload:
 

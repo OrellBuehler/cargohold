@@ -406,3 +406,45 @@ fn work_can_wait_for_the_end_of_a_transaction() {
     run(req.transaction(work)).unwrap_err();
     assert_eq!(seen(), [Outcome::Unknown]);
 }
+
+#[test]
+fn a_transaction_that_ended_early_is_an_error() {
+    let db = Arc::new(Transactions::default());
+    let known = cms();
+    let cms = Cms::new(CmsParts {
+        config: known.config.clone(),
+        db: db.clone(),
+        email: None,
+        kv: known.kv.clone(),
+        operations: Operations::default(),
+    });
+    let req = cms.request(RequestOptions::default());
+    let steps = || std::mem::take(&mut *db.0.lock().unwrap());
+
+    let work = async |req: Req| {
+        let id = req.transaction.clone().unwrap();
+        assert!(!id.is_lost());
+        req.cms.rollback_transaction(&id).await?;
+        assert!(id.is_lost());
+        Ok(id)
+    };
+    let error = run(req.transaction(work)).unwrap_err();
+    assert_eq!(error.message, Error::lost_transaction().message);
+    assert_eq!(steps(), ["begin", "rollback"]);
+
+    let work = async |req: Req| {
+        let id = req.transaction.clone().unwrap();
+        req.cms.commit_transaction(&id).await?;
+        assert!(!id.is_lost());
+        Ok(id)
+    };
+    let id = run(req.transaction(work)).unwrap();
+    run(cms.commit_transaction(&id)).unwrap();
+    assert_eq!(steps(), ["begin", "commit"]);
+
+    let own: TransactionId = "own".into();
+    run(cms.rollback_transaction(&own)).unwrap();
+    assert!(!own.is_lost());
+    run(cms.commit_transaction(&own)).unwrap_err();
+    assert_eq!(steps(), ["rollback"]);
+}
