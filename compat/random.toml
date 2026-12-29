@@ -84,6 +84,18 @@ difference = '^body\.(page|pagingCounter|hasNextPage|nextPage): '
 
 [[on_purpose]]
 area = "web-and-rest"
+reason = "A page with decimals is cut to a whole number"
+request = '[?&]page=-?\d*\.\d'
+difference = '^body\.(docs|page|pagingCounter|hasNextPage|nextPage|hasPrevPage|prevPage)\b'
+
+[[on_purpose]]
+area = "web-and-rest"
+reason = "In an app without languages the last word of a path stays, also when `locale` is the same word"
+request = '^(?=[^\n]*[?&]locale=(\w+)(&|\n|$))[^\n]*[?&]where[^\n]*\.\1\]'
+difference = '^body\.errors\.0\.(data\.\d+\.path: Payload "(.+)", Cargohold "\2\.\w+"$|message: Payload "The following paths? cannot be queried: )'
+
+[[on_purpose]]
+area = "web-and-rest"
 reason = "A condition without an operator is an error, Payload drops it in production"
 request = '[?&]where(=?&|\S*\[(?!((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\])[^\[\]=]+\]=(&|$)|[^=&\n]*(&|$)|[^=&\n]*\[[^\]=&\n]*=|\[[^\[\]=&\n]*\][^\[=&\n][^=&\n]*=)'
 difference = '^(status: Payload 200, Cargohold 400 .*cannot be queried|body\.errors\.0\.)'
