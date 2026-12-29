@@ -1,4 +1,5 @@
 use std::{
+    cell::RefCell,
     collections::{BTreeMap, HashMap, HashSet, VecDeque},
     fs,
     path::{Path, PathBuf},
@@ -22,6 +23,7 @@ use oxc::{
 use crate::{Result, json, translate::is_zod};
 
 const ENVIRONMENT: &str = "process.env";
+const SQL: [&str; 3] = ["drizzle", ".sessions", "sql`"];
 
 pub type FileId = usize;
 pub type SiteId = usize;
@@ -35,6 +37,9 @@ pub struct Project<'a> {
     changed: HashSet<Resolved>,
     changed_parts: HashSet<String>,
     is_in_src: bool,
+    pub uses_sql: bool,
+    pub gaps: RefCell<HashSet<(FileId, Span)>>,
+    pub unclear: RefCell<HashSet<(FileId, Span)>>,
 }
 
 pub struct File<'a> {
@@ -215,6 +220,9 @@ impl<'a> Project<'a> {
         let source = root.join("src");
         let mut project = Self {
             is_in_src: entries.iter().all(|entry| entry.starts_with(&source)),
+            uses_sql: false,
+            gaps: RefCell::default(),
+            unclear: RefCell::default(),
             root: root.to_path_buf(),
             files: Vec::new(),
             sites: Vec::new(),
@@ -232,6 +240,7 @@ impl<'a> Project<'a> {
         }
         while let Some(path) = queue.pop_front() {
             let file = File::parse(allocator, root, &path)?;
+            project.uses_sql |= SQL.iter().any(|mark| file.source.contains(mark));
             for specifier in file.specifiers().into_iter().chain(file.handlers()) {
                 if let Some(found) = aliases.resolve(&path, specifier)
                     && seen.insert(found.clone())

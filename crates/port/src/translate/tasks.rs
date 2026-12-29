@@ -199,6 +199,7 @@ impl<'a> Translator<'_, 'a> {
             given: self.given.clone(),
             variables: self.variables.clone(),
             copies: HashSet::new(),
+            origins: Vec::new(),
             reassigned: self.reassigned.clone(),
             changed: HashSet::new(),
             captures: Some(Captures {
@@ -405,7 +406,7 @@ impl<'a> Translator<'_, 'a> {
             })
         });
         let translation =
-            translation.map_err(|reason| Stop::Reason(format!("runs a task that {reason}")))?;
+            translation.map_err(|reason| Stop::Reason(reason.through("runs a task")))?;
         let taken = taken.map(|captures| captures.taken).unwrap_or_default();
         let mut outer = String::new();
         let mut inner = String::new();

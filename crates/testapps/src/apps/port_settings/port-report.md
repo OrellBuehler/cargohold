@@ -32,7 +32,7 @@ Written by `cargohold-port`, do not edit.
 | `@payloadcms/email-resend` | done, the config uses `cargohold::resend_email` | `src/payload.config.ts` |
 | `@payloadcms/kv-redis` | done, the config uses `cargohold::redis_kv` | `src/payload.config.ts` |
 | `@payloadcms/storage-s3` | done, the config uses `cargohold::storage` | `src/payload.config.ts` |
-| `node:path` | part of Node, use Rust's standard library | `src/payload.config.ts` |
+| `node:path` | the most used functions are in `cargohold::js`, others are listed as left to do | `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/payload.config.ts` |
 
 ## Types for the website

@@ -1,10 +1,19 @@
-use std::sync::Arc;
+use std::{mem::take, sync::Arc};
 
 use cargohold_contracts::{
-    BeforeOperationArgs, Document, File, Id, OperationArgs, OperationResult, User,
+    BeforeOperationArgs, Document, File, Id, OperationArgs, OperationResult, Result, User, Value,
+    json,
 };
 
+use crate::{Assign, Js, Prop};
+
 pub trait OperationParts {
+    fn arg(&self, name: &str) -> Option<Value>;
+
+    fn set_arg(&mut self, name: &str, value: impl Js) -> Result<()>;
+
+    fn set_arg_at(&mut self, path: &[&str], value: impl Js) -> Result<()>;
+
     fn data_ref(&self) -> Option<&Document>;
 
     fn data_mut(&mut self) -> Option<&mut Document>;
@@ -12,6 +21,10 @@ pub trait OperationParts {
     fn id_ref(&self) -> Option<&Id>;
 
     fn with_data_of(self, data: Document) -> Self;
+
+    fn with_arg(self, name: &str, value: impl Js) -> Result<Self>
+    where
+        Self: Sized;
 }
 
 macro_rules! data {
@@ -36,7 +49,97 @@ macro_rules! data {
     };
 }
 
+macro_rules! each {
+    ($args:expr, $own:ident => $code:expr) => {
+        each! { $args, $own => $code,
+            Find FindById FindDistinct Count Create Duplicate Update UpdateById Delete DeleteById
+            Validate RenameFile FindVersions FindVersionById CountVersions RestoreVersion FindGlobal
+            UpdateGlobal ValidateGlobal FindGlobalVersions FindGlobalVersionById CountGlobalVersions
+            RestoreGlobalVersion Login Logout Me Refresh RegisterFirstUser ForgotPassword
+            ResetPassword Unlock VerifyEmail HasFirstUser Permission DocumentPermission
+            GlobalPermission QueueJob RunJobs CancelJobs HandleSchedules
+        }
+    };
+    ($args:expr, $own:ident => $code:expr, $($name:ident)+) => {
+        match $args {
+            $(OperationArgs::$name($own) => $code,)+
+        }
+    };
+}
+
+macro_rules! filter {
+    ($args:expr, $part:ident, $($own:tt)+) => {
+        match $args {
+            OperationArgs::CancelJobs(args) => Some($($own)+ args.filter),
+            OperationArgs::Count(args) => Some($($own)+ args.filter),
+            OperationArgs::CountGlobalVersions(args) => Some($($own)+ args.filter),
+            OperationArgs::CountVersions(args) => Some($($own)+ args.filter),
+            OperationArgs::Find(args) => Some($($own)+ args.filter),
+            OperationArgs::FindDistinct(args) => Some($($own)+ args.filter),
+            OperationArgs::FindGlobalVersions(args) => Some($($own)+ args.filter),
+            OperationArgs::FindVersions(args) => Some($($own)+ args.filter),
+            OperationArgs::RunJobs(args) => Some($($own)+ args.filter),
+            OperationArgs::Delete(args) => args.filter.$part(),
+            OperationArgs::Update(args) => args.filter.$part(),
+            _ => None,
+        }
+    };
+}
+
+fn file_of(args: &mut OperationArgs) -> Option<&mut Option<File>> {
+    match args {
+        OperationArgs::Create(args) => Some(&mut args.file),
+        OperationArgs::Update(args) => Some(&mut args.file),
+        OperationArgs::UpdateById(args) => Some(&mut args.file),
+        _ => None,
+    }
+}
+
 impl OperationParts for OperationArgs {
+    fn arg(&self, name: &str) -> Option<Value> {
+        if name == "where" {
+            let filter = filter!(self, as_ref, &)?;
+            return (!filter.is_empty()).then(|| filter.clone().into());
+        }
+        let args = each!(self, args => serde_json::to_value(args)).ok()?;
+        args.prop(name).cloned()
+    }
+
+    fn set_arg(&mut self, name: &str, value: impl Js) -> Result<()> {
+        let value = value.to_json();
+        if name == "where"
+            && let Some(filter) = filter!(self, as_mut, &mut)
+        {
+            *filter = value.unwrap_or_default().into();
+            return Ok(());
+        }
+        let data = self.data_mut().map(take);
+        let file = file_of(self).and_then(Option::take);
+        each!(&mut *self, args => {
+            let request = take(&mut args.request);
+            let mut parts = serde_json::to_value(&*args)?;
+            parts.assign(name, value);
+            **args = serde_json::from_value(parts)?;
+            args.request = request;
+        });
+        if let (Some(own), Some(data)) = (self.data_mut(), data) {
+            *own = data;
+        }
+        if let Some(own) = file_of(self) {
+            *own = file;
+        }
+        Ok(())
+    }
+
+    fn set_arg_at(&mut self, path: &[&str], value: impl Js) -> Result<()> {
+        let [name, path @ ..] = path else {
+            return Ok(());
+        };
+        let mut own = self.arg(name).unwrap_or_else(|| json!({}));
+        own.assign_at(path, value);
+        self.set_arg(name, own)
+    }
+
     fn data_ref(&self) -> Option<&Document> {
         data!(self, as_ref, &)
     }
@@ -64,6 +167,11 @@ impl OperationParts for OperationArgs {
             *own = data;
         }
         self
+    }
+
+    fn with_arg(mut self, name: &str, value: impl Js) -> Result<Self> {
+        self.set_arg(name, value)?;
+        Ok(self)
     }
 }
 

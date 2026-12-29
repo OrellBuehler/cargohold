@@ -17,7 +17,7 @@ use crate::{
     module::publish,
     packages::advice,
     project::Project,
-    rust::{align, format, format_wide_lines, quote, write},
+    rust::{align, format, format_wide_lines, quote, with_raw_sql, write},
 };
 
 const LOCK: &str = "port.lock.json";
@@ -54,6 +54,7 @@ pub fn write_data(emitted: &Emitted, folder: &Path) -> Result<()> {
 pub struct Written {
     pub files: usize,
     pub kept: Vec<String>,
+    pub patches: Vec<String>,
     pub variables: Vec<String>,
 }
 
@@ -132,7 +133,7 @@ fn write_all(
     let mut by_hand: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     for name in &names {
         let module = module_of(name);
-        let mut text = align(&fs::read_to_string(temporary.join(name))?);
+        let mut text = with_raw_sql(&align(&fs::read_to_string(temporary.join(name))?));
         for child in &unused {
             if let Some((parent, child)) = child.rsplit_once('/')
                 && parent == module
@@ -200,6 +201,12 @@ fn write_all(
     )?;
     let read = read_variables(&emitted.variables, &target.folder)?;
     let mut report = report(emitted);
+    let patches = patches(&project.root);
+    if !patches.is_empty() {
+        let names: Vec<_> = patches.iter().map(|name| format!("- `{name}`\n")).collect();
+        report += "\n## Patches\n\nThe app changes packages with these patches. Nothing of them is in the port, so check which changes it needs.\n\n";
+        report += &names.concat();
+    }
     if !target.is_list {
         let folder = target.folder.canonicalize()?;
         let components = Components::read(project, &emitted.apps, &folder);
@@ -212,6 +219,7 @@ fn write_all(
     Ok(Written {
         files: files.len(),
         kept,
+        patches,
         variables: read,
     })
 }
@@ -315,6 +323,31 @@ fn root_module(emitted: &Emitted, target: &Target, mut top: Vec<String>) -> Stri
     text
 }
 
+fn blocked(left: &[Left]) -> String {
+    let mut counts: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+    for left in left {
+        let blockers: BTreeSet<&str> = left.blockers.iter().map(|own| own.what.as_str()).collect();
+        for blocker in &blockers {
+            let (all, alone) = counts.entry(blocker).or_default();
+            *all += 1;
+            *alone += usize::from(blockers.len() == 1);
+        }
+    }
+    if counts.is_empty() {
+        return String::new();
+    }
+    let mut counts: Vec<_> = counts.into_iter().collect();
+    counts.sort_by_key(|(_, (all, alone))| (Reverse(*all), Reverse(*alone)));
+    let lines = counts.iter().map(|(blocker, (all, alone))| {
+        format!("| {} | {all} | {alone} |\n", blocker.replace('|', "\\|"))
+    });
+    format!(
+        "\n### What blocks functions\n\n\
+         | It | Functions | Only that |\n| --- | --- | --- |\n{}",
+        lines.collect::<String>()
+    )
+}
+
 fn report(emitted: &Emitted) -> String {
     let counts = &emitted.counts;
     let mut text = format!(
@@ -346,6 +379,7 @@ fn report(emitted: &Emitted) -> String {
     for (reason, count) in group_left(&emitted.left) {
         text.push_str(&format!("- {count} times: {reason}\n"));
     }
+    text.push_str(&blocked(&emitted.left));
     let mut by_file: BTreeMap<&str, Vec<&Left>> = BTreeMap::new();
     for left in &emitted.left {
         by_file.entry(&left.file).or_default().push(left);
@@ -355,12 +389,20 @@ fn report(emitted: &Emitted) -> String {
         let lines: BTreeSet<String> = entries
             .iter()
             .map(|left| {
-                let detail = left
-                    .detail
-                    .as_ref()
-                    .map_or(String::new(), |detail| format!(" because it {detail}"));
+                let (detail, others) = match (&left.detail, left.blockers.as_slice()) {
+                    (Some(detail), _) => (format!(" because it {detail}"), String::new()),
+                    (None, []) => (String::new(), String::new()),
+                    (None, [only]) => (format!(" because it {}", only.reason), String::new()),
+                    (None, all) => {
+                        let lines = all.iter().map(|own| match &own.location {
+                            Some(location) => format!("  - {}, `{location}`\n", own.reason),
+                            None => format!("  - {}\n", own.reason),
+                        });
+                        (format!(" for {} reasons", all.len()), lines.collect())
+                    }
+                };
                 format!(
-                    "- `{}` {}{detail}, `{}`\n",
+                    "- `{}` {}{detail}, `{}`\n{others}",
                     left.what, left.reason, left.location
                 )
             })
@@ -418,6 +460,24 @@ fn types(emitted: &Emitted, project: &Project<'_>) -> String {
          of that file, such as `../{}/{path}`.\n",
         name.to_string_lossy()
     )
+}
+
+fn patches(root: &Path) -> Vec<String> {
+    let mut found = Vec::new();
+    for folder in root.ancestors() {
+        for patches in ["patches", ".yarn/patches"] {
+            let entries = fs::read_dir(folder.join(patches));
+            let names = entries.into_iter().flatten().flatten();
+            let names = names.map(|entry| entry.file_name().to_string_lossy().into_owned());
+            let names = names.filter(|name| name.ends_with(".patch"));
+            found.extend(names.map(|name| format!("{patches}/{name}")));
+        }
+        if !found.is_empty() || folder.join(".git").exists() {
+            break;
+        }
+    }
+    found.sort();
+    found
 }
 
 fn read_variables(variables: &BTreeMap<String, String>, folder: &Path) -> Result<Vec<String>> {

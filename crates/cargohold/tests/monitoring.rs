@@ -12,7 +12,9 @@ use std::{
 
 use cargohold::{
     AccessArgs, Collection, Config, Document, Endpoint, Error, Jobs, LocalApi, Program, QueueJob,
-    Req, Response, Result, RunJobs, Task, TaskArgs, Value, json,
+    Req, Response, Result, RunJobs, Task, TaskArgs, Value,
+    js::{capture_exception, capture_message},
+    json,
     plugins::sentry::{SentryOptions, sentry_plugin},
     run_command, sqlite, text,
 };
@@ -59,6 +61,13 @@ fn config() -> Config {
         }))
         .endpoint(Endpoint::get("/log", |_| async {
             tracing::error!(shelf = "a", "shelf 7 is empty");
+            Ok::<_, Error>(Response::default())
+        }))
+        .endpoint(Endpoint::get("/captured", |_| async {
+            let error = Error::internal("the card was refused").with_name("CardError");
+            let context = json!({ "contexts": { "shop": { "id": 3 } }, "tags": { "step": "pay" } });
+            capture_exception(&error, context);
+            capture_message("the stock is low", "warning");
             Ok::<_, Error>(Response::default())
         }))
         .endpoint(Endpoint::get("/work", work));
@@ -374,6 +383,7 @@ fn errors_are_reported_to_sentry_once() {
         assert_eq!(app.get("/api/broken?token=1"), 500);
         assert_eq!(app.get("/api/panic"), 500);
         assert_eq!(app.get("/api/log"), 200);
+        assert_eq!(app.get("/api/captured"), 200);
         app.stop();
 
         let events = receiver.reports("event");
@@ -391,6 +401,8 @@ fn errors_are_reported_to_sentry_once() {
             [
                 "item 42 is missing",
                 "shelf 7 is empty",
+                "the card was refused",
+                "the stock is low",
                 "this was not expected"
             ]
         );
@@ -409,6 +421,12 @@ fn errors_are_reported_to_sentry_once() {
         let log = event("shelf 7 is empty");
         assert_eq!(log["fingerprint"][1], "shelf # is empty");
         assert_eq!(log["extra"], json!({ "shelf": "a" }));
+        let card = event("the card was refused");
+        assert_eq!(card["exception"]["values"][0]["type"], "CardError");
+        assert_eq!(card["tags"], json!({ "step": "pay" }));
+        assert_eq!(card["contexts"]["shop"]["id"], 3);
+        assert_eq!(card["contexts"]["trace"]["op"], "http.server");
+        assert_eq!(event("the stock is low")["level"], "warning");
         if plugin.is_empty() {
             let broken = event("item 42 is missing");
             let expected = json!({

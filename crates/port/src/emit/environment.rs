@@ -434,6 +434,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             location: self.project.line(file, span.start),
             reason,
             detail: None,
+            blockers: Vec::new(),
             file: module_path(self.project.name_of(file)).join("/"),
         });
     }
@@ -595,7 +596,9 @@ impl<'e, 'a> Emitter<'e, 'a> {
             is_opposite,
         );
         self.reason = None;
-        let own = own.map_err(|reason| self.reason = Some(reason)).ok()?;
+        let own = own
+            .map_err(|reason| self.reason = Some(reason.to_string()))
+            .ok()?;
         self.settle(file, expression.span());
         let mut used = Vec::new();
         self.add_states(&own.states);

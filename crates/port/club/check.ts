@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { emails, finish, hide, login, run, step, table } from '../check/compare.ts'
 
+hide('detail', (detail) => String(detail).replace(/ \d{4}-[^,)]+/g, ' at'))
 hide('changes', (changes) =>
   Array.isArray(changes) ? changes.filter(({ field, to }) => field !== 'address' || to) : changes,
 )
@@ -225,6 +226,64 @@ await step('oauth with a wrong state', { path: '/users/oauth/callback?code=1&sta
 await step('leave', { as: 'linked', method: 'POST', path: '/users/leave' })
 await step('leave again', { as: 'linked', method: 'POST', path: '/users/leave' })
 await step('me after leaving', { as: 'linked', path: '/users/me' })
+for (const good of [
+  { contact: 'a@b.ch', link: 'https://Shop.example:8443/files/Gr%C3%B6sse%20A.PDF?page=2', name: 'ÄPFEL', plain: 'abc', stock: 2 },
+  { link: 'not a link', name: 'Birnen', note: ' ab ', stock: 1 },
+  { link: 'http://x.ch', name: 'Birnen', note: ' abc ', stock: 1 },
+  { name: 'xBirnen' },
+  { name: 'a name that is too long' },
+  { name: '' },
+  { contact: 'nobody', name: 'Kiwi', stock: 13 },
+  { name: 'Kiwi', plain: 'too long', stock: -1 },
+  { name: 'Kiwi', stock: '4' },
+  { link: 'ftp://host/a%20b/.env?pages=1', name: 'Kiwi' },
+]) {
+  await step(`good ${JSON.stringify(good)}`, { as: 'admin', body: good, method: 'POST', path: '/goods' })
+}
+await step('links of goods', { path: '/orders/links' })
+await step('types of a query', { path: '/orders/types' })
+for (const order of [
+  { _status: 'published', good: 1, team: 1, title: 'One' },
+  { _status: 'published', good: 1, team: 2, title: 'Two' },
+  { _status: 'published', good: 1, title: 'Sold out' },
+  { _status: 'published', good: 2, title: 'Hidden' },
+  { _status: 'published', title: 'Without a good' },
+  { good: 2, team: 2, title: 'Draft' },
+]) {
+  await step(`order ${order.title}`, { as: 'admin', body: order, method: 'POST', path: '/orders' })
+}
+await step('orders', { path: '/orders?sort=id' })
+await step('orders of a team', { headers: { 'x-team': '2' }, path: '/orders?sort=id' })
+await step('orders of a team with a filter', { headers: { 'x-team': '2' }, path: '/orders?where[title][equals]=One' })
+await step('orders of a team with a wrong filter', { headers: { 'x-team': '2' }, path: '/orders?where[nope][equals]=1' })
+await step('order of a team', { headers: { 'x-team': '2' }, path: '/orders/1' })
+await step('count of a team', { headers: { 'x-team': '2' }, path: '/orders/count' })
+await step('short orders', { headers: { 'x-short': '1' }, path: '/orders?sort=title&limit=5' })
+await step('short orders with a filter', { headers: { 'x-short': '1' }, path: '/orders?where[title][equals]=Hidden' })
+await step('flat orders', { headers: { 'x-flat': '1' }, path: '/orders?sort=id&depth=2' })
+await step('flat order', { headers: { 'x-flat': '1' }, path: '/orders/1?depth=2' })
+await step('several reads', { path: '/orders/reads' })
+await step('several short reads', { headers: { 'x-short': '1' }, path: '/orders/reads' })
+await step('orders by team', { path: '/orders/by-team' })
+await step('orders of one team', { path: "/orders/by-team?team=Juniors&limit=1" })
+await step('orders by ids', { path: '/orders/by-team?ids=1,2,5' })
+await step('orders of a wrong team', { path: "/orders/by-team?team=' OR 1=1 --" })
+await step('orders by team with a wrong limit', { path: '/orders/by-team?limit=x' })
+await step('rename as a draft', { headers: { 'x-draft': '1' }, method: 'POST', path: '/orders/1/rename' })
+await step('rename', { method: 'POST', path: '/orders/2/rename' })
+await step('change as a draft', { body: { title: 'Newer' }, headers: { 'x-draft': '1' }, method: 'PATCH', path: '/orders/2' })
+await step('change all as drafts', { body: { title: 'All' }, headers: { 'x-draft': '1' }, method: 'PATCH', path: '/orders?where[id][greater_than]=0&sort=id' })
+await step('details of a query', { path: '/orders/details?name=Anna' })
+await step('details again', { path: "/orders/details?name=O'Neil" })
+await step('details once more', { path: "/orders/details?name=O'Neil" })
+for (const kind of ['unique', 'empty', 'column', 'type', 'syntax']) {
+  await step(`caught error ${kind}`, { path: `/orders/errors?kind=${kind}` })
+  await step(`error ${kind}`, { path: `/orders/refused?kind=${kind}` })
+}
+await step('error of a create', { path: '/orders/refused?kind=create' })
+await table('goods', 'select id, name, stock from goods order by id')
+await table('orders', 'select id, title, good_id, team_id, number, "left", _status from orders order by id')
+await table('numbers', 'select id, key, value from numbers order by id')
 await step('delete a used team', { as: 'admin', method: 'DELETE', path: '/teams/1' })
 await step('delete another used team', { as: 'admin', method: 'DELETE', path: '/teams/2' })
 await step('delete all teams', { as: 'admin', method: 'DELETE', path: '/teams?where[id][exists]=true' })

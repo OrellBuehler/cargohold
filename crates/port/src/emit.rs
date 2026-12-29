@@ -30,8 +30,8 @@ use crate::{
         WITH_METADATA,
     },
     translate::{
-        Constant, Helper, State, checked_environment, constants, environment_guards, mentions,
-        replaced, translate, variables,
+        Constant, Helper, State, blockers, checked_environment, constants, environment_guards,
+        mentions, replaced, translate, variables,
     },
 };
 
@@ -144,7 +144,15 @@ pub struct Left {
     pub location: String,
     pub reason: &'static str,
     pub detail: Option<String>,
+    pub blockers: Vec<Blocker>,
     pub file: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Blocker {
+    pub what: String,
+    pub reason: String,
+    pub location: Option<String>,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -2200,7 +2208,9 @@ impl<'e, 'a> Emitter<'e, 'a> {
             self.count(node, true);
             return closure;
         }
-        if let Some(closure) = closure::label(node, signature) {
+        let closure =
+            closure::label(node, signature).or_else(|| closure::default_validator(node, signature));
+        if let Some(closure) = closure {
             self.count(node, true);
             return closure;
         }
@@ -2316,7 +2326,24 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 let is_new = !self.is_edited(module, &name);
                 self.stub(module, at, name.clone(), location, original, signature);
                 if is_new && let Some(left) = self.left.last_mut() {
-                    left.detail = Some(reason);
+                    left.blockers = blockers(
+                        self.project,
+                        self.graph,
+                        node,
+                        signature,
+                        is_positional,
+                        checked,
+                        reason,
+                    )
+                    .into_iter()
+                    .map(|own| Blocker {
+                        reason: own.to_string(),
+                        location: own
+                            .place
+                            .map(|(file, span)| self.project.line(file, span.start)),
+                        what: own.text,
+                    })
+                    .collect();
                 }
             }
         }
@@ -2841,6 +2868,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             location: location.into(),
             reason,
             detail: None,
+            blockers: Vec::new(),
             file: self.modules[module].path.join("/"),
         });
     }

@@ -19,6 +19,38 @@ pub const FILE_PART: &str = "args.req.file.as_ref()";
 pub const TOTAL: &str = "args.result.total_docs()";
 pub const RESULT: &str = "args.result";
 
+const ARGUMENTS: [&str; 29] = [
+    "allQueues",
+    "autosave",
+    "currentDepth",
+    "depth",
+    "disableEmail",
+    "disableErrors",
+    "disableTransaction",
+    "disableVerificationEmail",
+    "draft",
+    "duplicateFromID",
+    "expiration",
+    "flattenLocales",
+    "includeLockStatus",
+    "joins",
+    "limit",
+    "overrideAccess",
+    "overrideLock",
+    "overwriteExistingFiles",
+    "page",
+    "pagination",
+    "populate",
+    "publishAllLocales",
+    "select",
+    "selectedLocales",
+    "showHiddenFields",
+    "sort",
+    "trash",
+    "unpublishAllLocales",
+    "where",
+];
+
 pub fn owner(place: &str) -> &str {
     match place {
         DATA => ARGS,
@@ -47,6 +79,9 @@ impl<'a> Translator<'_, 'a> {
             Kind::Fields(OPERATION_ARGS) if key == "data" => {
                 Some(Term::place(DATA, Kind::Optional))
             }
+            Kind::Fields(OPERATION_ARGS) if ARGUMENTS.contains(&key) => {
+                Some(Term::new(format!("{ARGS}.arg(\"{key}\")"), Kind::Owned))
+            }
             Kind::Fields(OPERATION_RESULT) if key == "docs" => {
                 Some(Term::place(DOCS, Kind::Documents))
             }
@@ -61,6 +96,15 @@ impl<'a> Translator<'_, 'a> {
     pub fn operation_target(&self, term: &Term, path: &[String]) -> Result<Option<Target>> {
         let code = match (term.kind, path.first()) {
             (Kind::Optional, _) if term.code == DATA => DATA,
+            (Kind::Fields(OPERATION_ARGS), Some(key)) => {
+                if !self.owns_file || self.is_in_callback {
+                    return stop("changes the arguments of an operation in an unusual place");
+                }
+                if !ARGUMENTS.contains(&key.trim_matches('"')) {
+                    return stop(format!("sets {key} of the arguments of an operation"));
+                }
+                return Ok(Some(Target::Property(term.clone(), path.to_vec())));
+            }
             (Kind::Fields(OPERATION_RESULT), Some(key)) => {
                 if key == "\"docs\"" || is_part(key.trim_matches('"'), OPERATION_RESULT) {
                     return stop(format!("sets {key} of the result"));
@@ -148,6 +192,29 @@ impl<'a> Translator<'_, 'a> {
         }))
     }
 
+    fn other_arguments(&mut self, properties: &[Property<'_, 'a>]) -> Result<String> {
+        self.must_throw()?;
+        let mut lines = String::new();
+        let mut code = String::from(ARGS);
+        for property in properties {
+            let Property::Value(key, value) = property else {
+                return stop("returns other arguments of an operation");
+            };
+            if !ARGUMENTS.contains(&key.as_str()) {
+                return stop(format!("sets \"{key}\" of the arguments of an operation"));
+            }
+            let value = self.value(value)?;
+            let (first, value) = self.apart(&value, ARGS)?;
+            lines.push_str(&first);
+            code.push_str(&format!(".with_arg(\"{key}\", {value})?"));
+        }
+        let result = self.leaf(format!("Some({code})"));
+        Ok(match lines.is_empty() {
+            true => result,
+            false => format!("{{\n{lines}{result}\n}}"),
+        })
+    }
+
     pub fn operation(&mut self, object: &ObjectExpression<'a>, output: Output) -> Result<String> {
         let own = match output {
             Output::DefaultOperation => ARGS,
@@ -159,6 +226,11 @@ impl<'a> Translator<'_, 'a> {
         };
         if self.value(first)?.code != own {
             return stop("returns other arguments or another result of an operation");
+        }
+        if output == Output::DefaultOperation
+            && !matches!(rest, [Property::Value(key, _)] if key == "data")
+        {
+            return self.other_arguments(rest);
         }
         let (method, value) = match (output, rest) {
             (Output::DefaultOperation, [Property::Value(key, value)]) if key == "data" => {

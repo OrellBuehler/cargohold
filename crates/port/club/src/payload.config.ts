@@ -4,6 +4,7 @@ import { postgresAdapter } from '@payloadcms/db-postgres'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { buildConfig } from 'payload'
 import { AuditLog, Events, News, Teams, Users } from './collections'
+import { Goods, Numbers, Orders } from './collections/shop'
 import { feed } from './endpoints/feeds'
 import { search } from './endpoints/members'
 import { cleanUp, remindMembers, report } from './jobs'
@@ -12,7 +13,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export default buildConfig({
   admin: { user: Users.slug, importMap: { baseDir: path.resolve(dirname) } },
-  collections: [Users, Teams, Events, News, AuditLog],
+  collections: [Users, Teams, Events, News, AuditLog, Goods, Numbers, Orders],
   cookiePrefix: 'club',
   db: postgresAdapter({ pool: { connectionString: process.env.DATABASE_URL || '' } }),
   editor: lexicalEditor(),

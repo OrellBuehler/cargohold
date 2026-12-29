@@ -5,8 +5,8 @@ use cargohold::{
     Error, Find, FindById, LocalApi, Operation, ReadHookArgs, Result, Value, Where, field,
     http::StatusCode,
     js::{
-        Assign, Js, Map, Prop, get_day, in_background, in_radix, iso_date, join_lists, now_ms,
-        random, stringify, time_of, valid_iso_date,
+        Assign, Js, Map, Prop, WithParts, get_day, in_background, in_radix, iso_date, join_lists,
+        now_ms, random, stringify, time_of, valid_iso_date,
     },
     json,
 };
@@ -33,7 +33,8 @@ pub async fn plan_booking(mut args: BeforeChangeArgs) -> Result<Option<Document>
             ),
             StatusCode::UNPROCESSABLE_ENTITY,
         )
-        .with_name("Error"));
+        .with_name("Error")
+        .with_parts(json!({ "code": "CLOSED" })));
     }
     if start.is_nan() {
         return Err(Error::internal("Invalid start").with_name("Error"));

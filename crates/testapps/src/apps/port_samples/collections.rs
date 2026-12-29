@@ -1,18 +1,20 @@
 use cargohold::Collection;
 
 use crate::apps::port_samples::{
-    changes, codes, counters, country, everyday, given, kept, later, lists, order, packages,
-    recursion, schemas, services, shared, values, waiting,
+    addresses, changes, codes, counters, country, everyday, failures, given, kept, later, lists,
+    order, packages, recursion, schemas, services, shared, values, waiting,
 };
 
 pub fn collections() -> Vec<Collection> {
     vec![
+        addresses_collection(),
         values_collection(),
         changes(),
         codes(),
         counters(),
         country(),
         everyday(),
+        failures(),
         given(),
         kept(),
         later(),
@@ -25,6 +27,22 @@ pub fn collections() -> Vec<Collection> {
         shared(),
         waiting(),
     ]
+}
+
+fn addresses_collection() -> Collection {
+    Collection::new("addresses")
+        .before_change(addresses::addresses_before_change)
+        .before_change(addresses::addresses_before_change_2)
+        .before_change(addresses::addresses_before_change_3)
+        .before_change(addresses::addresses_before_change_4)
+        .before_change(addresses::addresses_before_change_5)
+        .before_change(addresses::addresses_before_change_6)
+        .before_change(addresses::addresses_before_change_7)
+        .before_change(addresses::addresses_before_change_8)
+        .before_change(addresses::addresses_before_change_9)
+        .before_change(addresses::addresses_before_change_10)
+        .before_change(addresses::addresses_before_change_11)
+        .before_change(addresses::addresses_before_change_12)
 }
 
 fn values_collection() -> Collection {
@@ -208,6 +226,13 @@ fn everyday() -> Collection {
         .before_change(everyday::everyday_before_change_61)
         .before_change(everyday::everyday_before_change_62)
         .before_change(everyday::everyday_before_change_63)
+}
+
+fn failures() -> Collection {
+    Collection::new("failures")
+        .before_change(failures::failures_before_change)
+        .before_change(failures::failures_before_change_2)
+        .before_change(failures::failures_before_change_3)
 }
 
 fn given() -> Collection {

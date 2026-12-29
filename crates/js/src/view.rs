@@ -72,6 +72,15 @@ pub trait Js {
         matches!(self.view(), View::Number(number) if number.is_finite())
     }
 
+    fn is_nan(&self) -> bool {
+        matches!(self.view(), View::Number(number) if number.is_nan())
+    }
+
+    fn is_safe_integer(&self) -> bool {
+        const LARGEST: f64 = 9_007_199_254_740_991.0;
+        self.is_whole() && self.to_number().abs() <= LARGEST
+    }
+
     fn is_whole(&self) -> bool {
         matches!(self.view(), View::Number(number) if number.is_finite() && number.fract() == 0.0)
     }

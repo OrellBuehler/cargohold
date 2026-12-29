@@ -166,8 +166,8 @@ pub fn view() -> Endpoint {
 async fn view_handler(req: Req) -> Result<Response> {
     let id = req.route_params.prop("id").to_text();
     let mut views = lock_views();
-    let value = add(views.prop(&id.to_string()).truthy_or(0), 1);
-    views.assign(&id.to_string(), value);
+    let value = add(views.prop(&id).truthy_or(0), 1);
+    views.assign(&id, value);
     if keys(&*views).length().to_number() > 20.0 {
         drop(views);
         save_views(&req.cms).await?;
@@ -193,7 +193,7 @@ async fn view_handler(req: Req) -> Result<Response> {
         StatusCode::OK,
         &Document::new()
             .with("products", &*product_count)
-            .with("views", views.prop(&id.to_string()).defined_or(0)),
+            .with("views", views.prop(&id).defined_or(0)),
     )
 }
 

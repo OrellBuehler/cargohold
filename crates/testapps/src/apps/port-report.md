@@ -10,9 +10,9 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 402 |
 | Fields | 5648 |
 | Endpoints | 35 |
-| Functions | 1364 of 1570 |
-| Others that are written by hand | 192 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1275 of 1395 |
+| Functions | 1367 of 1570 |
+| Others that are written by hand | 189 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1278 of 1395 |
 
 ## Left to do
 
@@ -29,6 +29,20 @@ Written by `cargohold-port`, do not edit.
 - 27 times: needs to be written by hand
 - 7 times: runs when the app starts, which is not ported
 - 10 times: was decided by an environment variable while porting
+
+### What blocks functions
+
+| It | Functions | Only that |
+| --- | --- | --- |
+| comes from a package | 4 | 4 |
+| takes `ImageNameArgs` | 2 | 2 |
+| takes `PostProcessArgs` | 2 | 2 |
+| uses `args.req.context` as a value | 2 | 2 |
+| reads `custom` | 1 | 1 |
+| takes `WithMetadataArgs` | 1 | 1 |
+| uses `req.cms.config` as a value | 1 | 1 |
+| calls `getHandleMultiPartUpload({` | 1 | 0 |
+| reads `bucket` of a constant that lacks it | 1 | 0 |
 
 ### access_control/collections/owned_documents
 
@@ -203,7 +217,9 @@ Written by `cargohold-port`, do not edit.
 
 ### plugin_cloud_storage/r2
 
-- `post_storage_r2_multi_part_upload_handler` needs to be written by hand because it reads `bucket` of a constant that lacks it, `plugin-cloud-storage/r2.ts:11`
+- `post_storage_r2_multi_part_upload_handler` needs to be written by hand for 2 reasons, `plugin-cloud-storage/r2.ts:11`
+  - reads `bucket` of a constant that lacks it, `plugin-cloud-storage/r2.ts:12`
+  - calls `getHandleMultiPartUpload({`, `plugin-cloud-storage/r2.ts:16`
 
 ### plugin_mcp/collections/media
 
@@ -318,15 +334,15 @@ Written by `cargohold-port`, do not edit.
 | `@payloadcms/transformer-sharp` | done, the config uses `cargohold::sharp_transformer` | `__helpers/shared/mediaSharpTransformer.ts`, `admin/config.ts`, `buildConfigWithDefaults.ts`, 14 other files |
 | `@payloadcms/translations` | use Cargohold's version | `lexical/baseConfig.ts`, `localization-rtl/config.ts`, `plugin-import-export/config.ts`, `plugin-seo/config.ts` |
 | `@payloadcms/ui` | belongs to the browser or the website, not to the server | `__helpers/plugins/rbac/index.ts` |
-| `@sentry/nextjs` | look for a crate, or write the part you need | `plugin-sentry/config.ts` |
+| `@sentry/nextjs` | build with the feature `sentry` and set `SENTRY_DSN`, see docs/monitoring.md | `plugin-sentry/config.ts` |
 | `dequal` | look for a crate, or write the part you need | `__helpers/shared/autoDedupeBlocksPlugin/index.ts` |
 | `dotenv` | look for a crate, or write the part you need | `payload-cloud/config.ts`, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `plugin-import-export/config.ts`, 16 other files |
-| `drizzle-orm` | look for a crate, or write the part you need | `__helpers/shared/clearAndSeed/snapshot.ts`, `database/row-id-migration/config.ts` |
+| `drizzle-orm` | queries with `sql` are converted, write others in SQL | `__helpers/shared/clearAndSeed/snapshot.ts`, `database/row-id-migration/config.ts` |
 | `http-status` | look for a crate, or write the part you need | `__helpers/shared/clearAndSeed/reInitEndpoint.ts`, `__helpers/shared/sdk/endpoint.ts` |
 | `node:crypto` | hashes, signatures and random values are in `cargohold::js` | `__helpers/shared/proveSourceHashTransformer.ts`, `auth-session/testOAuthSessionStore.ts`, `database/getConfig.ts`, 2 other files |
 | `node:fs` | part of Node, use Rust's standard library | `__helpers/shared/clearAndSeed/seed.ts`, `__helpers/shared/removeFiles.ts`, `dbAdapters.ts`, 8 other files |
 | `node:os` | part of Node, use Rust's standard library | `__helpers/shared/clearAndSeed/seed.ts` |
-| `node:path` | part of Node, use Rust's standard library | `__helpers/shared/clearAndSeed/getUploadDirectories.ts`, `__helpers/shared/clearAndSeed/seed.ts`, `__helpers/shared/getTestSuiteDir.ts`, 177 other files |
+| `node:path` | the most used functions are in `cargohold::js`, others are listed as left to do | `__helpers/shared/clearAndSeed/getUploadDirectories.ts`, `__helpers/shared/clearAndSeed/seed.ts`, `__helpers/shared/getTestSuiteDir.ts`, 177 other files |
 | `node:url` | part of Node, use Rust's standard library | `_community/config.ts`, `a11y/config.ts`, `access-control/getConfig.ts`, 171 other files |
 | `nodemailer` | `cargohold::smtp_email` sends the emails | `email-nodemailer/config.ts` |
 | `qs-esm` | look for a crate, or write the part you need | `__helpers/shared/clearAndSeed/reInitEndpoint.ts`, `__helpers/shared/clearAndSeed/reInitializeDB.ts`, `field-error-states/collections/PrevValue/index.ts` |

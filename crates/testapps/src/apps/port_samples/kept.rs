@@ -111,8 +111,8 @@ fn read(cache: &mut Map, key: Option<&Value>) -> Option<Value> {
 }
 
 pub fn kept_before_change(mut args: BeforeChangeArgs) -> Option<Document> {
-    let mut count = memory::lock_count();
     let mut calls = lock_calls();
+    let mut count = memory::lock_count();
     *calls = Some(add(&*calls, 1));
     args.data.assign("calls", &*calls);
     args.data.assign("number", memory::next_number(&mut count));

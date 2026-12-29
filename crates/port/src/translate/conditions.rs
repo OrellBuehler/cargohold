@@ -151,6 +151,7 @@ impl Condition {
         match (self.as_constant(), other.as_constant()) {
             (Some(false), _) => other,
             (Some(true), _) | (_, Some(false)) => self,
+            _ if self.code == other.code && self.code.ends_with(".is_none()") => self,
             _ => Self {
                 code: format!("{} || {}", self.at(Level::Or), other.at(Level::And)),
                 opposite: None,
@@ -178,6 +179,14 @@ impl Condition {
 
 impl<'a> Translator<'_, 'a> {
     pub fn condition(&mut self, expression: &Expression<'a>) -> Result<Condition> {
+        if self.is_gap(expression) {
+            return Ok(Condition::new("unknown"));
+        }
+        let condition = self.condition_of(expression);
+        condition.map_err(|stop| self.placed(stop, expression))
+    }
+
+    fn condition_of(&mut self, expression: &Expression<'a>) -> Result<Condition> {
         match expression.get_inner_expression() {
             Expression::UnaryExpression(unary) if unary.operator == UnaryOperator::LogicalNot => {
                 Ok(self.condition(&unary.argument)?.negate())
@@ -279,7 +288,10 @@ impl<'a> Translator<'_, 'a> {
             Kind::Optional
             | Kind::Failure
             | Kind::Flag
+            | Kind::MaybeDrizzle
+            | Kind::MaybeLink
             | Kind::MaybeResponse
+            | Kind::MaybeSql
             | Kind::SchemaError
             | Kind::Upload
             | Kind::Localization
@@ -292,10 +304,12 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Context
             | Kind::Cookies
             | Kind::Data
+            | Kind::Database
             | Kind::Date
             | Kind::DateFormat
             | Kind::Document
             | Kind::Documents
+            | Kind::Drizzle
             | Kind::Enumeration(_, false)
             | Kind::Environment
             | Kind::Collator
@@ -324,7 +338,10 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Response
             | Kind::ResponseHeaders
             | Kind::Schema
+            | Kind::Sessions
             | Kind::Set
+            | Kind::Sql
+            | Kind::SqlParts
             | Kind::Stripe
             | Kind::Tasks
             | Kind::Translate => Condition::constant(true),
@@ -384,6 +401,19 @@ impl<'a> Translator<'_, 'a> {
                         match key == constant_code(&object.constant) {
                             true => existence(&format!("{}.response", object.code), true),
                             false => Condition::new(format!("{}.value.has({key})", object.code)),
+                        }
+                    }
+                    Kind::Error | Kind::Failure | Kind::SchemaError => {
+                        let Expression::StringLiteral(key) = binary.left.get_inner_expression()
+                        else {
+                            return stop(format!("uses {}", self.snippet(binary)));
+                        };
+                        match key.value.as_str().unwrap_or_default() {
+                            "message" | "stack" => self.truthy(&object)?,
+                            key => {
+                                let part = self.member(&object, key)?;
+                                self.same(&part, &Term::undefined(), false)?.negate()
+                            }
                         }
                     }
                     Kind::Fields(OPERATION_RESULT) if self.key(&binary.left)? == "\"docs\"" => {
@@ -495,7 +525,9 @@ impl<'a> Translator<'_, 'a> {
             (Kind::Bool, _) => Condition::constant(name == "boolean"),
             (Kind::Text, _) => Condition::constant(name == "string"),
             (Kind::Function(_), _) => Condition::constant(name == "function"),
-            (Kind::Object | Kind::Document, _) => Condition::constant(name == "object"),
+            (Kind::Object | Kind::Document | Kind::Error, _) => {
+                Condition::constant(name == "object")
+            }
             (Kind::Access, "boolean" | "object") => {
                 let test = format!("matches!({code}, Access::Where(_))");
                 match name {
@@ -503,8 +535,11 @@ impl<'a> Translator<'_, 'a> {
                     _ => Condition::new(test).negate(),
                 }
             }
-            (Kind::Optional, "undefined") => existence(code, false),
-            (Kind::Optional, "object") => existence(code, true),
+            (Kind::Failure | Kind::Optional | Kind::SchemaError, "undefined") => {
+                existence(code, false)
+            }
+            (Kind::Failure | Kind::Optional | Kind::SchemaError, "object") => existence(code, true),
+            (Kind::Failure | Kind::SchemaError, _) => Condition::constant(false),
             (Kind::Json | Kind::Owned | Kind::Item | Kind::Scalar, "undefined") => {
                 Condition::new(format!("{code}.is_undefined()"))
             }
@@ -548,7 +583,10 @@ impl<'a> Translator<'_, 'a> {
                 | Kind::Failure
                 | Kind::Flag
                 | Kind::Localization
+                | Kind::MaybeDrizzle
+                | Kind::MaybeLink
                 | Kind::MaybeResponse
+                | Kind::MaybeSql
                 | Kind::SchemaError
                 | Kind::Upload
                 | Kind::Enumeration(_, true) => missing(),
@@ -597,9 +635,13 @@ impl<'a> Translator<'_, 'a> {
                 true => Condition::new(code),
                 false => Condition::new(code).negate(),
             }),
+            (Kind::Bool, Kind::Constant, _) => Ok(Condition::constant(false)),
             _ => {
                 let right = self.by_reference(right)?;
-                let left = self.reference(left)?;
+                let left = match left.code.starts_with('!') {
+                    true => format!("({})", left.code),
+                    false => self.reference(left)?,
+                };
                 Ok(Condition::new(format!("{left}.is({right})")))
             }
         }

@@ -3,7 +3,7 @@ use std::fs;
 use oxc::allocator::Allocator;
 use serde_json::{Value, json};
 
-use super::{replaced, translate};
+use super::{blockers, replaced, translate};
 use crate::{
     graph::{Graph, Node, NodeKind},
     literals,
@@ -19,7 +19,7 @@ use crate::{
     },
 };
 
-fn port(signature: &Signature, source: &str) -> Result<(String, String), String> {
+fn port(signature: &Signature, source: &str) -> Result<(String, String), Vec<String>> {
     let folder = std::env::temp_dir().join(format!(
         "cargohold-translate-{}-{:?}",
         std::process::id(),
@@ -92,7 +92,13 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
         .iter()
         .position(|(_, name)| name == "rule")
         .unwrap();
-    translate(&project, &graph, &graph.nodes[rule], signature, false, None).map(|function| {
+    let node = &graph.nodes[rule];
+    let translated = translate(&project, &graph, node, signature, false, None);
+    let translated = translated.map_err(|reason| {
+        let all = blockers(&project, &graph, node, signature, false, None, reason);
+        all.iter().map(ToString::to_string).collect()
+    });
+    translated.map(|function| {
         let mut body = String::new();
         for helper in &function.helpers {
             let is_async = if helper.is_async { "async " } else { "" };
@@ -120,8 +126,12 @@ fn body(signature: &Signature, source: &str) -> String {
     port(signature, source).unwrap().1
 }
 
-fn reason(signature: &Signature, source: &str) -> String {
+fn reasons(signature: &Signature, source: &str) -> Vec<String> {
     port(signature, source).unwrap_err()
+}
+
+fn reason(signature: &Signature, source: &str) -> String {
+    reasons(signature, source).swap_remove(0)
 }
 
 #[test]
@@ -653,9 +663,9 @@ fn the_cache_of_next_is_left_to_the_site() {
                 return new Response('done')
             }"
         ),
-        "async fn clear(path: Option<&Value>, req_2: &Req) -> Result<()> {\n\
-         req_2.cms.find(Find::new(\"pages\").req(req_2)).await?;\n\
-         revalidate_path_as(req_2, path, \"layout\");\n\
+        "async fn clear(path: Option<&Value>, req: &Req) -> Result<()> {\n\
+         req.cms.find(Find::new(\"pages\").req(req)).await?;\n\
+         revalidate_path_as(req, path, \"layout\");\n\
          Ok(())\n\
          }\n\
          fn forget(tag: Option<&Value>) {\n\
@@ -881,9 +891,6 @@ fn hooks_before_an_operation_change_its_data_and_file() {
          let data = Document::new().with_all(args.args.data_ref()).with(\"isNew\", true);\n\
          Some(args.args.with_data_of(data))"
     );
-    let change = "const rule = ({ args }) => { args.where = {}; return args }";
-    let reason = port(&BEFORE_OPERATION, change).unwrap_err();
-    assert_eq!(reason, "sets a property of `args`");
 }
 
 #[test]
@@ -2601,7 +2608,7 @@ fn helpers_can_give_a_response() {
             return docs[0]
         }
         const rule = async (req) => {";
-    let start = "fn guard(req_2: &Req) -> Result<Option<Response>> {";
+    let start = "fn guard(req: &Req) -> Result<Option<Response>> {";
     let given = body(
         &ENDPOINT,
         &format!(
@@ -2623,7 +2630,7 @@ fn helpers_can_give_a_response() {
         ),
     );
     assert!(
-        given.contains("fn parsed(req_2: &Req) -> Result<Answer> {"),
+        given.contains("fn parsed(req: &Req) -> Result<Answer> {"),
         "{given}"
     );
     assert!(
@@ -2645,5 +2652,135 @@ fn helpers_can_give_a_response() {
              json_response(StatusCode::OK, &post.value.prop(\"title\"))"
         ),
         "{given}"
+    );
+}
+
+#[test]
+fn every_blocker_of_a_function_is_named() {
+    let given = reasons(
+        &ENDPOINT,
+        "import { track, connect } from 'somewhere'
+        const total = (list) => {
+            debugger
+            return list.reduce((sum, item) => sum + track(item), 0)
+        }
+        const rule = async (req) => {
+            const connection = await connect(req.query.id)
+            const rows = await connection.load('posts')
+            const names = req.query.names.map((name) => name.trim())
+            if (names.length === 0) {
+                eval(names[0])
+                return Response.json({ sum: total(rows) })
+            }
+            for (const row of rows) row.send()
+            return Response.json({ names, at: performance.mark('x') })
+        }",
+    );
+    assert_eq!(
+        given,
+        [
+            "calls `eval`",
+            "calls `total`, which uses `debugger`",
+            "waits for `connect(req.query.id)`",
+            "calls `total`, which calls `track`",
+            "calls `performance.mark`",
+        ]
+    );
+}
+
+#[test]
+fn hooks_before_an_operation_change_its_arguments() {
+    let body =
+        |code: &str| port(&BEFORE_OPERATION, &format!("const rule = {code}")).map(|(_, body)| body);
+    assert_eq!(
+        body(
+            "({ args, operation }) => {
+                if (operation === 'read') {
+                    args.where = { and: [args.where ?? {}, { hidden: { equals: false } }] }
+                }
+                if (args.draft !== true) args.draft = true
+                args.limit ??= 10
+                delete args.where.old
+                return args
+            }"
+        )
+        .unwrap(),
+        "if args.operation == HookOperation::Read {\n\
+         let value = Some(Value::from(Document::new().with(\"and\", json!([\
+         args.args.arg(\"where\").defined_or(json!({})), \
+         { \"hidden\": { \"equals\": false } }]))));\n\
+         args.args.set_arg(\"where\", value)?;\n}\n\
+         if !args.args.arg(\"draft\").is(true) {\n\
+         args.args.set_arg(\"draft\", true)?;\n}\n\
+         let value = args.args.arg(\"limit\").defined_or(10);\n\
+         args.args.set_arg(\"limit\", value)?;\n\
+         args.args.set_arg_at(&[\"where\", \"old\"], None::<Value>)?;\n\
+         Ok(Some(args.args))"
+    );
+    assert_eq!(
+        body("({ args }) => ({ ...args, where: { ...args.where, a: { equals: 1 } }, depth: 0 })")
+            .unwrap(),
+        "let value = Some(Value::from(Document::new().with_all(args.args.arg(\"where\"))\
+         .with(\"a\", json!({ \"equals\": 1 }))));\n\
+         Ok(Some(args.args.with_arg(\"where\", value)?.with_arg(\"depth\", 0)?))"
+    );
+    assert_eq!(
+        body(
+            "({ args, req }) => {
+                const old = args.where
+                args.where = {}
+                req.context.old = old
+            }"
+        )
+        .unwrap(),
+        "let old = args.args.arg(\"where\");\n\
+         args.args.set_arg(\"where\", json!({}))?;\n\
+         args.req.context.assign(\"old\", &old);\n\
+         Ok(Some(args.args))"
+    );
+    assert_eq!(
+        body("({ args }) => { args.collection = 'other'; return args }").unwrap_err(),
+        ["sets \"collection\" of the arguments of an operation"]
+    );
+}
+
+#[test]
+fn values_kept_before_a_change_inside_of_them_stay_by_hand() {
+    let reasons = |code: &str| port(&BEFORE_OPERATION, code).unwrap_err();
+    for code in [
+        "const rule = ({ args, req }) => {
+            const old = args.where
+            args.where.title = {}
+            req.context.old = old
+        }",
+        "const rule = ({ req }) => {
+            const old = req.context.list
+            req.context.list.push(1)
+            req.context.old = old
+        }",
+    ] {
+        assert_eq!(reasons(code)[0], "reads `old` after it changed");
+    }
+}
+
+#[test]
+fn the_context_of_a_request_is_read_by_computed_names() {
+    assert_eq!(
+        port(
+            &BEFORE_OPERATION,
+            "const rule = ({ args, req }) => {
+                const key = `seen:${args.id}`
+                if (req.context[key]) delete req.context[key]
+                else req.context[key] = { at: req.context[args.id]?.at }
+                req.context.seen[key] = true
+            }"
+        )
+        .unwrap()
+        .1,
+        "let key = format!(\"seen:{}\", args.args.id_ref().to_text());\n\
+         if args.req.context.get(&key).is_truthy() {\nargs.req.context.remove(&key);\n} else {\n\
+         args.req.context.assign(&key, Document::new().with(\"at\", \
+         args.req.context.get(&args.args.id_ref().to_text()).prop(\"at\")));\n}\n\
+         args.req.context.assign_at(&[\"seen\", &key], true);\nNone"
     );
 }

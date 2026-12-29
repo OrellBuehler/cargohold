@@ -1,7 +1,9 @@
-use cargohold_contracts::{Error, FieldError, Result, Validity};
+use std::{borrow::Borrow, error::Error as StdError, fmt};
+
+use cargohold_contracts::{Document, Error, FieldError, Result, Validity, Value};
 use http::StatusCode;
 
-use crate::{Js, Prop, View};
+use crate::{Assign, Js, Prop, View};
 
 const PLAIN: &[&str] = &[
     "Error",
@@ -34,11 +36,79 @@ pub fn field_errors(errors: impl Js) -> Vec<FieldError> {
         .collect()
 }
 
+#[derive(Debug)]
+struct Parts(Value);
+
+impl fmt::Display for Parts {
+    fn fmt(&self, _: &mut fmt::Formatter<'_>) -> fmt::Result {
+        Ok(())
+    }
+}
+
+impl StdError for Parts {}
+
+pub trait WithParts {
+    fn with_parts(self, parts: Value) -> Self;
+}
+
+impl WithParts for Error {
+    fn with_parts(mut self, parts: Value) -> Self {
+        self.source = Some(Box::new(Parts(parts)));
+        self
+    }
+}
+
+pub trait ErrorPart {
+    fn error(&self) -> Option<&Error>;
+
+    fn part(&self, name: &str) -> Option<Value>;
+}
+
+impl ErrorPart for Error {
+    fn error(&self) -> Option<&Error> {
+        Some(self)
+    }
+
+    fn part(&self, name: &str) -> Option<Value> {
+        if let Some(cause) = self.database_error() {
+            return (name == "cause").then(|| {
+                Document::new()
+                    .with("code", &cause.code)
+                    .with("constraint", &cause.constraint)
+                    .with("detail", &cause.detail)
+                    .with("message", &cause.message)
+                    .with("name", "error")
+                    .with("table", &cause.table)
+                    .into()
+            });
+        }
+        let source = self.source.as_ref()?;
+        let Parts(parts) = source.downcast_ref()?;
+        parts.get(name).filter(|part| !part.is_null()).cloned()
+    }
+}
+
+impl<E: Borrow<Error>> ErrorPart for Option<E> {
+    fn error(&self) -> Option<&Error> {
+        self.as_ref().map(Borrow::borrow)
+    }
+
+    fn part(&self, name: &str) -> Option<Value> {
+        self.error()?.part(name)
+    }
+}
+
 pub trait Class {
     fn is_api_error(&self, others: &[&str]) -> bool;
+
+    fn is_made_by(&self, class: &str) -> bool;
 }
 
 impl Class for Error {
+    fn is_made_by(&self, class: &str) -> bool {
+        self.part("class").is(class)
+    }
+
     fn is_api_error(&self, others: &[&str]) -> bool {
         !PLAIN.iter().chain(others).any(|own| self.is(own))
     }

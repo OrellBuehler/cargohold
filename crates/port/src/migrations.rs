@@ -440,6 +440,7 @@ pub fn write_migrations(migrations: &Migrations, folder: &Path) -> Result<Writte
             location: location.clone(),
             reason: "needs to be written by hand",
             detail: None,
+            blockers: Vec::new(),
             file: format!("{}/{}", migrations.module.join("/"), migration.name),
         }));
         let snapshot = folder.join(format!("{}.json", migration.name));

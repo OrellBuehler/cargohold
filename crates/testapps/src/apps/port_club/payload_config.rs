@@ -10,6 +10,7 @@ use cargohold::{
 
 use crate::apps::port_club::{
     collections,
+    collections::shop,
     endpoints::{feeds, members},
     jobs,
 };
@@ -22,6 +23,9 @@ pub fn config(config: Config) -> Config {
         .collection(collections::events())
         .collection(collections::news())
         .collection(collections::audit_log())
+        .collection(shop::goods())
+        .collection(shop::numbers_collection())
+        .collection(shop::orders())
         .cookie_prefix("club")
         .db(postgres(env::var("DATABASE_URL").unwrap_or_default()))
         .editor(lexical())

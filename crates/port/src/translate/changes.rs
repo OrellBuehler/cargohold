@@ -95,6 +95,7 @@ impl Target {
     pub fn call(&self, method: &str, arguments: &str) -> Option<String> {
         let (own, path) = match self {
             Self::Entry(entry, path) => (format!("{}.get_mut({})", entry.map, entry.key), path),
+            Self::Property(object, _) if matches!(object.kind, Kind::Fields(_)) => return None,
             Self::Property(object, path) => (changeable(&object.code), path),
             Self::Variable(name) => return Some(format!("{name}.{method}({arguments})")),
             Self::Field(..) => return None,
@@ -337,6 +338,12 @@ impl<'a> Translator<'_, 'a> {
         let symbol = identifier.symbol_id();
         let scoping = self.project.files[self.file].semantic.scoping();
         let is_reassigned = scoping.symbol_is_mutated(symbol);
+        if self.project.uses_sql
+            && let Some(init) = init
+            && self.declare_sql_parts(identifier, init, lines)?
+        {
+            return Ok(());
+        }
         let mut term = match init {
             Some(init) => self.value(init)?,
             None => Term::undefined(),
@@ -382,6 +389,17 @@ impl<'a> Translator<'_, 'a> {
             lines.push(match is_optional {
                 true => format!("let {name}: Option<Response> = {value};"),
                 false => format!("let {name}: Response = {value};"),
+            });
+            self.locals.insert(symbol, Local::Term(place));
+            return Ok(());
+        }
+        if is_reassigned && let Some(kind) = self.holds_link(symbol, &term) {
+            let name = self.name(identifier.name.as_str());
+            let place = Term::place(&*name, kind);
+            let value = self.kept_link(&place, &term)?;
+            lines.push(match kind {
+                Kind::MaybeLink => format!("let {name}: Option<Url> = {value};"),
+                _ => format!("let {name} = {value};"),
             });
             self.locals.insert(symbol, Local::Term(place));
             return Ok(());
@@ -981,11 +999,15 @@ impl<'a> Translator<'_, 'a> {
             Target::Variable(name) => return name.clone(),
         };
         if let (Target::Property(object, _), [first, rest @ ..]) = (target, path.as_slice())
-            && object.kind == Kind::Context
+            && let Some(method) = match object.kind {
+                Kind::Context => Some("get"),
+                Kind::Fields(_) => Some("arg"),
+                _ => None,
+            }
         {
             return rest
                 .iter()
-                .fold(format!("{root}.get({first})"), |code, key| {
+                .fold(format!("{root}.{method}({first})"), |code, key| {
                     format!("{code}.prop({key})")
                 });
         }
@@ -1007,6 +1029,8 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn changed_target(&mut self, target: &Target) -> Result<()> {
+        let place = self.place_of(target);
+        self.forget_copies(&format!("{place}."));
         match target {
             Target::Entry(entry, _) => {
                 self.changed.insert(entry.map.clone());
@@ -1205,6 +1229,10 @@ impl<'a> Translator<'_, 'a> {
                 return Ok(format!("{}.{method}({key});", object.code));
             }
         }
+        if matches!(&target, Target::Property(object, _) if matches!(object.kind, Kind::Fields(_)))
+        {
+            return self.set(target, Term::new("None::<Value>", Kind::Owned));
+        }
         self.changed_target(&target)?;
         self.forget(&place, path.last().map_or("a value", String::as_str));
         match target.call("assign", "None::<Value>") {
@@ -1374,6 +1402,15 @@ impl<'a> Translator<'_, 'a> {
                     }
                     let value = self.value(right)?;
                     let value = self.kept_response(&own, &value)?;
+                    self.changed.insert(own.code.clone());
+                    return Ok(format!("{} = {value};", own.code));
+                }
+                if matches!(own.kind, Kind::Link | Kind::MaybeLink) {
+                    if assignment.operator != AssignmentOperator::Assign {
+                        return stop("changes an address in an unusual way");
+                    }
+                    let value = self.value(right)?;
+                    let value = self.kept_link(&own, &value)?;
                     self.changed.insert(own.code.clone());
                     return Ok(format!("{} = {value};", own.code));
                 }
@@ -1554,6 +1591,7 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn set(&mut self, target: Target, value: Term) -> Result<String> {
+        let place = self.place_of(&target);
         let (object, path) = match target {
             Target::Variable(name) => {
                 if !self.variables.contains(&name) {
@@ -1564,7 +1602,8 @@ impl<'a> Translator<'_, 'a> {
                 for local in self.locals.values_mut() {
                     if matches!(local, Local::Term(term) if term.code != name && mentions(&term.code, &name))
                     {
-                        *local = Local::Unavailable(format!("reads `{name}` after it changed"));
+                        *local =
+                            Local::Unavailable(format!("reads `{name}` after it changed").into());
                     }
                 }
                 let code = bare(&code);
@@ -1590,10 +1629,19 @@ impl<'a> Translator<'_, 'a> {
         if object.kind != Kind::Context {
             self.change(&root)?;
         }
-        let place = path
-            .iter()
-            .fold(root.clone(), |code, key| format!("{code}.prop({key})"));
         self.forget(&place, path.last().map_or("a value", String::as_str));
+        self.forget_copies(&place);
+        if let Kind::Fields(_) = object.kind {
+            self.must_throw()?;
+            let (first, value) = self.apart(&value, &root)?;
+            return Ok(match path.as_slice() {
+                [key] => format!("{first}{root}.set_arg({key}, {value})?;"),
+                path => format!(
+                    "{first}{root}.set_arg_at(&[{}], {value})?;",
+                    path.join(", ")
+                ),
+            });
+        }
         let own = changeable(&root);
         let assign = |value: &str| match path.as_slice() {
             [key] => format!("{own}.assign({key}, {value});"),
@@ -1686,10 +1734,19 @@ impl<'a> Translator<'_, 'a> {
         Ok(())
     }
 
+    fn forget_copies(&mut self, place: &str) {
+        let copies = self.origins.iter();
+        let copies = copies.filter(|(_, code)| place.starts_with(&format!("{code}.")));
+        let copies: Vec<_> = copies.map(|(name, _)| name.clone()).collect();
+        for name in copies {
+            self.forget(&name, &format!("`{name}`"));
+        }
+    }
+
     pub fn forget(&mut self, code: &str, key: &str) {
         for local in self.locals.values_mut() {
             if matches!(local, Local::Term(term) if term.code.contains(code)) {
-                *local = Local::Unavailable(format!("reads {key} after it changed"));
+                *local = Local::Unavailable(format!("reads {key} after it changed").into());
             }
         }
     }

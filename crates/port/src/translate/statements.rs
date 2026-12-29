@@ -9,13 +9,14 @@ use oxc::{
 use serde_json::Value;
 
 use super::{
-    Body, Kind, Local, Output, Part, Result, Stop, Term, Translator,
+    Body, Kind, Local, MAYBE_PARAMS, Output, Part, Result, Stop, Term, Translator,
     blocks::statements,
     callbacks::only_expressions,
     ends, inside, is_whole,
     loops::CONTINUE_EACH,
     mentions,
     operations::FILE_PART,
+    packages::Package,
     part, source_of,
     states::has_state,
     stop,
@@ -42,7 +43,11 @@ impl<'a> Translator<'_, 'a> {
         let mut lines = Vec::new();
         self.declare_functions(statements);
         let end = tail;
+        let mut is_done = false;
         for (at, statement) in statements.iter().enumerate() {
+            if std::mem::take(&mut is_done) {
+                continue;
+            }
             let is_last = at + 1 == statements.len();
             let tail = end.filter(|_| is_last);
             match statement {
@@ -94,6 +99,10 @@ impl<'a> Translator<'_, 'a> {
                         lines.push(code);
                         continue;
                     }
+                    if let Some(code) = self.without_nothing(statement, output)? {
+                        lines.push(code);
+                        continue;
+                    }
                     let test = self.condition(&statement.test)?;
                     let yes = branch(&statement.consequent);
                     let no = statement.alternate.as_ref().map(branch);
@@ -142,8 +151,14 @@ impl<'a> Translator<'_, 'a> {
                     }
                 }
                 Statement::VariableDeclaration(declaration) => {
-                    if !self.is_like_let(declaration) {
-                        return stop("uses `var`");
+                    if !self.is_like_let(declaration) && !self.is_gap_at(declaration.span) {
+                        return Err(Stop::Reason(self.at("uses `var`", declaration.span)));
+                    }
+                    let next = statements.get(at + 1);
+                    if let Some(code) = self.tried_link(declaration, next, output)? {
+                        lines.push(code);
+                        is_done = true;
+                        continue;
                     }
                     for declarator in &declaration.declarations {
                         if let BindingPattern::BindingIdentifier(identifier) = &declarator.id {
@@ -266,8 +281,10 @@ impl<'a> Translator<'_, 'a> {
                         return Ok(lines.join("\n"));
                     }
                 }
+                other if self.is_gap_at(other.span()) => {}
                 other => {
-                    return stop(format!("uses {}", self.snippet(other)));
+                    let reason = format!("uses {}", self.snippet(other));
+                    return Err(Stop::Reason(self.at(reason, other.span())));
                 }
             }
         }
@@ -411,6 +428,9 @@ impl<'a> Translator<'_, 'a> {
         if is_copy {
             self.copies.insert(name.clone());
         }
+        if term.code.contains(".context.get(") || term.code.starts_with("args.args.arg(") {
+            self.origins.push((name.clone(), term.code.clone()));
+        }
         lines.push(format!("let {name} = {};", bare(&code)));
         match kind {
             Kind::Bool => boolean(name),
@@ -424,6 +444,14 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn effect(&mut self, expression: &Expression<'a>) -> Result<Option<String>> {
+        if self.is_gap(expression) {
+            return Ok(None);
+        }
+        let effect = self.effect_of(expression);
+        effect.map_err(|stop| self.placed(stop, expression))
+    }
+
+    fn effect_of(&mut self, expression: &Expression<'a>) -> Result<Option<String>> {
         match expression.get_inner_expression() {
             Expression::AssignmentExpression(assignment) => self.assignment(assignment).map(Some),
             Expression::UpdateExpression(update) => {
@@ -487,6 +515,9 @@ impl<'a> Translator<'_, 'a> {
             && let Some(first) = Self::first_argument(call)
         {
             return self.all_effects(first).map(Some);
+        }
+        if matches!(self.package_of(&call.callee), Some((Package::Sentry, _))) {
+            return self.call_effect(call);
         }
         if self.package_function(&call.callee).as_deref() == Some("addDataAndFileToRequest")
             && let Some(first) = Self::first_argument(call)
@@ -588,7 +619,7 @@ impl<'a> Translator<'_, 'a> {
             }
             body => inner.quiet_steps(body),
         };
-        if matches!(&code, Err(Stop::Reason(reason)) if reason == "returns early") {
+        if matches!(&code, Err(Stop::Reason(reason)) if reason.is("returns early")) {
             let term = self.own_steps(call, source.gives())?;
             return Ok(Some(format!("{};", term.code)));
         }
@@ -627,6 +658,19 @@ impl<'a> Translator<'_, 'a> {
                 None => stop("ends the program with a computed code"),
             };
         }
+        if self.is_global_member(&call.callee) && self.snippet(&call.callee) == "`JSON.parse`"
+            || self.is_global(&call.callee) && self.snippet(&call.callee).starts_with("`decodeURI")
+        {
+            return Ok(Some(format!("{};", self.call(call)?.code)));
+        }
+        if matches!(self.package_of(&call.callee), Some((Package::Sentry, _)))
+            && let Some(term) = self.package_call(call)?
+        {
+            return Ok(Some(match term.kind {
+                Kind::Constant => String::new(),
+                _ => format!("{};", term.code),
+            }));
+        }
         if let Some(code) = self.for_each(call)? {
             return Ok(Some(code));
         }
@@ -637,6 +681,9 @@ impl<'a> Translator<'_, 'a> {
             self.package_function(&call.callee).as_deref()
         {
             return self.revalidate(name, call).map(Some);
+        }
+        if let Some(code) = self.sql_push(call)? {
+            return Ok(Some(code));
         }
         if let Some(Part::Static(callee)) = part(&call.callee)
             && callee.property.name == "push"
@@ -754,6 +801,9 @@ impl<'a> Translator<'_, 'a> {
             Ok(term) if matches!(term.kind, Kind::LinkParams | Kind::Params) => term,
             _ => return Ok(None),
         };
+        if params.code.ends_with(MAYBE_PARAMS) {
+            return stop("changes an address that can be missing");
+        }
         let end = match params.kind == Kind::LinkParams || method == "append" {
             true => "_param",
             false => "",

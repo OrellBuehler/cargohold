@@ -1,10 +1,11 @@
 use std::{
+    io::{self, ErrorKind},
     sync::{Arc, LazyLock},
     time::Duration,
 };
 
 use bytes::Bytes;
-use cargohold_contracts::{Error, Result, Value, fetch_span, record_error};
+use cargohold_contracts::{Error, Result, Value, fetch_span, json, record_error};
 use http::{
     HeaderMap, HeaderValue, Method, Request, Uri,
     header::{
@@ -24,7 +25,7 @@ use tokio_rustls::TlsConnector;
 use tracing::Instrument;
 use url::Url;
 
-use crate::{Header, Js, SearchParams, syntax::json_of};
+use crate::{Header, Js, SearchParams, WithParts, syntax::json_of};
 
 const ANSWER_LIMIT: usize = 64 * 1024 * 1024;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -128,13 +129,26 @@ impl Fetched {
 
 pub async fn fetch(request: Fetch) -> Result<Fetched> {
     match timeout(request.timeout, follow(request)).await {
-        Ok(fetched) => fetched.map_err(|cause| failed(&cause.message)),
-        Err(_) => Err(failed("the server did not answer in time")),
+        Ok(fetched) => fetched.map_err(|cause| failed(&cause)),
+        Err(_) => Err(failed(&Error::internal(
+            "the server did not answer in time",
+        ))),
     }
 }
 
-fn failed(cause: &str) -> Error {
-    Error::internal(format!("fetch failed: {cause}")).with_name("TypeError")
+fn failed(cause: &Error) -> Error {
+    let message = &cause.message;
+    let io = cause.source.as_ref().and_then(|own| own.downcast_ref());
+    let code = match io.map(io::Error::kind) {
+        Some(ErrorKind::ConnectionRefused) => "ECONNREFUSED",
+        Some(ErrorKind::ConnectionReset) => "ECONNRESET",
+        Some(ErrorKind::TimedOut) => "ETIMEDOUT",
+        _ if message.contains("failed to lookup address") => "ENOTFOUND",
+        _ => "UND_ERR",
+    };
+    Error::internal(format!("fetch failed: {message}"))
+        .with_name("TypeError")
+        .with_parts(json!({ "cause": { "code": code, "message": message } }))
 }
 
 async fn follow(request: Fetch) -> Result<Fetched> {

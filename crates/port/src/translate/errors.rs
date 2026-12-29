@@ -9,8 +9,8 @@ use oxc::syntax::operator::{AssignmentOperator, LogicalOperator};
 use serde_json::Value;
 
 use super::{
-    Body, Kind, Local, Result, Term, Translator, calls::MAX_DEPTH, snake, source_of, stop,
-    values::Property,
+    Body, ERROR_PARTS, Kind, Local, Result, Term, Translator, calls::MAX_DEPTH, snake, source_of,
+    stop, values::Property,
 };
 use crate::{
     json,
@@ -19,12 +19,14 @@ use crate::{
 };
 
 struct Thrown {
+    class: Option<String>,
     name: String,
     message: Term,
     status: Term,
     data: Term,
     is_public: Term,
     is_operational: bool,
+    others: Vec<(String, Term)>,
 }
 
 impl Thrown {
@@ -39,6 +41,10 @@ impl Thrown {
                 }
             }
             "status" => self.status = term,
+            _ if ERROR_PARTS.contains(&key) => {
+                self.others.retain(|(own, _)| own != key);
+                self.others.push((key.into(), term));
+            }
             _ => {}
         }
     }
@@ -46,6 +52,14 @@ impl Thrown {
 
 impl<'a> Translator<'_, 'a> {
     pub fn error(&mut self, expression: &Expression<'a>) -> Result<String> {
+        if self.is_gap(expression) {
+            return Ok("unknown".into());
+        }
+        let error = self.error_of(expression);
+        error.map_err(|stop| self.placed(stop, expression))
+    }
+
+    fn error_of(&mut self, expression: &Expression<'a>) -> Result<String> {
         if let Expression::Identifier(_) = expression.get_inner_expression() {
             let term = self.value(expression)?;
             return match term.kind {
@@ -123,7 +137,9 @@ impl<'a> Translator<'_, 'a> {
                 .symbol_declaration(symbol)
                 .kind()
         {
-            return self.custom_error(file, class, given);
+            let mut thrown = self.custom_error(file, class, given)?;
+            thrown.class = class.id.as_ref().map(|id| id.name.to_string());
+            return Ok(thrown);
         }
         let name = match &resolved {
             Some(Resolved::Package(_, name)) => name,
@@ -133,12 +149,14 @@ impl<'a> Translator<'_, 'a> {
         let mut next = || given.next().unwrap_or_else(Term::undefined);
         match name {
             "Error" | "RangeError" | "SyntaxError" | "TypeError" => Ok(Thrown {
+                class: None,
                 name: name.into(),
                 message: next(),
                 status: Term::undefined(),
                 data: Term::undefined(),
                 is_public: Term::undefined(),
                 is_operational: false,
+                others: Vec::new(),
             }),
             "APIError" => {
                 let (message, status, data) = (next(), next(), next());
@@ -149,12 +167,14 @@ impl<'a> Translator<'_, 'a> {
                     (term, ..) => term,
                 };
                 Ok(Thrown {
+                    class: None,
                     name: name.into(),
                     message,
                     status,
                     data,
                     is_public,
                     is_operational: true,
+                    others: Vec::new(),
                 })
             }
             _ => stop(format!("throws `{name}`")),
@@ -264,7 +284,9 @@ impl<'a> Translator<'_, 'a> {
         key: &str,
         value: &Expression<'a>,
     ) -> Result<()> {
-        if !matches!(key, "data" | "isPublic" | "message" | "name" | "status") {
+        if !matches!(key, "data" | "isPublic" | "message" | "name" | "status")
+            && !ERROR_PARTS.contains(&key)
+        {
             return Ok(());
         }
         let is_own_name = matches!(
@@ -334,7 +356,31 @@ impl<'a> Translator<'_, 'a> {
             (Kind::Constant | Kind::Undefined, _) => {}
             _ => return stop("computes if an error is public"),
         }
+        let class = self.unnamed(&thrown);
+        if class.is_some() || !thrown.others.is_empty() {
+            let mut parts = Vec::new();
+            parts.extend(class.map(|class| format!("\"class\": {}", quote(&class))));
+            for (key, term) in &thrown.others {
+                if term.kind == Kind::Undefined {
+                    continue;
+                }
+                parts.push(format!("{}: {}", quote(key), self.json(term, false)?));
+            }
+            code.push_str(&format!(".with_parts(json!({{ {} }}))", parts.join(", ")));
+        }
         Ok(code)
+    }
+
+    fn unnamed(&self, thrown: &Thrown) -> Option<String> {
+        if !matches!(thrown.name.as_str(), "APIError" | "Error") {
+            return None;
+        }
+        let class = thrown.class.as_ref()?;
+        let test = format!("instanceof {class}");
+        let mut files = self.project.files.iter();
+        files
+            .any(|file| file.source.contains(&test))
+            .then(|| class.clone())
     }
 
     pub fn is_error(&mut self, error: &Term, class: &Expression<'a>) -> Result<Option<String>> {
@@ -378,8 +424,11 @@ impl<'a> Translator<'_, 'a> {
             }
             Resolved::Local(..) if !self.is_extended(&own) => {
                 let thrown = self.thrown(class, Vec::new())?;
-                let is_own = !matches!(thrown.name.as_str(), "APIError" | "Error");
-                is_own.then_some(thrown.name)
+                if let Some(class) = self.unnamed(&thrown) {
+                    let class = quote(&class);
+                    return Ok(Some(format!("{}.is_made_by({class})", error.code)));
+                }
+                Some(thrown.name)
             }
             _ => None,
         };

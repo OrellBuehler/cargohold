@@ -32,6 +32,10 @@ pub fn time_of(date: impl Js) -> f64 {
     clip(time)
 }
 
+pub fn date_parse(text: impl Js) -> f64 {
+    time_of(text.to_text())
+}
+
 pub fn iso_date(time: f64) -> Option<String> {
     (time.abs() <= LAST).then(|| js_date_string(time as i64))
 }

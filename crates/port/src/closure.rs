@@ -11,6 +11,7 @@ use crate::{
     project::{FileId, Project, Resolved, SiteId},
     rust::{json, quote},
     shapes::Signature,
+    translate::VALIDATORS,
 };
 
 enum Body<'e, 'a> {
@@ -94,6 +95,20 @@ pub fn label(node: &Node, signature: &Signature) -> Option<String> {
     key.chars()
         .all(|letter| letter.is_alphanumeric() || letter == ':')
         .then(|| format!("|i18n: I18n| i18n.t({})", quote(key)))
+}
+
+pub fn default_validator(node: &Node, signature: &Signature) -> Option<String> {
+    let NodeKind::Function {
+        name,
+        source: Some(source),
+        ..
+    } = &node.kind
+    else {
+        return None;
+    };
+    let is_own = node.site.is_none() && source.contains("validation:");
+    (is_own && signature.args == "ValidateArgs" && VALIDATORS.contains(&name.as_str()))
+        .then(|| format!("|args: ValidateArgs| validity(args.valid_{name}(&args.value))"))
 }
 
 enum Text {

@@ -2,7 +2,7 @@ use oxc::ast::ast::{Expression, LogicalOperator, ObjectExpression, UnaryOperator
 use serde_json::Value;
 
 use super::{
-    Kind, Part, Result, Stop, TOOL_RESPONSE, Term, Translator, is_whole,
+    Kind, Part, Result, Stop, TOOL_RESPONSE, Term, Translator, is_whole, maybe,
     operations::{ARGS, RESULT},
     part, stop,
     values::{Property, bare, constant_code, constant_value},
@@ -20,13 +20,18 @@ pub enum Output {
     Date,
     Document,
     Documents,
+    Drizzle,
     Emails,
     DefaultOperation,
     DefaultResult,
     FieldValue,
     Headers,
     Locales,
+    Link,
+    MaybeDrizzle,
+    MaybeLink,
     MaybeResponse,
+    MaybeSql,
     Next,
     Number,
     Options,
@@ -37,6 +42,7 @@ pub enum Output {
     Resource,
     Response,
     Slugs,
+    Sql,
     Strategy,
     String,
     Task,
@@ -111,6 +117,12 @@ impl Output {
             Self::Documents => "Vec<Document>",
             Self::Emails => "Vec<EmailMessage>",
             Self::DefaultOperation => "Option<OperationArgs>",
+            Self::Drizzle => "Drizzle",
+            Self::Link => "Url",
+            Self::MaybeDrizzle => "Option<Drizzle>",
+            Self::MaybeLink => "Option<Url>",
+            Self::MaybeSql => "Option<Sql>",
+            Self::Sql => "Sql",
             Self::DefaultResult => "Option<OperationResult>",
             Self::FieldValue => "Option<Value>",
             Self::Headers => "HeaderMap",
@@ -188,7 +200,10 @@ impl<'a> Translator<'_, 'a> {
             | Output::DefaultOperation
             | Output::DefaultResult
             | Output::FieldValue
+            | Output::MaybeDrizzle
+            | Output::MaybeLink
             | Output::MaybeResponse
+            | Output::MaybeSql
             | Output::OptionalString
             | Output::OptionalWhere
             | Output::Slugs
@@ -202,6 +217,8 @@ impl<'a> Translator<'_, 'a> {
             Output::Count
             | Output::Date
             | Output::Documents
+            | Output::Drizzle
+            | Output::Link
             | Output::Emails
             | Output::Locales
             | Output::Options
@@ -209,6 +226,7 @@ impl<'a> Translator<'_, 'a> {
             | Output::Prompt
             | Output::Resource
             | Output::Response
+            | Output::Sql
             | Output::String
             | Output::Texts
             | Output::Tool => return stop("may return nothing"),
@@ -216,6 +234,14 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn output(&mut self, expression: &Expression<'a>, output: Output) -> Result<String> {
+        if self.is_gap(expression) {
+            return Ok("unknown".into());
+        }
+        let code = self.output_of(expression, output);
+        code.map_err(|stop| self.placed(stop, expression))
+    }
+
+    fn output_of(&mut self, expression: &Expression<'a>, output: Output) -> Result<String> {
         let expression = match expression.get_inner_expression() {
             Expression::AwaitExpression(awaited) => &awaited.argument,
             inner => inner,
@@ -414,7 +440,10 @@ impl<'a> Translator<'_, 'a> {
             (Output::Value, value) => constant_value(value),
             (
                 Output::Document
+                | Output::MaybeDrizzle
+                | Output::MaybeLink
                 | Output::MaybeResponse
+                | Output::MaybeSql
                 | Output::OptionalString
                 | Output::OptionalWhere,
                 Value::Null,
@@ -435,6 +464,13 @@ impl<'a> Translator<'_, 'a> {
             _ => return stop(format!("returns `{}`", constant_code(value))),
         };
         Ok(self.leaf(code))
+    }
+
+    fn moved(&self, term: &Term) -> String {
+        match self.keeps_values || self.given.contains_key(&term.code) {
+            true => maybe::owned(term),
+            false => bare(&term.code).into(),
+        }
     }
 
     fn returned(&mut self, term: &Term, output: Output) -> Result<String> {
@@ -469,6 +505,18 @@ impl<'a> Translator<'_, 'a> {
         }
         let code = &term.code;
         let code = match (output, term.kind) {
+            (Output::Drizzle, Kind::Drizzle)
+            | (Output::Link, Kind::Link)
+            | (Output::Sql, Kind::Sql) => self.moved(term),
+            (Output::Drizzle, Kind::MaybeDrizzle) => {
+                self.must_throw()?;
+                format!("{}.connected()?", maybe::owned(term))
+            }
+            (Output::MaybeDrizzle, Kind::Drizzle | Kind::MaybeDrizzle)
+            | (Output::MaybeLink, Kind::Link | Kind::MaybeLink)
+            | (Output::MaybeSql, Kind::MaybeSql | Kind::Sql) => {
+                maybe::optional(term).unwrap_or_default()
+            }
             (Output::MaybeResponse, Kind::Response) => format!("Some({code})"),
             (Output::MaybeResponse, Kind::MaybeResponse) => code.clone(),
             (Output::MaybeResponse, Kind::Answer) if term.constant.is_null() => {

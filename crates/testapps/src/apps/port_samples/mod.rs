@@ -4,6 +4,7 @@
     clippy::needless_bool
 )]
 
+pub mod addresses;
 pub mod changes;
 pub mod codes;
 pub mod collections;
@@ -11,6 +12,7 @@ pub mod constants;
 pub mod counters;
 pub mod country;
 pub mod everyday;
+pub mod failures;
 pub mod given;
 pub mod greetings;
 pub mod kept;

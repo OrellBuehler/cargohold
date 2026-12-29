@@ -68,23 +68,32 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "add_response_header",
     "add_response_headers",
     "addresses",
+    "basename",
     "bytes_of",
     "bytes_response",
+    "capture_exception",
+    "capture_message",
     "change_field",
     "clear_timer",
     "commit_transaction",
     "count_of",
     "create_auth_token",
+    "date_parse",
     "date_text",
+    "decode_uri",
+    "decode_uri_component",
+    "dirname",
     "emails_of",
     "empty_list",
     "empty_response",
+    "encode_uri",
     "encode_uri_component",
     "entries",
     "environment",
     "escaped_html",
     "every",
     "expired_payload_cookie",
+    "extname",
     "extract_jwt",
     "fetch",
     "field_error",
@@ -121,6 +130,8 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "is_same_secret",
     "iso_date",
     "join_lists",
+    "join_paths",
+    "joins_of",
     "jwt_sign",
     "keys",
     "kill_transaction",
@@ -140,6 +151,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "parse_json",
     "payload_cookie",
     "payload_secret",
+    "populate_of",
     "random",
     "random_bytes",
     "random_hex",
@@ -156,6 +168,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "run",
     "run_async",
     "search_params",
+    "select_of",
     "set_date",
     "set_full_year",
     "set_hours",
@@ -182,6 +195,10 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "sleep",
     "smallest",
     "sort_documents",
+    "sql",
+    "sql_list",
+    "sql_name",
+    "sql_number",
     "status_code",
     "stringify",
     "stringify_with",
@@ -192,9 +209,9 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "to_fixed",
     "to_int32",
     "utc_text",
+    "utc_time",
     "valid_iso_date",
     "validity",
-    "utc_time",
     "values",
     "without",
 ];
@@ -230,13 +247,28 @@ const LOCAL_API: &[&str] = &[
 ];
 
 const TRAITS: &[(&str, &[&str])] = &[
-    ("Class", &["is_api_error"]),
+    ("Class", &["is_api_error", "is_made_by"]),
     (
         "Append",
         &["append", "append_all", "append_all_at", "append_at"],
     ),
     ("Assign", &["assign", "assign_at", "with", "with_all"]),
     ("ChangeFile", &["change_file", "set_file"]),
+    (
+        "DefaultValidators",
+        &[
+            "valid_checkbox",
+            "valid_code",
+            "valid_date",
+            "valid_email",
+            "valid_number",
+            "valid_password",
+            "valid_point",
+            "valid_text",
+            "valid_textarea",
+            "valid_username",
+        ],
+    ),
     ("Entities", &["collection_slug", "global_slug"]),
     ("Header", &["add_header", "cookie", "header", "set_header"]),
     (
@@ -262,9 +294,11 @@ const TRAITS: &[(&str, &[&str])] = &[
             "is_at_least",
             "is_at_most",
             "is_below",
+            "is_nan",
             "is_null",
             "is_nullish",
             "is_number",
+            "is_safe_integer",
             "is_truthy",
             "is_undefined",
             "is_whole",
@@ -309,7 +343,16 @@ const TRAITS: &[(&str, &[&str])] = &[
     ("Listed", &["listed"]),
     (
         "OperationParts",
-        &["data_mut", "data_ref", "id_ref", "with_data_of"],
+        &[
+            "arg",
+            "data_mut",
+            "data_ref",
+            "id_ref",
+            "set_arg",
+            "set_arg_at",
+            "with_arg",
+            "with_data_of",
+        ],
     ),
     ("Prop", &["has", "prop"]),
     ("Query", &["params", "query_param"]),
@@ -344,6 +387,10 @@ const TRAITS: &[(&str, &[&str])] = &[
         ],
     ),
     ("Answered", &["answered"]),
+    ("Connected", &["connected"]),
+    ("ErrorPart", &["part"]),
+    ("WithParts", &["with_parts"]),
+    ("Connections", &["drizzle", "drizzle_session"]),
     ("NotPorted", &["not_ported"]),
     ("OrExit", &["or_exit"]),
     ("When", &["when", "when_some"]),
@@ -627,6 +674,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
                 "Answer"
                     | "Collator"
                     | "DateFormat"
+                    | "Drizzle"
                     | "Fetch"
                     | "Held"
                     | "Js"
@@ -638,6 +686,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
                     | "Refinement"
                     | "Schema"
                     | "Shared"
+                    | "Sql"
                     | "Slug"
                     | "Url"
             ) =>

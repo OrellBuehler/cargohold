@@ -306,7 +306,7 @@ impl<'a> Translator<'_, 'a> {
                         (Err(Stop::Reason(reason)), source)
                             if [FAILS_IN_CALLBACK, WAITS_IN_CALLBACK]
                                 .iter()
-                                .any(|known| reason.ends_with(known))
+                                .any(|known| reason.text == *known)
                                 && !self.is_in_callback =>
                         {
                             self.names = names;

@@ -14,6 +14,7 @@ mod local_api;
 mod locks;
 mod logins;
 mod loops;
+mod maybe;
 mod members;
 mod operations;
 mod outputs;
@@ -21,8 +22,10 @@ mod packages;
 mod responses;
 mod rich_texts;
 mod schemas;
+mod sql;
 mod statements;
 mod states;
+mod survey;
 mod tables;
 mod tasks;
 #[cfg(test)]
@@ -58,12 +61,13 @@ use crate::{
     rust::{is_keyword, quote, snake},
     shapes::Signature,
 };
+pub use calls::VALIDATORS;
 use changes::Target;
 use functions::{Function, Given};
 pub use functions::{HELPER, Helper};
 use members::{
-    ADDRESS, CMS, COLLECTION_IN, FETCHED, Kind, LINK, Member, PARSED, Parameters, REQUEST,
-    TOOL_RESPONSE, UPLOAD, parameters,
+    ADDRESS, CMS, COLLECTION_IN, DATABASE, FETCHED, Kind, LINK, Member, PARSED, Parameters,
+    REQUEST, TOOL_RESPONSE, UPLOAD, parameters,
 };
 use operations::FILE_PART;
 pub use outputs::Output;
@@ -72,6 +76,7 @@ use responses::{Answers, answered_value};
 pub use schemas::{checked_environment, environment_guards, is_zod};
 pub use states::State;
 use states::States;
+pub use survey::{Reason, blockers};
 pub use texts::pattern_code;
 pub use variables::variables;
 
@@ -81,6 +86,16 @@ const CONSTANT: &str = "constant_of_the_app_";
 const INFINITY: &str = "f64::INFINITY";
 const OUTER_JOB: &str = "args.job";
 const WAIT: &str = ".await";
+const MAYBE_PARAMS: &str = ".params()";
+const ERROR_PARTS: [&str; 7] = [
+    "cause",
+    "code",
+    "column",
+    "constraint",
+    "detail",
+    "schema",
+    "table",
+];
 const LATER_WAIT: &str = ".\0await";
 
 type Result<T> = std::result::Result<T, Stop>;
@@ -91,16 +106,23 @@ pub enum Stop {
     Inlines(functions::Key),
     Keeps(String),
     OwnsJob,
-    Reason(String),
+    Reason(Reason),
     Throws,
 }
 
 impl Stop {
-    fn reason(self) -> String {
+    fn outside(self) -> Self {
         match self {
-            Self::Fills(place) => format!("sets a property of `{place}`"),
+            Self::Reason(reason) => Self::Reason(reason.outside()),
+            stop => stop,
+        }
+    }
+
+    fn reason(self) -> Reason {
+        match self {
+            Self::Fills(place) => format!("sets a property of `{place}`").into(),
             Self::Inlines(_) => "calls a function in an unusual way".into(),
-            Self::Keeps(place) => format!("changes `{place}`"),
+            Self::Keeps(place) => format!("changes `{place}`").into(),
             Self::OwnsJob => "changes the job".into(),
             Self::Reason(reason) => reason,
             Self::Throws => "throws an error".into(),
@@ -239,7 +261,7 @@ enum Local<'a> {
     Function(Source<'a>),
     OwnFunction(Source<'a>),
     Term(Term),
-    Unavailable(String),
+    Unavailable(Reason),
 }
 
 struct Translator<'t, 'a> {
@@ -264,6 +286,7 @@ struct Translator<'t, 'a> {
     given: HashMap<String, Given>,
     variables: HashSet<String>,
     copies: HashSet<String>,
+    origins: Vec<(String, String)>,
     reassigned: HashSet<String>,
     changed: HashSet<String>,
     captures: Option<Captures>,
@@ -352,7 +375,7 @@ fn part<'e, 'a>(expression: &'e Expression<'a>) -> Option<Part<'e, 'a>> {
     })
 }
 
-fn stop<T>(reason: impl Into<String>) -> Result<T> {
+fn stop<T>(reason: impl Into<Reason>) -> Result<T> {
     Err(Stop::Reason(reason.into()))
 }
 
@@ -428,7 +451,7 @@ pub fn translate(
     signature: &Signature,
     is_positional: bool,
     checked: Option<&Value>,
-) -> std::result::Result<Translation, String> {
+) -> std::result::Result<Translation, Reason> {
     let (Some(site), NodeKind::Function { environment, .. }) = (node.site, &node.kind) else {
         return Err("comes from a package".into());
     };
@@ -436,9 +459,9 @@ pub fn translate(
         return Err("is a generator".into());
     };
     let Some(parameters) = parameters(signature.args, signature.output, is_positional) else {
-        return Err(format!("takes `{}`", signature.args));
+        return Err(format!("takes `{}`", signature.args).into());
     };
-    let mut last = format!("returns `{}`", signature.output);
+    let mut last = Reason::from(format!("returns `{}`", signature.output));
     let can_fill = signature.output == "FieldHookOutput";
     for output in Output::candidates(signature) {
         let allowed = (signature.can_throw, !signature.is_sync);
@@ -511,7 +534,7 @@ pub fn configured<'a>(
     expression: &Expression<'a>,
     output: Output,
     is_opposite: bool,
-) -> std::result::Result<Translation, String> {
+) -> std::result::Result<Translation, Reason> {
     let mut throws = false;
     let mut attempt = |is_direct: bool| {
         attempts((true, false), false, |mode| {
@@ -602,7 +625,7 @@ fn attempts(
     (can_throw, can_wait): (bool, bool),
     can_fill: bool,
     mut attempt: impl FnMut(Mode) -> Result<Translation>,
-) -> std::result::Result<Translation, String> {
+) -> std::result::Result<Translation, Reason> {
     let mut mode = Mode::default();
     let mut first = None;
     loop {
@@ -883,6 +906,22 @@ fn filled(code: &str) -> Option<String> {
     }
 }
 
+fn can_fail(code: &str) -> bool {
+    let mut is_quoted = false;
+    let mut letters = code.chars();
+    while let Some(letter) = letters.next() {
+        match letter {
+            '\\' if is_quoted => {
+                letters.next();
+            }
+            '"' => is_quoted = !is_quoted,
+            '?' if !is_quoted => return true,
+            _ => {}
+        }
+    }
+    false
+}
+
 fn waits(code: &str) -> bool {
     code.contains(WAIT)
 }
@@ -990,6 +1029,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             given: HashMap::new(),
             variables: HashSet::new(),
             copies: HashSet::new(),
+            origins: Vec::new(),
             reassigned: HashSet::new(),
             changed: HashSet::new(),
             captures: None,
@@ -1296,6 +1336,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             given: self.given.clone(),
             variables: self.variables.clone(),
             copies: self.copies.clone(),
+            origins: self.origins.clone(),
             reassigned: self.reassigned.clone(),
             changed: HashSet::new(),
             captures: self.captures.clone(),
@@ -1583,6 +1624,11 @@ impl<'t, 'a> Translator<'t, 'a> {
         };
         match term.kind {
             Kind::Undefined => Ok(Term::undefined()),
+            Kind::Database => find(DATABASE),
+            Kind::Drizzle | Kind::MaybeDrizzle if key == "db" => Ok(term.clone()),
+            Kind::SqlParts if key == "length" => {
+                Ok(Term::new(format!("{}.len()", term.code), Kind::Integer))
+            }
             Kind::Environment if key == NODE_ENV => Ok(Term::new("node_env()", Kind::Text)),
             Kind::Environment => Ok(Term::new(
                 format!("env::var({}).ok()", quote(key)),
@@ -1618,6 +1664,17 @@ impl<'t, 'a> Translator<'t, 'a> {
             Kind::Address => find(ADDRESS),
             Kind::Fetched => find(FETCHED),
             Kind::Link => find(LINK),
+            Kind::MaybeLink if key == "searchParams" => Ok(Term::new(
+                format!("{}{MAYBE_PARAMS}", term.code),
+                Kind::Params,
+            )),
+            Kind::MaybeLink => {
+                find(LINK)?;
+                Ok(Term::new(
+                    format!("{}.as_ref().map(Url::{})", term.code, snake(key)),
+                    Kind::Scalar,
+                ))
+            }
             Kind::Request if matches!(key, "formData" | "json" | "text") => {
                 Ok(Term::constant(true.into()))
             }
@@ -1645,6 +1702,9 @@ impl<'t, 'a> Translator<'t, 'a> {
                 format!("{}.name.to_string()", term.code),
                 Kind::Text,
             )),
+            Kind::Error | Kind::Failure | Kind::SchemaError if ERROR_PARTS.contains(&key) => Ok(
+                Term::new(format!("{}.part({})", term.code, quote(key)), Kind::Owned),
+            ),
             Kind::Error if key == "status" => Ok(Term::new(
                 format!("{}.status.as_u16()", term.code),
                 Kind::Integer,

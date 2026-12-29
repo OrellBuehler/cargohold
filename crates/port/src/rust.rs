@@ -72,6 +72,47 @@ pub fn raw(text: &str) -> String {
     }
 }
 
+pub fn with_raw_sql(code: &str) -> String {
+    let mut output = String::with_capacity(code.len());
+    let mut rest = code;
+    while let Some(at) = rest.find("sql(") {
+        let (before, after) = rest.split_at(at + "sql(".len());
+        output.push_str(before);
+        rest = after;
+        let start = after.len() - after.trim_start().len();
+        if let Some((text, end)) = quoted(&after[start..])
+            && text.contains(['"', '\n'])
+            && !text.contains("\"#")
+        {
+            output.push_str(&format!("{}r#\"{text}\"#", &after[..start]));
+            rest = &after[start + end..];
+        }
+    }
+    output + rest
+}
+
+fn quoted(code: &str) -> Option<(String, usize)> {
+    let mut text = String::new();
+    let mut letters = code.char_indices().skip(1).peekable();
+    if !code.starts_with('"') {
+        return None;
+    }
+    while let Some((at, letter)) = letters.next() {
+        match letter {
+            '"' => return Some((text, at + 1)),
+            '\\' => match letters.next()?.1 {
+                'n' => text.push('\n'),
+                't' => text.push('\t'),
+                own @ ('"' | '\\') => text.push(own),
+                '\n' => while letters.next_if(|(_, own)| own.is_whitespace()).is_some() {},
+                _ => return None,
+            },
+            letter => text.push(letter),
+        }
+    }
+    None
+}
+
 pub fn quote(text: &str) -> String {
     let mut output = String::from("\"");
     let mut width = 0;
