@@ -2,6 +2,7 @@ mod connections;
 mod database;
 mod handlers;
 mod pool;
+mod query;
 mod tls;
 mod url;
 

@@ -9,6 +9,7 @@ use std::{
 use async_trait::async_trait;
 use cargohold_contracts::{
     Database, DistinctPage, Document, DocumentExt, IdType, Page, Result, TotalDocs, TransactionId,
+    Value,
     db::{self, DbContext, Migrations, PoolStatus},
 };
 use cargohold_migrate::{
@@ -129,7 +130,7 @@ macro_rules! stored {
                 let session = self.session(ctx).await?;
                 let sql = "select name from sqlite_master \
                            where type = 'table' and name = 'payload_migrations'";
-                Ok(!execute(&session, db::Execute::new(sql)).await?.is_empty())
+                Ok(!query(&session, sql, &[]).await?.rows.is_empty())
             }
 
             fn pool(&self) -> Option<PoolStatus> {
@@ -188,7 +189,12 @@ macro_rules! stored {
             }
 
             async fn execute(&self, ctx: &DbContext, args: db::Execute) -> Result<Vec<Document>> {
-                execute(&self.session(ctx).await?, args).await
+                let result = query(&self.session(ctx).await?, &args.statement, &args.params).await;
+                Ok(result?.rows)
+            }
+
+            async fn query(&self, ctx: &DbContext, args: db::Query) -> Result<db::QueryResult> {
+                query(&self.session(ctx).await?, &args.statement, &args.params).await
             }
 
             async fn execute_script(&self, ctx: &DbContext, args: db::ExecuteScript) -> Result<()> {
@@ -228,7 +234,7 @@ macro_rules! stored {
                 let sql = "select type, name from sqlite_master where type in ('table', 'view') \
                            and name not like 'sqlite\\_%' escape '\\' \
                            and name not like '\\_\\_turso\\_internal\\_%' escape '\\'";
-                let entries = execute(&session, db::Execute::new(sql)).await?;
+                let entries = query(&session, sql, &[]).await?.rows;
                 let mut statements = vec![WITHOUT_KEYS.to_string()];
                 statements.extend(entries.iter().map(|entry| {
                     let text = |name| entry.text(name).unwrap_or_default();
@@ -296,24 +302,8 @@ async fn script(session: &Session, sql: String) -> Result<()> {
     Ok(connection.run_script(sql, session.in_transaction).await?)
 }
 
-async fn execute(session: &Session, args: db::Execute) -> Result<Vec<Document>> {
-    let text = match args.params.as_slice() {
-        [] => args.statement,
-        _ => numbered(&args.statement),
-    };
-    let statement = Statement::typed(text, &args.params);
+async fn query(session: &Session, statement: &str, params: &[Value]) -> Result<db::QueryResult> {
+    let statement = Statement::typed(statement, params);
     let connection = &session.connection;
-    Ok(connection
-        .execute(statement, session.in_transaction)
-        .await?)
-}
-
-fn numbered(statement: &str) -> String {
-    let mut text = String::with_capacity(statement.len());
-    let mut letters = statement.chars().peekable();
-    while let Some(letter) = letters.next() {
-        let is_bind = letter == '$' && letters.peek().is_some_and(char::is_ascii_digit);
-        text.push(if is_bind { '?' } else { letter });
-    }
-    text
+    Ok(connection.query(statement, session.in_transaction).await?)
 }

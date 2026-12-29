@@ -73,6 +73,23 @@ fn is_no_data(label: &Option<Label>) -> bool {
     matches!(label, None | Some(Label::Function(_) | Label::Element(_)))
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DatabaseError {
+    pub code: String,
+    pub message: String,
+    pub constraint: Option<String>,
+    pub detail: Option<String>,
+    pub table: Option<String>,
+}
+
+impl fmt::Display for DatabaseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl StdError for DatabaseError {}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Entity<'a> {
     Collection(&'a str),
@@ -98,6 +115,16 @@ impl Error {
 
     pub fn internal(message: impl Into<String>) -> Self {
         Self::api(message, StatusCode::INTERNAL_SERVER_ERROR)
+    }
+
+    pub fn database(error: DatabaseError) -> Self {
+        let mut wrapped = Self::internal(&error.message);
+        wrapped.source = Some(Box::new(error));
+        wrapped
+    }
+
+    pub fn database_error(&self) -> Option<&DatabaseError> {
+        self.source.as_ref()?.downcast_ref()
     }
 
     pub fn configuration(name: &'static str, message: impl Into<String>) -> Self {

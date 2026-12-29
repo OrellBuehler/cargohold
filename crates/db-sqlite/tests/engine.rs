@@ -67,9 +67,9 @@ async fn keeps_values_in_a_file() {
         "select id, n > ?1 as big from `Items` where n > 0",
         &[json!(2)],
     );
-    let rows = connection.execute(statement, false).await.unwrap();
+    let result = connection.query(statement, false).await.unwrap();
     assert_eq!(
-        json!(rows),
+        json!(result.rows),
         json!([{"id": 1, "big": 0}, {"id": 2, "big": 1}])
     );
 }

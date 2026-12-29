@@ -154,6 +154,7 @@ database! {
     update_jobs(UpdateJobs) -> Option<Vec<Document>>;
 
     execute(Execute) -> Vec<Document>;
+    query(Query) -> QueryResult;
     execute_script(ExecuteScript) -> ();
     predefined_migration(PredefinedMigration) -> ();
     reset(Reset) -> ();
@@ -380,7 +381,17 @@ args! {
         params: Vec<Value>,
     }
 
+    pub struct Query(statement: String) {
+        params: Vec<Value>,
+    }
+
     pub struct ExecuteScript(sql: String) {}
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct QueryResult {
+    pub rows: Vec<Document>,
+    pub row_count: u64,
 }
 
 pub type RelatedAccess = indexmap::IndexMap<String, Where>;

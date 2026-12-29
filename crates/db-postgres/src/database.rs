@@ -219,6 +219,13 @@ macro_rules! stored {
                 result
             }
 
+            async fn query(&self, ctx: &DbContext, args: db::Query) -> Result<db::QueryResult> {
+                let session = self.session(ctx).await?;
+                let result = query(&session, &args).await;
+                self.connections.written();
+                result
+            }
+
             async fn execute_script(&self, ctx: &DbContext, args: db::ExecuteScript) -> Result<()> {
                 let session = self.session(ctx).await?;
                 let result = script(&session, &args.sql).await;
@@ -298,6 +305,12 @@ stored! {
     write update_global_version(UpdateGlobalVersion) -> Option<Document>;
     write delete_global_versions(DeleteGlobalVersions) -> ();
     write update_jobs(UpdateJobs) -> Option<Vec<Document>>;
+}
+
+async fn query(session: &Session, args: &db::Query) -> Result<db::QueryResult> {
+    let connection = &session.connection;
+    connection.run(Vec::new(), session.in_transaction).await?;
+    connection.run_query(args).await
 }
 
 async fn script(session: &Session, sql: &str) -> Result<()> {
