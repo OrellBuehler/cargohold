@@ -8,7 +8,7 @@ use cargohold_port::{
 
 use crate::create::{Files, app_files, check_new, package_name, write_app};
 
-const USAGE: &str = "Usage: cargohold port <Payload app> <folder> [options]
+pub(crate) const USAGE: &str = "Usage: cargohold port <Payload app> <folder> [options]
 
 Creates an app in <folder> with the config of a Payload app as Rust code in src/app.
 Run it again after a change of the Payload app. What you changed in src/app stays.
@@ -130,7 +130,7 @@ pub(crate) fn port_app(arguments: &[String]) -> Result<ExitCode> {
     .map_err(|error| Error::internal(error.to_string()))?;
     if is_new {
         let files = ported_files(&name, checkout.as_deref().map(Path::new), &ported)?;
-        write_app(folder, &files)?;
+        write_app(folder, files)?;
     }
     for item in &ported.written.kept {
         println!("Kept your change: {item}");
@@ -151,6 +151,9 @@ pub(crate) fn port_app(arguments: &[String]) -> Result<ExitCode> {
             "{left} things are left to do, see {}.",
             app.join("port-report.md").display()
         );
+    }
+    for patch in &ported.written.patches {
+        println!("Not ported, check what the app needs of it: {patch}");
     }
     if is_new {
         let settings = fs::read_to_string(folder.join(".env"))?;
@@ -187,6 +190,7 @@ mod tests {
             written: Written {
                 files: 1,
                 kept: Vec::new(),
+                patches: Vec::new(),
                 variables: variables.iter().map(ToString::to_string).collect(),
             },
             counts: Counts::default(),

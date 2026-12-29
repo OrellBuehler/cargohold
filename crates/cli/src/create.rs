@@ -1,8 +1,15 @@
-use std::{fs, path::Path, process::Command};
+use std::{
+    fs,
+    net::{TcpListener, TcpStream},
+    path::Path,
+    process::Command,
+};
 
 use cargohold_contracts::{Error, Result};
 
 const NAME: &str = "cargohold-template";
+const MAX_PORTS: usize = 100;
+const PORTS: [u16; 2] = [5432, 27017];
 const SOURCE: &str = "git = \"https://github.com/OrellBuehler/cargohold\"";
 const RELEASE: Option<&str> = option_env!("CARGOHOLD_RELEASE");
 
@@ -116,7 +123,44 @@ pub(crate) fn check_new(folder: &Path) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn write_app(folder: &Path, files: &Files) -> Result<()> {
+fn free_port(first: u16) -> Option<u16> {
+    let is_free = |port: &u16| {
+        let address = ("127.0.0.1", *port);
+        TcpStream::connect(address).is_err() && TcpListener::bind(address).is_ok()
+    };
+    (first..).take(MAX_PORTS).find(is_free)
+}
+
+fn choose_port(files: &mut Files, find: impl Fn(u16) -> Option<u16>) -> Option<(u16, u16)> {
+    let compose = files.iter().find(|(path, _)| *path == "docker-compose.yml");
+    let (_, compose) = compose?;
+    let port = PORTS
+        .into_iter()
+        .find(|port| compose.contains(&published(*port, *port)))?;
+    let free = find(port).filter(|free| *free != port)?;
+    for (path, content) in files {
+        match *path {
+            "docker-compose.yml" => {
+                *content = content.replace(&published(port, port), &published(free, port));
+            }
+            ".env.example" => {
+                let (own, new) = (format!("127.0.0.1:{port}"), format!("127.0.0.1:{free}"));
+                *content = content.replace(&own, &new);
+            }
+            _ => {}
+        }
+    }
+    Some((port, free))
+}
+
+fn published(port: u16, inside: u16) -> String {
+    format!("127.0.0.1:{port}:{inside}")
+}
+
+pub(crate) fn write_app(folder: &Path, mut files: Files) -> Result<()> {
+    if let Some((taken, port)) = choose_port(&mut files, free_port) {
+        println!("Port {taken} is taken on this computer, so the app's database gets port {port}.");
+    }
     let write = |path: &str, content: &str| -> Result<()> {
         let path = folder.join(path);
         if let Some(parent) = path.parent() {
@@ -124,7 +168,7 @@ pub(crate) fn write_app(folder: &Path, files: &Files) -> Result<()> {
         }
         Ok(fs::write(path, content)?)
     };
-    for (path, content) in files {
+    for (path, content) in &files {
         write(path, content)?;
         if *path == ".env.example" {
             write(".env", &content.replace("YOUR_SECRET_HERE", &secret()?))?;
@@ -141,6 +185,28 @@ pub(crate) fn write_app(folder: &Path, files: &Files) -> Result<()> {
 pub(crate) fn create(folder: &Path, checkout: Option<&Path>) -> Result<String> {
     let name = package_name(folder)?;
     check_new(folder)?;
-    write_app(folder, &app_files(&name, checkout)?)?;
+    write_app(folder, app_files(&name, checkout)?)?;
     Ok(name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_database_gets_a_free_port() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        assert!(free_port(port).is_none_or(|free| free > port));
+
+        let mut files = app_files("shop", None).unwrap();
+        assert_eq!(choose_port(&mut files, Some), None);
+        assert_eq!(choose_port(&mut files, |_| Some(5434)), Some((5432, 5434)));
+        let file = |path: &str| {
+            let file = files.iter().find(|(own, _)| *own == path);
+            &*file.unwrap().1
+        };
+        assert!(file("docker-compose.yml").contains("- 127.0.0.1:5434:5432\n"));
+        assert!(file(".env.example").contains("@127.0.0.1:5434/shop\n"));
+    }
 }

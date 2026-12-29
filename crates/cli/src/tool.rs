@@ -29,6 +29,7 @@ Every other command runs in the app of this folder:
   cargohold migrate             Run pending migrations.
   cargohold generate:types      Write TypeScript types for the website.
 ";
+const NEW: &str = "Usage: cargohold new <folder>";
 pub const WATCHED: &str = "CARGOHOLD_WATCHED";
 const PAUSE: Duration = Duration::from_millis(300);
 
@@ -171,7 +172,7 @@ fn new(arguments: &[String]) -> Result<ExitCode> {
     let (folder, checkout) = match arguments {
         [folder] => (folder, None),
         [folder, option, checkout] if option == "--checkout" => (folder, Some(Path::new(checkout))),
-        _ => return Err(Error::internal("Usage: cargohold new <folder>")),
+        _ => return Err(Error::internal(NEW)),
     };
     let name = create(Path::new(folder), checkout)?;
     println!(
@@ -184,16 +185,30 @@ fn new(arguments: &[String]) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
+fn help(arguments: &[String]) -> Option<&'static str> {
+    let is_help = |argument: &String| ["--help", "-h"].contains(&argument.as_str());
+    let Some((command, rest)) = arguments.split_first() else {
+        return Some(HELP);
+    };
+    if is_help(command) {
+        return Some(HELP);
+    }
+    let help = match command.as_str() {
+        "build" | "dev" | "panel" => HELP,
+        "new" => NEW,
+        #[cfg(feature = "port")]
+        "port" => crate::port::USAGE,
+        _ => return None,
+    };
+    rest.iter().any(is_help).then_some(help)
+}
+
 fn run(arguments: &[String], panel: Panel) -> Result<ExitCode> {
+    if let Some(help) = help(arguments) {
+        println!("{}", help.trim_end());
+        return Ok(ExitCode::SUCCESS);
+    }
     match arguments.split_first() {
-        None => {
-            print!("{HELP}");
-            Ok(ExitCode::SUCCESS)
-        }
-        Some((command, _)) if ["--help", "-h"].contains(&command.as_str()) => {
-            print!("{HELP}");
-            Ok(ExitCode::SUCCESS)
-        }
         Some((command, rest)) if command == "new" => new(rest),
         #[cfg(feature = "port")]
         Some((command, rest)) if command == "port" => crate::port::port_app(rest),
@@ -216,13 +231,13 @@ fn run(arguments: &[String], panel: Panel) -> Result<ExitCode> {
             println!("{}", panel.prepare(&project()?)?.display());
             Ok(ExitCode::SUCCESS)
         }
-        Some(_) => run_in_app(arguments, panel),
+        _ => run_in_app(arguments, panel),
     }
 }
 
 pub fn run_tool(panel: Panel) -> ExitCode {
     run(&env::args().skip(1).collect::<Vec<_>>(), panel).unwrap_or_else(|error| {
-        eprintln!("{error}");
+        eprintln!("{}", error.message);
         ExitCode::FAILURE
     })
 }
@@ -230,6 +245,16 @@ pub fn run_tool(panel: Panel) -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_commands_of_the_tool_have_a_help() {
+        let help = |line: &str| help(&line.split(' ').map(String::from).collect::<Vec<_>>());
+        assert_eq!(help("--help"), Some(HELP));
+        assert_eq!(help("new -h"), Some(NEW));
+        assert_eq!(help("dev --help"), Some(HELP));
+        assert_eq!(help("new shop"), None);
+        assert_eq!(help("migrate --help"), None);
+    }
 
     #[test]
     fn a_new_app_gets_its_own_lock_with_the_first_build() {
