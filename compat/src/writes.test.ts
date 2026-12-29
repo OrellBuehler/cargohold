@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 
 import { type Collection, generator } from './random.ts'
-import { caseFor, hasBrokenTime, normalize, readCase, richText, sameNumbers } from './writes.ts'
+import { caseFor, complete, hasBrokenTime, normalize, readCase, richText, sameNumbers } from './writes.ts'
 
 const collections = [
   {
@@ -125,6 +125,14 @@ test('names a number only where it is the id of this collection', () => {
   })
   expect(normalize({ user: { collection: 'users', id: 4 } }, names, 'users')).toEqual({
     user: { collection: 'users', id: 'this document' },
+  })
+})
+
+test('empties what a random reset leaves out', () => {
+  expect(complete({ group: { a: 1 }, list: [2] }, { group: { a: null, b: null }, list: [], title: null })).toEqual({
+    group: { a: 1, b: null },
+    list: [2],
+    title: null,
   })
 })
 

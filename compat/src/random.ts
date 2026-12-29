@@ -351,10 +351,11 @@ export const differences = (a: any, b: any, at: string): string[] => {
       return [`${at}: Payload ${a.length} items${twice}, Cargohold ${b.length} items`]
     }
     if (a.hasNextPage && Array.isArray(a.docs) && Array.isArray(b.docs)) {
-      const { length } = unique(a.docs)
-      if (length < a.docs.length && differences(a.docs, b.docs, at).length) {
+      const once = unique(a.docs)
+      const docs = b.docs.slice(0, once.length)
+      if (once.length < a.docs.length && differences(a.docs, b.docs, at).length && !differences(once, docs, at).length) {
         a = { ...a, hasNextPage: b.hasNextPage ?? true }
-        b = { ...b, docs: b.docs.slice(0, length) }
+        b = { ...b, docs }
       }
     }
     return [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap((key) =>

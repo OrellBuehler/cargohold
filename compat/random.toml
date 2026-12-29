@@ -149,7 +149,7 @@ request = '(where\S*\[[^\[\]]+\])\[((?:not_)?(?:equals|in|like)|all|exists|(?:gr
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "`not_in` with `null` or an empty date in the list matches the documents that have another value"
-request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)|not_in: \[([^\]]*, )?null\b|\[(created|updated)At\]\[not_in\](\[\d*\])?( [^=&\n]*)?(=([^&\n]*,)?)?(,|&|$)'
+request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)|not_in: \[([^\]]*, )?null\b|\[(created|updated)At\]\[not_in\](\[\d*\])?([^\[=&\n][^=&\n]*)?(=([^&\n]*,)?)?(,|&|$)|\[not_in\](\[\d*\])?=([^&\n]*,)?(,|&|$)[\s\S]*^date( of [a-z ]*(blocks|fields))? not_in'
 
 [[on_purpose]]
 area = "postgres"
@@ -655,6 +655,13 @@ area = "mongodb"
 databases = ["mongodb"]
 reason = "`like` on a field that is no text finds the documents that have the value. Payload ignores `false`, 0 and what is no number"
 request = '^(checkbox|number)( of [a-z ]*(blocks|fields))? like='
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "`like` with a list matches nothing, as every value that does not fit the field. Payload finds the documents that have one of the values"
+request = '^\w+( of [a-z ]*(blocks|fields))? like=odd$'
 difference = '^body\.'
 
 [[on_purpose]]
