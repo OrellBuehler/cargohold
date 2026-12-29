@@ -139,7 +139,7 @@ impl<'a> Translator<'_, 'a> {
                 let code = code.into();
                 match code.strip_suffix('?').filter(|own| is_single(own)) {
                     Some(own) => own.into(),
-                    None => format!("Ok({code})"),
+                    None => format!("Ok({})", bare(&code)),
                 }
             }
             false => code.into(),
@@ -416,7 +416,8 @@ impl<'a> Translator<'_, 'a> {
 
     fn returned(&mut self, term: &Term, output: Output) -> Result<String> {
         let is_effect = output == Output::Unit || term.kind == Kind::Undefined;
-        if is_effect && term.code.contains(".await") {
+        let is_failing = term.kind == Kind::Undefined && term.code.ends_with('?');
+        if is_failing || is_effect && term.code.contains(".await") {
             let nothing = self.nothing(output)?;
             return Ok(format!("{{\n{};\n{nothing}\n}}", term.code));
         }

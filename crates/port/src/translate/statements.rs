@@ -603,6 +603,16 @@ impl<'a> Translator<'_, 'a> {
         if let Some(code) = self.log(call)? {
             return Ok(Some(code));
         }
+        if self.snippet(&call.callee) == "`process.exit`" {
+            let code = match call.arguments.first().and_then(Argument::as_expression) {
+                Some(code) => self.value(code)?.constant.as_i64(),
+                None => Some(0),
+            };
+            return match code {
+                Some(code) => Ok(Some(format!("std::process::exit({code});"))),
+                None => stop("ends the program with a computed code"),
+            };
+        }
         if let Some(code) = self.for_each(call)? {
             return Ok(Some(code));
         }

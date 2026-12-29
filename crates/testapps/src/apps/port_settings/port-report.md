@@ -16,7 +16,11 @@ Written by `cargohold-port`, do not edit.
 
 ## Left to do
 
-Nothing.
+- 1 times: was decided by an environment variable while porting
+
+### environment
+
+- `process.env.STRICT` was decided by an environment variable while porting, `src/environment.ts:23`
 
 ## Packages
 
@@ -49,8 +53,10 @@ The Rust code reads the same variables as the app:
 - `DEFAULT_TITLE`
 - `DEPTH`
 - `DRAFTS`
+- `FRONTEND_URL`
 - `LOCK_MINUTES`
 - `MAIL_FROM`
+- `MAIL_KEY`
 - `NODE_ENV`
 - `ORIGINS`
 - `PAYLOAD_SECRET`
@@ -66,14 +72,17 @@ The Rust code reads the same variables as the app:
 - `S3_SECRET_ACCESS_KEY`
 - `SERVER_URL`
 - `SESSION`
+- `SHOP_NAME`
 - `SHOP_URL`
 - `SMTP_HOST`
 - `SMTP_PASSWORD`
 - `SMTP_PORT`
 - `SMTP_SECURE`
 - `SMTP_USER`
+- `STRICT`
 - `SUPPORT_EMAIL`
 - `UPLOAD_MB`
+- `WITH_NOTES`
 - `WITH_PRICES`
 - `WITH_REPORTS`
 

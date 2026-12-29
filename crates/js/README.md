@@ -51,6 +51,7 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `z.object({ name: z.string().min(2) })`, `schema.safeParse(body).error?.flatten()` of `zod` | `zod::object([("name", zod::string().min(2))])`, `schema.safe_parse(body).error.flatten_error()` |
 | `nanoid()`, `escapeHtml(text)` | `nanoid(21)`, `escaped_html(text)` |
 | `process.env.SITE_URL \|\| 'http://localhost'` | `env::var("SITE_URL").ok().truthy_or("http://localhost")` |
+| `const secret = requireEnv('SECRET')`, which throws while the app starts | `require_env("SECRET").or_exit()` |
 | `process.env.NODE_ENV` | `node_env()`, `production` in a release build and `development` in a debug build unless it is set |
 | `{ slug: 'posts', ...(isOn && { versions: true }) }` | `Collection::new("posts").when(is_on, \|options\| options.versions(true))` |
 | `new Set(tags)`, `seen.has(tag)`, `[...seen]` | `Set::new(tags)`, `seen.contains(tag)`, `seen.values()` |

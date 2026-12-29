@@ -8,7 +8,7 @@ import { redisKVAdapter } from '@payloadcms/kv-redis'
 import { s3Storage } from '@payloadcms/storage-s3'
 import { buildConfig } from 'payload'
 import { Media, Notes, Posts, Reports, Users } from './collections'
-import { isOn, isProduction, origins, serverURL } from './environment'
+import { isOn, isProduction, origins, requireEnv, serverURL, shop } from './environment'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -30,7 +30,7 @@ export default buildConfig({
   ].filter((collection) => Boolean(collection)),
   cookiePrefix: process.env.COOKIE_PREFIX ?? 'shop',
   cors: [serverURL, process.env.SHOP_URL || ''].filter(Boolean),
-  csrf: origins,
+  csrf: [requireEnv('FRONTEND_URL', 'http://localhost:3001'), ...origins],
   db: process.env.DATABASE_FILE
     ? sqliteAdapter({
         busyTimeout: 5000,
@@ -56,7 +56,7 @@ export default buildConfig({
       })
     : nodemailerAdapter({
         defaultFromAddress: process.env.MAIL_FROM || 'shop@example.com',
-        defaultFromName: 'Shop',
+        defaultFromName: shop.name,
         skipVerify: !isProduction,
         transportOptions: {
           ...(process.env.SMTP_USER && {
@@ -72,7 +72,7 @@ export default buildConfig({
     keyPrefix: 'shop:',
     redisURL: process.env.REDIS_URL || 'redis://localhost:6379',
   }),
-  secret: process.env.PAYLOAD_SECRET || '',
+  secret: requireEnv('PAYLOAD_SECRET', 'secret-of-the-settings-app'),
   serverURL,
   storage: process.env.S3_BUCKET
     ? [

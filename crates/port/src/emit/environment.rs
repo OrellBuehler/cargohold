@@ -7,23 +7,26 @@ use oxc::{
     ast::{
         AstKind,
         ast::{
-            Argument, ArrayExpression, ArrayExpressionElement, Expression, ObjectExpression,
-            ObjectPropertyKind,
+            Argument, ArrayExpression, ArrayExpressionElement, Declaration, Expression,
+            ObjectExpression, ObjectPropertyKind, Statement,
         },
     },
     span::{GetSpan, Span},
 };
 use serde_json::Value;
 
-use super::{Emitter, FileId, Kind, Left, Scope, SiteId, module_path, wrap};
+use super::{Emitter, FileId, Kind, Left, Scope, SiteId, module_path, reference, wrap};
 use crate::{
     closure,
     effects::effects,
     graph::{Graph, Item, Node, NodeIndex},
     json::{key, literal},
+    module::Definition,
     project::{Project, Site},
     rust::quote,
-    translate::{Constant, Output, checked_environment, configured, environment_guards},
+    translate::{
+        Check, Constant, Output, checked, checked_environment, configured, environment_guards,
+    },
 };
 
 const DEPENDS: &str = "depends on environment variables";
@@ -286,6 +289,112 @@ impl<'e, 'a> Emitter<'e, 'a> {
         }
     }
 
+    pub(super) fn add_checks(&mut self) {
+        let loaded = self.graph.configs.iter();
+        let mut entries = loaded.filter(|loaded| loaded.error.is_none());
+        let (Some(entry), None) = (entries.next(), entries.next()) else {
+            return;
+        };
+        let Some(entry) = self.project.file(&entry.entry) else {
+            return;
+        };
+        let entry = self.module_of(entry);
+        let is_config = |own: &Definition| own.name == "config" && own.at == u32::MAX;
+        let Some(at) = self.modules[entry].definitions.iter().position(is_config) else {
+            return;
+        };
+        let mut calls = String::new();
+        for (file, _) in &self.graph.files {
+            let mut lines: Vec<String> = Vec::new();
+            for statement in &self.project.files[*file].program.body {
+                for check in self.checks_in(*file, statement) {
+                    let call = check.trim_end_matches("?;");
+                    let config = &self.modules[entry].definitions[at].body;
+                    if !config.contains(&format!("{call}.or_exit()")) && !lines.contains(&check) {
+                        lines.push(check);
+                    }
+                }
+            }
+            if lines.is_empty() {
+                continue;
+            }
+            let module = self.module_of(*file);
+            let name = self.modules[module].name(&["check_settings".into()]);
+            calls.push_str(&format!("{}().or_exit();\n", reference(module, &name)));
+            self.modules[module].add(Definition {
+                name,
+                at: u32::MAX,
+                notes: Vec::new(),
+                original: None,
+                signature: "() -> Result<()>".into(),
+                body: format!("{}\nOk(())", lines.join("\n")),
+                is_async: false,
+                is_public: false,
+            });
+        }
+        let config = &mut self.modules[entry].definitions[at];
+        config.body.insert_str(0, &calls);
+    }
+
+    fn checks_in(&mut self, file: FileId, statement: &'a Statement<'a>) -> Vec<String> {
+        let mut found = Vec::new();
+        let declaration = match statement {
+            Statement::VariableDeclaration(own) => Some(own),
+            Statement::ExportDeclaration(own) => match &own.declaration {
+                Declaration::VariableDeclaration(own) => Some(own),
+                _ => None,
+            },
+            Statement::ExpressionStatement(_)
+            | Statement::ForOfStatement(_)
+            | Statement::IfStatement(_) => {
+                if effects(self.project, file, &[]).contains(&statement.span()) {
+                    found.extend(self.check(file, Check::Steps(statement)));
+                }
+                if !found.is_empty() {
+                    self.checked_settings.push((file, statement.span()));
+                    self.settle(file, statement.span());
+                }
+                None
+            }
+            _ => None,
+        };
+        let declared = declaration.into_iter().flat_map(|own| &own.declarations);
+        let mut values: Vec<&'a Expression<'a>> =
+            declared.rev().filter_map(|own| own.init.as_ref()).collect();
+        while let Some(value) = values.pop() {
+            match value.get_inner_expression() {
+                Expression::ObjectExpression(object) => values.extend(
+                    object
+                        .properties
+                        .iter()
+                        .rev()
+                        .filter_map(|own| Some(&own.as_property()?.value)),
+                ),
+                Expression::ArrayExpression(array) => {
+                    values.extend(expressions(array).unwrap_or_default().into_iter().rev());
+                }
+                Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_) => {}
+                value if self.project.reads_environment(file, value.span()) => {
+                    found.extend(self.check(file, Check::Value(value)));
+                }
+                _ => {}
+            }
+        }
+        found
+    }
+
+    fn check(&mut self, file: FileId, check: Check<'a>) -> Option<String> {
+        let own = checked(self.project, self.graph, file, check)?;
+        if !own.states.is_empty() {
+            return None;
+        }
+        let mut used = Vec::new();
+        let code = self.with_constants(&own.body, &mut used);
+        let code = self.with_helpers(&code, &own.helpers);
+        self.keep_constants(&used, None);
+        Some(code)
+    }
+
     pub(super) fn leave_effects(&mut self) {
         let timers = self.graph.configs.iter().flat_map(|loaded| &loaded.timers);
         let timers: Vec<Site> = timers
@@ -306,6 +415,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
             if self.constants.keys().any(is_checked) {
                 known.extend(environment_guards(self.project, *file));
             }
+            let checked = self.checked_settings.iter().filter(|(own, _)| own == file);
+            known.extend(checked.map(|(_, span)| *span));
             for span in effects(self.project, *file, &known) {
                 self.leave_code(*file, span, STARTS);
             }

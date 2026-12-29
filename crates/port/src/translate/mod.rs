@@ -28,6 +28,7 @@ mod tasks;
 mod tests;
 mod texts;
 mod values;
+mod variables;
 mod waits;
 mod web;
 
@@ -66,10 +67,11 @@ use members::{
 use operations::FILE_PART;
 pub use outputs::Output;
 pub use packages::is_known_package;
-pub use schemas::{checked_environment, environment_guards, is_zod, variables};
+pub use schemas::{checked_environment, environment_guards, is_zod};
 pub use states::State;
 use states::States;
 pub use texts::pattern_code;
+pub use variables::variables;
 
 const MAX_CLOSURE_LENGTH: usize = 200;
 const MAX_LIST_LENGTH: usize = 60;
@@ -507,42 +509,71 @@ pub fn configured<'a>(
     output: Output,
     is_opposite: bool,
 ) -> std::result::Result<Translation, String> {
-    let attempt = |is_direct: bool| {
-        attempts((false, false), false, |mode| {
+    let mut throws = false;
+    let mut attempt = |is_direct: bool| {
+        attempts((true, false), false, |mode| {
+            throws = mode.throws;
             let mut translator = Translator::new(project, graph, file, "args", mode);
             let code = match (is_opposite, is_direct) {
-                (true, _) => translator.condition(expression)?.negate().into_code(),
+                (true, _) => {
+                    let condition = translator.condition(expression)?.negate().into_code();
+                    translator.leaf(condition)
+                }
                 (_, true) => translator.direct(expression, output)?,
                 _ => translator.output(expression, output)?,
             };
-            let code = translator.with_changes(translator.with_first(code));
-            if states::has_state(&code) {
-                return stop("uses a value which changes");
-            }
-            let code = translator.with_functions(code);
-            let helpers = translator.helpers(&code);
-            Ok(Translation {
-                states: translator.states_of(&code, &helpers),
-                helpers,
-                parameter: String::new(),
-                output: output.rust().into(),
-                waits: waits(&code),
-                is_expression: is_one_expression(&code),
-                body: code,
-            })
+            translator.at_start(code)
         })
     };
     let mut translation = attempt(true).or_else(|_| attempt(false))?;
     let body = finished(&translation.body);
     translation.body = match translation.is_expression {
+        true if throws => blocks::or_exit(&body),
         true => body,
+        false if throws => format!("run(|| -> Result<_> {{\n{body}\n}}).or_exit()"),
         false if body.contains("return ") => format!("run(|| {{\n{body}\n}})"),
         false => format!("{{\n{body}\n}}"),
     };
-    for helper in &mut translation.helpers {
-        helper.body = finished(&helper.body);
-    }
     Ok(translation)
+}
+
+#[derive(Clone, Copy)]
+pub enum Check<'a> {
+    Steps(&'a Statement<'a>),
+    Value(&'a Expression<'a>),
+}
+
+pub fn checked<'a>(
+    project: &Project<'a>,
+    graph: &Graph,
+    file: FileId,
+    check: Check<'a>,
+) -> Option<Translation> {
+    let mut throws = false;
+    let translation = attempts((true, false), false, |mode| {
+        throws = mode.throws;
+        let mut translator = Translator::new(project, graph, file, "args", mode);
+        let code = match check {
+            Check::Steps(statement) => {
+                translator.statements(std::slice::from_ref(statement), Some(Output::Unit), None)?
+            }
+            Check::Value(value) => translator.output(value, Output::FieldValue)?,
+        };
+        translator.at_start(code)
+    });
+    let mut translation = translation.ok()?;
+    if !throws && !translation.body.contains("process::exit(") {
+        return None;
+    }
+    translation.body = finished(&translation.body);
+    if matches!(check, Check::Value(_)) {
+        let body = &translation.body;
+        translation.body = match blocks::first_failing(body) {
+            Some(call) => format!("{call}?;"),
+            None => format!("run(|| -> Result<_> {{\n{body}\n}})?;"),
+        };
+    }
+    Some(translation)
 }
 
 fn request_in(parameters: &Parameters) -> Option<String> {
@@ -971,6 +1002,29 @@ impl<'t, 'a> Translator<'t, 'a> {
             jumps: Jumps::default(),
             depth: 0,
         }
+    }
+
+    fn at_start(&mut self, code: String) -> Result<Translation> {
+        let code = self.with_first(code);
+        let code = self.with_changes(code);
+        if states::has_state(&code) {
+            return stop("uses a value which changes");
+        }
+        let code = self.with_functions(code);
+        let mut helpers = self.helpers(&code);
+        let states = self.states_of(&code, &helpers);
+        for helper in &mut helpers {
+            helper.body = finished(&helper.body);
+        }
+        Ok(Translation {
+            states,
+            helpers,
+            parameter: String::new(),
+            output: String::new(),
+            waits: waits(&code),
+            is_expression: is_one_expression(&code),
+            body: code,
+        })
     }
 
     fn parameter(&self, parameters: &Parameters, body: &str) -> String {

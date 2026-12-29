@@ -44,6 +44,50 @@ pub fn end_of(code: &str, at: usize) -> usize {
     }
 }
 
+pub fn or_exit(code: &str) -> String {
+    let inner = code
+        .strip_prefix("Ok(")
+        .and_then(|code| code.strip_suffix(')'))
+        .filter(|inner| is_whole(inner))
+        .filter(|inner| !["run(", "return "].iter().any(|own| inner.contains(own)));
+    let Some(inner) = inner else {
+        return match find(code, |rest| {
+            rest.starts_with("Ok(") || rest.starts_with('{')
+        }) {
+            Some(_) => format!("run(|| -> Result<_> {{\n{code}\n}}).or_exit()"),
+            None => format!("{code}.or_exit()"),
+        };
+    };
+    let mut text = String::new();
+    let mut at = 0;
+    while at < inner.len() {
+        let end = match inner[at..].starts_with(['(', '[', '{', '?']) {
+            true => at + 1,
+            false => end_of(inner, at),
+        };
+        text.push_str(match &inner[at..end] {
+            "?" => ".or_exit()",
+            part => part,
+        });
+        at = end;
+    }
+    text
+}
+
+pub fn first_failing(code: &str) -> Option<&str> {
+    let whole = code
+        .strip_prefix("Ok(")
+        .and_then(|code| code.strip_suffix(')'))
+        .filter(|inner| is_whole(inner));
+    let Some(inner) = whole else {
+        let is_call = find(code, |rest| rest.starts_with([' ', '?', '{'])).is_none();
+        return is_call.then_some(code);
+    };
+    let end = find(inner, |rest| rest.starts_with('?'))?;
+    let rest = find(&inner[end + 1..], |rest| rest.starts_with('?'));
+    rest.is_none().then_some(&inner[..end])
+}
+
 fn find(code: &str, is_found: impl Fn(&str) -> bool) -> Option<usize> {
     let mut at = 0;
     while at < code.len() {
@@ -239,4 +283,33 @@ fn with_returns(code: &str, change: &impl Fn(Option<&str>) -> String) -> String 
         text + rest
     });
     lines.collect::<Vec<_>>().join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_setting_ends_the_program() {
+        assert_eq!(or_exit("setting(\"A\")"), "setting(\"A\").or_exit()");
+        assert_eq!(
+            or_exit("Ok(setting(\"(A)?\")?.found(pattern!(r\"(b)?\")).string())"),
+            "setting(\"(A)?\").or_exit().found(pattern!(r\"(b)?\")).string()"
+        );
+        assert_eq!(
+            or_exit("if is_on { Ok(None) } else { setting(\"A\") }"),
+            "run(|| -> Result<_> {\nif is_on { Ok(None) } else { setting(\"A\") }\n}).or_exit()"
+        );
+    }
+
+    #[test]
+    fn a_check_keeps_only_what_can_fail() {
+        assert_eq!(first_failing("setting(\"A\")"), Some("setting(\"A\")"));
+        assert_eq!(
+            first_failing("Ok(setting(\"A?\")?.to_number())"),
+            Some("setting(\"A?\")")
+        );
+        assert_eq!(first_failing("Ok(either(first()?, second()?))"), None);
+        assert_eq!(first_failing("Ok(None)"), None);
+    }
 }
