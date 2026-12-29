@@ -28,8 +28,12 @@ What it does differently from Payload:
 - A file fetched from a URL whose server does not say its length is stored with its real size. Payload saves the size 0 and stores no file.
 - Fetches ask for uncompressed content. A server that compresses anyway gets its bytes stored as they came.
 - Images have the same size and format as in Payload, not the same bytes. For the same `quality`, WebP files have the size and quality of Payload's, and AVIF files have the size with slightly less detail. The `preset` of WebP is checked but changes nothing.
+- The `width` and `height` of a JPEG or PNG photo are those of the upright picture, as the browser shows it. Payload saves the size before the rotation in the photo's EXIF data. So crops and focal points hit the place that the editor chose, and sizes are compared with the upright picture. In Payload a crop of such a photo is cut in the wrong place or fails. A photo that Payload saved gets the right size as soon as someone crops it again; a crop that is already saved stays as it is. WebP files with a rotation keep Payload's behaviour, because Chrome does not turn them.
+- An animated image does not become AVIF: a size with that format is left out, and a file with that format in `formatOptions` keeps its own. As JPEG, PNG or TIFF it becomes its first frame. Payload puts all frames below each other into one tall image, and fails when that is too tall for AVIF.
+- `SharpCollection::resize_after_crop(true)` applies `resizeOptions` with `withoutEnlargement` after a crop too. Without it a crop keeps the full resolution of the photo, as in Payload.
+- When an upload fails, `error.source` in an `afterError` hook has the reason. The answer to the client stays the same as Payload's.
 - The kernels `mks2013` and `mks2021` of sharp are refused with 501. PNG files are not interlaced and palettes are not dithered. TIFF files are packed with deflate and carry no colour profile.
-- An animated AVIF file becomes a still image. Colour profiles of grey and CMYK images are ignored.
+- An AVIF file with an animation becomes a still image. Colour profiles of grey and CMYK images are ignored.
 - A transformer returns the new value of `_transforms` instead of changing the document in place, so it cannot change other fields.
 - Two transformers that both make a variant may not give it a `generateImageName` function in one and none in the other. Whether two functions are the same is not checked.
 - The names of several transformers in an error message are joined with English words in every language.

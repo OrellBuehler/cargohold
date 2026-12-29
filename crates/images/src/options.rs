@@ -298,6 +298,10 @@ pub enum Format {
 }
 
 impl Format {
+    pub fn can_be_animated(self) -> bool {
+        matches!(self, Self::Gif | Self::Webp)
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Self::Avif => "avif",

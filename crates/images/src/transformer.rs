@@ -16,6 +16,7 @@ use indexmap::IndexMap;
 use tokio::sync::{OnceCell, Semaphore};
 
 use crate::{
+    decode::format_of,
     dynamic::{Resizing, SharpDynamic, handle_request},
     options::{Format, Load, Output, Resize, Trim, invalid},
     sharp::{Encoded, Metadata, Region, Sharp},
@@ -78,6 +79,7 @@ pub struct SharpCollection {
     pub crop: Option<bool>,
     pub focal_point: Option<bool>,
     pub format_options: Option<Document>,
+    pub resize_after_crop: bool,
     pub resize_options: Option<Document>,
     pub trim_options: Option<Value>,
     pub variants: Vec<ImageSize>,
@@ -106,6 +108,11 @@ impl SharpCollection {
 
     pub fn format_options(mut self, options: Document) -> Self {
         self.format_options = Some(options);
+        self
+    }
+
+    pub fn resize_after_crop(mut self, resizes: bool) -> Self {
+        self.resize_after_crop = resizes;
         self
     }
 
@@ -387,7 +394,7 @@ impl Instance {
 
         if let Some(crop) = saved_crop(&doc) {
             let opened = open(&source).await?;
-            if let Some(size) = opened.size() {
+            if let Some(size) = opened.shown_size() {
                 let cropped = collection.crop_file(&req, &crop, &opened, size, is_animated);
                 return Ok(match cropped.await? {
                     Some(data) => to_file(data),
@@ -399,6 +406,14 @@ impl Instance {
             return Ok(TransformedFile::default());
         }
         let opened = open(&source).await?;
+        let output = collection.format_options.as_ref();
+        let output = output.map(Output::from_document).transpose()?;
+        let still = match is_animated {
+            true => opened.still_format(output.as_ref()).await?,
+            false => None,
+        };
+        let output = output.filter(|_| still != Some(Format::Avif));
+        let is_animated = is_animated && matches!(still, None | Some(Format::Avif));
         let mut sharp = match &collection.constructor_options {
             Some(options) => {
                 let mut load = Load::from_document(options)?;
@@ -411,8 +426,8 @@ impl Instance {
         if let Some(options) = &collection.resize_options {
             sharp = sharp.resize(Resize::from_document(options)?);
         }
-        if let Some(options) = &collection.format_options {
-            sharp = sharp.to_format(Output::from_document(options)?);
+        if let Some(output) = output {
+            sharp = sharp.to_format(output);
         }
         if let Some(options) = collection
             .trim_options
@@ -444,7 +459,7 @@ impl Instance {
             return Ok(None);
         };
         let opened = open(&source).await?;
-        let Some(size) = opened.size() else {
+        let Some(size) = Sharp::upright_size_of(&opened.data) else {
             return Ok(None);
         };
         let Value::Object(mut options) = serde_json::to_value(variant)? else {
@@ -466,14 +481,22 @@ impl Instance {
             Action::ResizeWithFocalPoint => saved_focal_point(&doc),
         };
 
-        let mut sharp = opened.sharp(is_animated(&source.mime_type)).rotate();
+        let output = variant.format_options.as_ref();
+        let output = output.map(Output::from_document).transpose()?;
+        let mut is_animated = is_animated(&source.mime_type);
+        if is_animated && let Some(still) = opened.still_format(output.as_ref()).await? {
+            if still == Format::Avif {
+                return Ok(None);
+            }
+            is_animated = false;
+        }
+        let mut sharp = opened.sharp(is_animated).rotate();
         sharp = match focal_point {
             Some(point) => compute(move || extract_around(sharp, &options, size, point)).await?,
             None => sharp.resize(Resize::from_document(&options)?),
         };
         let mut is_avif = false;
-        if let Some(options) = &variant.format_options {
-            let output = Output::from_document(options)?;
+        if let Some((options, output)) = variant.format_options.as_ref().zip(output) {
             is_avif = options.get("format").and_then(format_name) == Some("avif");
             sharp = sharp.to_format(output);
         }
@@ -536,8 +559,25 @@ impl Opened {
         }
     }
 
-    fn size(&self) -> Option<(u32, u32)> {
-        Sharp::size_of(&self.data)
+    fn is_shown_upright(&self) -> bool {
+        matches!(format_of(&self.data), Some(Format::Jpeg | Format::Png))
+    }
+
+    fn shown_size(&self) -> Option<(u32, u32)> {
+        match self.is_shown_upright() {
+            true => Sharp::upright_size_of(&self.data),
+            false => Sharp::size_of(&self.data),
+        }
+    }
+
+    async fn still_format(&self, output: Option<&Output>) -> Result<Option<Format>> {
+        let format = output.and_then(|output| output.format);
+        let Some(format) = format.filter(|format| !format.can_be_animated()) else {
+            return Ok(None);
+        };
+        let animated = self.animated.clone();
+        let metadata = compute(move || animated.metadata()).await?;
+        Ok(metadata.page_height.map(|_| format))
     }
 }
 
@@ -582,6 +622,7 @@ fn saved_crop(doc: &Document) -> Option<Crop> {
 
 impl Crop {
     fn region(&self, size: (f64, f64)) -> Result<Region> {
+        let (width, height) = (self.width.min(size.0), self.height.min(size.1));
         let side = |name: &str, side: f64| {
             let is_whole = side.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(&side);
             let value = cargohold_contracts::js_number(side);
@@ -589,10 +630,10 @@ impl Crop {
             side.ok_or_else(|| invalid(name, "integer", &value))
         };
         Ok(Region {
-            left: side("left", self.x.min(size.0 - self.width))?,
-            top: side("top", self.y.min(size.1 - self.height))?,
-            width: side("width", self.width)?,
-            height: side("height", self.height)?,
+            left: side("left", self.x.min(size.0 - width))?,
+            top: side("top", self.y.min(size.1 - height))?,
+            width: side("width", width)?,
+            height: side("height", height)?,
         })
     }
 }
@@ -607,24 +648,29 @@ impl SharpCollection {
         is_animated: bool,
     ) -> Result<Option<Bytes>> {
         let size = (f64::from(size.0), f64::from(size.1));
+        let turn = |sharp: Sharp| match opened.is_shown_upright() {
+            true => sharp.rotate(),
+            false => sharp,
+        };
         let mut cropped = None;
         if size != (crop.width, crop.height) {
-            let sharp = opened.sharp(is_animated).extract(crop.region(size)?);
+            let sharp = turn(opened.sharp(is_animated)).extract(crop.region(size)?);
             cropped = Some(self.encode(sharp, req).await?.data);
         }
-        let resize = self.resize_options.as_ref();
-        let resize = resize.filter(|options| !is_truthy(options.get("withoutEnlargement")));
+        let resize = self.resize_options.as_ref().filter(|options| {
+            self.resize_after_crop || !is_truthy(options.get("withoutEnlargement"))
+        });
         let Some(options) = resize else {
             return Ok(cropped);
         };
-        let names = ["fit", "height", "position", "width"];
+        let names = ["fit", "height", "position", "width", "withoutEnlargement"];
         let options = names.into_iter().filter_map(|name| {
             let value = options.get(name)?;
             is_truthy(Some(value)).then(|| (name.to_owned(), value.clone()))
         });
         let resize = Resize::from_document(&options.collect())?;
         let data = cropped.unwrap_or_else(|| opened.data.clone());
-        let sharp = Sharp::new(data, Load::default()).resize(resize);
+        let sharp = turn(Sharp::new(data, Load::default())).resize(resize);
         Ok(Some(compute(move || sharp.encode()).await?.data))
     }
 }

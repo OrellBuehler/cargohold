@@ -1,4 +1,4 @@
-use cargohold_contracts::{Document, Req, Result, Value, document, js_number};
+use cargohold_contracts::{Document, DocumentExt, Req, Result, Value, document, js_number};
 use cargohold_fields::js::{is_number, is_truthy, to_number};
 
 use crate::{
@@ -244,15 +244,43 @@ pub fn size_of(doc: &Document) -> Option<Size> {
     Some((side("width")?, side("height")?))
 }
 
+fn details_of(stored: &Document) -> (Option<&str>, &Document) {
+    let original = stored.get("original").and_then(Value::as_object);
+    match original.filter(|original| is_truthy(original.get("width"))) {
+        Some(original) => (Some("original"), original),
+        None => (None, stored),
+    }
+}
+
+pub fn changes_crop(query: &Document, data: &Document, stored: &Document) -> bool {
+    let crop_of = |doc: &Document| doc.at("_transforms.crop").cloned();
+    let submitted = crop_of(data).filter(|crop| is_truthy(Some(crop)));
+    Edits::query_crops(query)
+        || submitted.is_some_and(|crop| !is_same(Some(&crop), crop_of(stored).as_ref()))
+}
+
+pub fn with_upright_size(stored: &Document, content: &Content) -> Option<Document> {
+    let Dimensions { width, height } = dimensions(content).ok()??;
+    let (place, details) = details_of(stored);
+    if width == height || size_of(details) != Some((height as f64, width as f64)) {
+        return None;
+    }
+    let mut doc = stored.clone();
+    let details = match place {
+        Some(place) => doc.get_mut(place)?.as_object_mut()?,
+        None => &mut doc,
+    };
+    details.insert("width".into(), width.into());
+    details.insert("height".into(), height.into());
+    Some(doc)
+}
+
 fn original_size(current: Option<&Document>, content: Option<&Content>) -> Option<Size> {
     if let Some(content) = content {
         let Dimensions { width, height } = dimensions(content).ok()??;
         return Some((width as f64, height as f64));
     }
-    let current = current?;
-    let original = current.get("original").and_then(Value::as_object);
-    let original = original.filter(|original| is_truthy(original.get("width")));
-    size_of(original.unwrap_or(current))
+    size_of(details_of(current?).1)
 }
 
 #[derive(Clone, Debug, PartialEq)]

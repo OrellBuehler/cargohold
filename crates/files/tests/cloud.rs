@@ -19,6 +19,9 @@ use cargohold::{
     json, register_upload_variants, relationship, sharp_transformer, start_with, text,
 };
 use http::{Method, Request, StatusCode};
+use pictures::{corners, turned};
+
+mod pictures;
 
 #[derive(Default)]
 struct State {
@@ -852,6 +855,37 @@ async fn an_avif_image_becomes_png_and_its_sizes_stay_avif() {
             assert!(pixel.into_iter().zip(colour).all(is_close), "{pixel:?}");
         }
     }
+}
+
+#[tokio::test]
+async fn a_turned_photo_in_a_cloud_is_cut_in_the_right_place() {
+    let site = Site::new().await;
+    let photo = File {
+        mimetype: "image/jpeg".into(),
+        ..file("a.jpg", turned("jpg", 6))
+    };
+    let doc = site.create("single", photo).await.unwrap();
+    let id = doc.id().unwrap();
+    let mut original = doc["original"].as_object().unwrap().clone();
+    assert_eq!(
+        (&original["width"], &original["height"]),
+        (&60.into(), &80.into())
+    );
+    original.extend(document! { "width": 80, "height": 60 });
+    let older = document! { "width": 80, "height": 60, "original": original };
+    site.change("single", &id, older).await;
+    site.cloud.state.lock().unwrap().ranges.clear();
+
+    let doc = site.edit("single", &id, 50, 30).await;
+    assert_eq!(site.cloud.state.lock().unwrap().ranges.len(), 1);
+    assert_eq!((&doc["width"], &doc["height"]), (&json!(30), &json!(30)));
+    let original = &doc["original"];
+    assert_eq!(
+        (&original["width"], &original["height"]),
+        (&json!(60), &json!(80))
+    );
+    let (_, data) = site.send(Method::GET, doc["url"].as_str().unwrap()).await;
+    assert_eq!(corners(&data), ["red"; 4]);
 }
 
 #[tokio::test]
