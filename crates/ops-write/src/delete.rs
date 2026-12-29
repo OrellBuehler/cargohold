@@ -174,17 +174,21 @@ async fn delete_documents(req: &Req, collection: &Collection, args: Delete) -> R
             let deleted = req
                 .transaction(async |req| {
                     let mut one = BulkResult::default();
-                    match delete_batch(&req, collection, vec![doc], &args, &mut one).await? {
-                        Some(error) => Err(error),
-                        None => Ok(one),
+                    let docs = vec![doc];
+                    let failure = delete_batch(&req, collection, docs, &args, &mut one).await?;
+                    if let Some(error) = failure {
+                        return Err(error);
                     }
+                    if let Some(refused) = one.errors.pop() {
+                        let mut error = Error::internal(refused.message);
+                        error.is_public = refused.is_public;
+                        return Err(error);
+                    }
+                    Ok(one.docs)
                 })
                 .await;
             match deleted {
-                Ok(one) => {
-                    result.docs.extend(one.docs);
-                    result.errors.extend(one.errors);
-                }
+                Ok(docs) => result.docs.extend(docs),
                 Err(error) => result.errors.push(bulk_error(req, id, &error)),
             }
         }

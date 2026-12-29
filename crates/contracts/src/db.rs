@@ -1,31 +1,70 @@
-use std::{fmt, sync::Arc};
+use std::{
+    fmt,
+    hash::{Hash, Hasher},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+};
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    DistinctPage, Document, Error, Function, I18n, Id, IntoFunction, Joins, Page, Result,
+    DistinctPage, Document, Error, Function, I18n, Id, IntoFunction, Joins, Outcome, Page, Result,
     SanitizedConfig, Select, Sort, TotalDocs, Value, Where, macros::model,
 };
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct TransactionId(Arc<str>);
+#[derive(Clone, Debug)]
+pub struct TransactionId {
+    id: Arc<str>,
+    state: Arc<Mutex<TransactionState>>,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct TransactionState {
+    pub is_owned: bool,
+    pub end: Option<Outcome>,
+}
 
 impl TransactionId {
     pub fn as_str(&self) -> &str {
-        &self.0
+        &self.id
+    }
+
+    pub fn is_lost(&self) -> bool {
+        let state = self.state();
+        state.is_owned && state.end.is_some_and(|end| end != Outcome::Saved)
+    }
+
+    pub(crate) fn state(&self) -> MutexGuard<'_, TransactionState> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl PartialEq for TransactionId {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+
+impl Eq for TransactionId {}
+
+impl Hash for TransactionId {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.id.hash(state);
     }
 }
 
 impl From<String> for TransactionId {
     fn from(id: String) -> Self {
-        Self(id.into())
+        id.as_str().into()
     }
 }
 
 impl From<&str> for TransactionId {
     fn from(id: &str) -> Self {
-        Self(id.into())
+        Self {
+            id: id.into(),
+            state: Arc::default(),
+        }
     }
 }
 

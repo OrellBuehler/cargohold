@@ -31,17 +31,24 @@ impl Cms {
     }
 
     pub async fn commit_transaction(&self, id: &TransactionId) -> Result<()> {
-        let result = self.db.commit_transaction(id).await;
-        let outcome = match result {
+        let end = id.state().end;
+        let result = match end {
+            None => self.db.commit_transaction(id).await,
+            Some(Outcome::Saved) => Ok(()),
+            Some(_) => Err(Error::lost_transaction()),
+        };
+        let outcome = end.unwrap_or(match result {
             Ok(()) => Outcome::Saved,
             Err(_) => Outcome::Unknown,
-        };
+        });
+        id.state().end = Some(outcome);
         self.follow_ups.run(Some(id), outcome).await;
         result
     }
 
     pub async fn rollback_transaction(&self, id: &TransactionId) -> Result<()> {
         let result = self.db.rollback_transaction(id).await;
+        id.state().end.get_or_insert(Outcome::RolledBack);
         self.follow_ups.run(Some(id), Outcome::RolledBack).await;
         result
     }

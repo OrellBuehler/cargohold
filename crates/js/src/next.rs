@@ -172,10 +172,12 @@ mod tests {
         };
         let request = request().await;
         let id: TransactionId = "1".into();
-        let req = request.with(|parts| parts.transaction = Some(id.clone()));
+        let mut req = request.with(|parts| parts.transaction = Some(id.clone()));
 
         tell(Some(&req), "/undone");
         req.cms.rollback_transaction(&id).await.unwrap();
+        let id: TransactionId = "2".into();
+        req = request.with(|parts| parts.transaction = Some(id.clone()));
         tell(Some(&req), "/saved");
         tokio::task::yield_now().await;
         assert!(requests.try_recv().is_err());

@@ -8,7 +8,8 @@ use std::{
 
 use async_trait::async_trait;
 use cargohold_contracts::{
-    Database, DistinctPage, Document, DocumentExt, IdType, Page, Result, TotalDocs, TransactionId,
+    Database, DistinctPage, Document, DocumentExt, Error, IdType, Page, Result, TotalDocs,
+    TransactionId,
     db::{self, DbContext, Migrations, PoolStatus},
 };
 use cargohold_migrate::{
@@ -30,6 +31,7 @@ pub(crate) struct SqliteDatabase {
     migrations: Migrations,
     tables_filter: TablesFilter,
     has_transactions: bool,
+    has_single_transaction: bool,
     transactions: Mutex<HashMap<TransactionId, Arc<Connection>>>,
     next_transaction: AtomicU64,
 }
@@ -63,6 +65,7 @@ impl SqliteDatabase {
         migrations: Migrations,
         tables_filter: TablesFilter,
         has_transactions: bool,
+        has_single_transaction: bool,
     ) -> Self {
         Self {
             engine,
@@ -70,17 +73,19 @@ impl SqliteDatabase {
             migrations,
             tables_filter,
             has_transactions,
+            has_single_transaction,
             transactions: Mutex::default(),
             next_transaction: AtomicU64::new(1),
         }
     }
 
     async fn session(&self, ctx: &DbContext) -> Result<Session> {
-        let open = ctx
-            .transaction
-            .as_ref()
-            .and_then(|id| lock(&self.transactions).get(id).cloned());
+        let id = ctx.transaction.as_ref();
+        let open = id.and_then(|id| lock(&self.transactions).get(id).cloned());
         Ok(match open {
+            None if id.is_some_and(TransactionId::is_lost) => {
+                return Err(Error::lost_transaction());
+            }
             Some(connection) => Session {
                 connection,
                 in_transaction: true,
@@ -121,6 +126,10 @@ macro_rules! stored {
                 self.store.allow_id_on_create
             }
 
+            fn bulk_operations_single_transaction(&self) -> bool {
+                self.has_single_transaction
+            }
+
             fn migrations(&self) -> &Migrations {
                 &self.migrations
             }
@@ -150,7 +159,7 @@ macro_rules! stored {
             async fn commit_transaction(&self, id: &TransactionId) -> Result<()> {
                 match self.take(id) {
                     Some(connection) => connection.commit().await,
-                    None => Ok(()),
+                    None => Err(Error::lost_transaction()),
                 }
             }
 

@@ -110,11 +110,15 @@ impl Req {
             cms: &self.cms,
             id: Some(id),
         };
+        if let Some(id) = &open.id {
+            id.state().is_owned = true;
+        }
         let req = self.with(|parts| parts.transaction = open.id.clone());
         let result = work(req).await;
         let Some(id) = open.id.take() else {
             return result;
         };
+        id.state().is_owned = false;
         match result {
             Ok(value) => {
                 self.cms.commit_transaction(&id).await?;

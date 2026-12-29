@@ -100,6 +100,10 @@ impl Error {
         Self::api(message, StatusCode::INTERNAL_SERVER_ERROR)
     }
 
+    pub fn lost_transaction() -> Self {
+        Self::internal("Nothing was saved, because an earlier error ended the transaction")
+    }
+
     pub fn configuration(name: &'static str, message: impl Into<String>) -> Self {
         Self::named(name, message, StatusCode::INTERNAL_SERVER_ERROR)
     }

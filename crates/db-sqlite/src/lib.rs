@@ -20,6 +20,7 @@ pub struct Sqlite {
     url: String,
     busy_timeout: Duration,
     transactions: bool,
+    bulk_operations_single_transaction: bool,
     migrations: Migrations,
     migration_dir: PathBuf,
     tables_filter: TablesFilter,
@@ -32,6 +33,7 @@ pub fn sqlite(url: impl Into<String>) -> Sqlite {
         url: url.into(),
         busy_timeout: Duration::from_secs(10),
         transactions: false,
+        bulk_operations_single_transaction: false,
         migrations: Migrations {
             list: Vec::new(),
             run_on_start: false,
@@ -52,6 +54,11 @@ impl Sqlite {
 
     pub fn transactions(mut self, transactions: bool) -> Self {
         self.transactions = transactions;
+        self
+    }
+
+    pub fn bulk_operations_single_transaction(mut self, single: bool) -> Self {
+        self.bulk_operations_single_transaction = single;
         self
     }
 
@@ -156,6 +163,7 @@ impl DatabaseAdapter for Sqlite {
             self.migrations.clone(),
             self.tables_filter.clone(),
             self.transactions,
+            self.bulk_operations_single_transaction,
         )))
     }
 }

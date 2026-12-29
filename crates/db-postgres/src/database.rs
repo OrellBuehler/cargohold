@@ -28,6 +28,7 @@ pub(crate) struct PostgresDatabase {
     migrations: Migrations,
     tables_filter: TablesFilter,
     has_transactions: bool,
+    has_single_transaction: bool,
     transactions: Mutex<HashMap<TransactionId, Arc<Connection>>>,
     next_transaction: AtomicU64,
 }
@@ -56,6 +57,7 @@ impl PostgresDatabase {
         migrations: Migrations,
         tables_filter: TablesFilter,
         has_transactions: bool,
+        has_single_transaction: bool,
     ) -> Self {
         Self {
             connections,
@@ -64,17 +66,19 @@ impl PostgresDatabase {
             migrations,
             tables_filter,
             has_transactions,
+            has_single_transaction,
             transactions: Mutex::default(),
             next_transaction: AtomicU64::new(1),
         }
     }
 
     async fn open(&self, ctx: &DbContext, is_read: bool) -> Result<Session> {
-        let open = ctx
-            .transaction
-            .as_ref()
-            .and_then(|id| lock(&self.transactions).get(id).cloned());
+        let id = ctx.transaction.as_ref();
+        let open = id.and_then(|id| lock(&self.transactions).get(id).cloned());
         Ok(match open {
+            None if id.is_some_and(TransactionId::is_lost) => {
+                return Err(Error::lost_transaction());
+            }
             Some(connection) => Session {
                 connection,
                 in_transaction: true,
@@ -101,6 +105,9 @@ impl PostgresDatabase {
 
     async fn end_transaction(&self, id: &TransactionId, statement: &str) -> Result<()> {
         let connection = lock(&self.transactions).remove(id);
+        if connection.is_none() && statement == "commit" {
+            return Err(Error::lost_transaction());
+        }
         if let Some(connection) = connection
             && connection.is_open()
         {
@@ -136,6 +143,10 @@ macro_rules! stored {
 
             fn allow_id_on_create(&self) -> bool {
                 self.store.allow_id_on_create
+            }
+
+            fn bulk_operations_single_transaction(&self) -> bool {
+                self.has_single_transaction
             }
 
             fn migrations(&self) -> &Migrations {

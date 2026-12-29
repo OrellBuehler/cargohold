@@ -34,6 +34,7 @@ pub struct Postgres {
     max_connections: usize,
     idle_timeout: Duration,
     transactions: bool,
+    bulk_operations_single_transaction: bool,
     read_replicas: Vec<Url>,
     read_replicas_after_write_interval: Duration,
     create_database: bool,
@@ -61,6 +62,7 @@ pub fn postgres(url: impl Into<String>) -> Postgres {
         max_connections: 10,
         idle_timeout: Duration::from_secs(10),
         transactions: true,
+        bulk_operations_single_transaction: false,
         read_replicas: Vec::new(),
         read_replicas_after_write_interval: Duration::from_secs(2),
         create_database: true,
@@ -91,6 +93,11 @@ impl Postgres {
 
     pub fn transactions(mut self, transactions: bool) -> Self {
         self.transactions = transactions;
+        self
+    }
+
+    pub fn bulk_operations_single_transaction(mut self, single: bool) -> Self {
+        self.bulk_operations_single_transaction = single;
         self
     }
 
@@ -239,6 +246,7 @@ impl DatabaseAdapter for Postgres {
             migrations,
             self.tables_filter.clone(),
             self.transactions,
+            self.bulk_operations_single_transaction,
         )))
     }
 }

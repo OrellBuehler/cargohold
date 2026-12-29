@@ -233,7 +233,7 @@ impl Connection {
             let result = match state.is_open() {
                 true if checked.is_err() => checked,
                 true => state.execute(statement).map_err(|failure| failure.error),
-                false if statement == "commit" => Err(lost_transaction()),
+                false if statement == "commit" => Err(Error::lost_transaction()),
                 false => Ok(()),
             };
             if state.is_open() {
@@ -285,7 +285,7 @@ impl State {
         work: impl FnOnce(&Handle) -> Result<T, Failure>,
     ) -> Result<T, Failure> {
         if self.in_transaction && !self.is_open() {
-            return Err(lost_transaction().into());
+            return Err(Error::lost_transaction().into());
         }
         if needs_transaction && !self.in_transaction {
             self.handle.execute("begin").map_err(failure)?;
@@ -542,8 +542,4 @@ fn failure(error: LimboError) -> Failure {
 
 fn database_error(error: LimboError) -> Error {
     Error::internal(error.to_string())
-}
-
-fn lost_transaction() -> Error {
-    Error::internal("Nothing was saved, because an earlier error ended the transaction")
 }

@@ -477,3 +477,29 @@ async fn finds_by_very_many_conditions() {
     assert_eq!(found(Where::any_of(conditions.clone())).await, 1);
     assert_eq!(found(Where::all_of(conditions)).await, 0);
 }
+
+#[tokio::test]
+async fn a_transaction_that_was_rolled_back_early_is_an_error() {
+    let cms = app(sqlite(":memory:").transactions(true)).await;
+    let lost = Error::lost_transaction().message.clone();
+    let req: Req = cms.request(RequestOptions::default());
+    let work = req.transaction(|req| async move {
+        let id = req.transaction.clone().unwrap();
+        let ctx = DbContext {
+            transaction: Some(id.clone()),
+            ..DbContext::default()
+        };
+        create(&req.cms, &ctx, "posts", document! { "title": "first" }).await;
+        req.cms.rollback_transaction(&id).await?;
+        let second = Create::new("posts", document! { "title": "second" });
+        Ok(req.cms.db.create(&ctx, second).await.unwrap_err())
+    });
+    assert_eq!(work.await.unwrap_err().message, lost);
+    assert!(all(&cms, "posts").await.is_empty());
+
+    let id = cms.db.begin_transaction().await.unwrap().unwrap();
+    cms.db.rollback_transaction(&id).await.unwrap();
+    cms.db.rollback_transaction(&id).await.unwrap();
+    let error = cms.db.commit_transaction(&id).await.unwrap_err();
+    assert_eq!(error.message, lost);
+}
