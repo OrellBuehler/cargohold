@@ -2582,3 +2582,68 @@ fn errors_are_told_apart_in_a_helper() {
          json_response(StatusCode::CONFLICT, &Document::new().with(\"b\", &error.message))\n}\n}"
     );
 }
+
+#[test]
+fn helpers_can_give_a_response() {
+    let app = "const guard = (req) => {
+            const key = req.headers.get('x-key')
+            if (key) return null
+            return Response.json({ error: 'No key' }, { status: 401 })
+        }
+        const parsed = (req) => {
+            const id = req.query.id
+            if (!id) return { ok: false, response: new Response('No id', { status: 400 }) }
+            return { ok: true, id }
+        }
+        const loaded = async (req) => {
+            const { docs } = await req.payload.find({ collection: 'posts', req })
+            if (!docs.length) return new Response(null, { status: 404 })
+            return docs[0]
+        }
+        const rule = async (req) => {";
+    let start = "fn guard(req_2: &Req) -> Result<Option<Response>> {";
+    let given = body(
+        &ENDPOINT,
+        &format!(
+            "{app} const refused = guard(req)\n if (refused) return refused\n return Response.json(1) }}"
+        ),
+    );
+    assert!(given.starts_with(start), "{given}");
+    assert!(
+        given.contains(
+            "let refused = guard(&req)?;\n\
+             if let Some(refused) = refused {\nreturn Ok(refused);\n}\n"
+        ),
+        "{given}"
+    );
+    let given = body(
+        &ENDPOINT,
+        &format!(
+            "{app} const input = parsed(req)\n if (!input.ok) return input.response\n return Response.json(input.id) }}"
+        ),
+    );
+    assert!(
+        given.contains("fn parsed(req_2: &Req) -> Result<Answer> {"),
+        "{given}"
+    );
+    assert!(
+        given.contains(
+            "if !input.value.prop(\"ok\").is_truthy() {\nreturn input.response.answered();\n}\n\
+             json_response(StatusCode::OK, &input.value.prop(\"id\"))"
+        ),
+        "{given}"
+    );
+    let given = body(
+        &ENDPOINT,
+        &format!(
+            "{app} const post = await loaded(req)\n if (post instanceof Response) return post\n return Response.json(post.title) }}"
+        ),
+    );
+    assert!(
+        given.contains(
+            "if post.response.is_some() {\nreturn post.response.answered();\n}\n\
+             json_response(StatusCode::OK, &post.value.prop(\"title\"))"
+        ),
+        "{given}"
+    );
+}

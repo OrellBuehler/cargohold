@@ -387,6 +387,13 @@ impl<'a> Translator<'_, 'a> {
             (Kind::Json | Kind::Owned | Kind::Item | Kind::Scalar, _) => {
                 Ok(format!("{}.to_id()", self.reference(term)?))
             }
+            (Kind::Integer | Kind::Number, _) => {
+                let is_single = !term.code.starts_with('-') && !term.code.contains(' ');
+                Ok(match is_single || term.code.starts_with('(') {
+                    true => format!("{}.to_id()", term.code),
+                    false => format!("({}).to_id()", term.code),
+                })
+            }
             _ => stop("computes an ID in an unusual way"),
         }
     }

@@ -3,7 +3,10 @@ use std::path::PathBuf;
 use cargohold::{
     Block, Cms, Collection, Config, Document, DocumentExt, Error, IdColumn, LocalApi, Localization,
     Req, RequestOptions, Sqlite, Start, UpdateById, Value, Where, array, blocks, checkbox, date,
-    db::{Create, DbContext, DeleteMany, Execute, Find, PushSchema, Reset, UpdateJobs, UpdateMany},
+    db::{
+        Create, DbContext, DeleteMany, Execute, Find, PushSchema, Query, Reset, UpdateJobs,
+        UpdateMany,
+    },
     document, field, json, number, relationship, select, sqlite, start_with, text,
 };
 
@@ -502,4 +505,74 @@ async fn a_transaction_that_was_rolled_back_early_is_an_error() {
     cms.db.rollback_transaction(&id).await.unwrap();
     let error = cms.db.commit_transaction(&id).await.unwrap_err();
     assert_eq!(error.message, lost);
+}
+
+#[tokio::test]
+async fn runs_any_statement_and_counts_rows() {
+    let file = File::new("query");
+    let cms = app(file.sqlite()).await;
+    let ctx = DbContext::default();
+    let script = "create table items (id integer primary key, name text unique not null, \
+                  amount integer check (amount < 100), parent integer references items (id)); \
+                  insert into items (name, amount) values ('a', 1), ('b', 2), ('c', 3)";
+    let req = cms.request(RequestOptions::default());
+    req.execute_script(script).await.unwrap();
+    for (sql, params, rows, count) in [
+        (
+            "-- it's first\nselect id, name from items where id > $2 or name = $1 order by id",
+            vec![json!("a"), json!(2)],
+            json!([{ "id": 1, "name": "a" }, { "id": 3, "name": "c" }]),
+            2,
+        ),
+        (
+            "select '$1' as a, ?2 as b, ?1 as c",
+            vec![json!(1), json!("x")],
+            json!([{ "a": "$1", "b": "x", "c": 1 }]),
+            1,
+        ),
+        (
+            "with x as (select 1 as id) update items set amount = 9 \
+             where id in (select id from x) returning id",
+            vec![],
+            json!([{ "id": 1 }]),
+            1,
+        ),
+        ("update items set amount = 5", vec![], json!([]), 3),
+        ("select id from items where false", vec![], json!([]), 0),
+        ("create table others (id)", vec![], json!([]), 0),
+        ("delete from items where id > 1", vec![], json!([]), 2),
+    ] {
+        let query = Query::new(sql).params(params);
+        let result = cms.db.query(&ctx, query).await.unwrap();
+        assert_eq!(json!(result.rows), rows, "{sql}");
+        assert_eq!(result.row_count, count, "{sql}");
+    }
+    for (sql, code) in [
+        (
+            "insert into items (name) values ('a')",
+            "SQLITE_CONSTRAINT_UNIQUE",
+        ),
+        (
+            "insert into items (id, name) values (1, 'z')",
+            "SQLITE_CONSTRAINT_PRIMARYKEY",
+        ),
+        (
+            "insert into items (amount) values (1)",
+            "SQLITE_CONSTRAINT_NOTNULL",
+        ),
+        ("update items set amount = 100", "SQLITE_CONSTRAINT_CHECK"),
+        (
+            "update items set parent = 99",
+            "SQLITE_CONSTRAINT_FOREIGNKEY",
+        ),
+        ("selec 1", "SQLITE_ERROR"),
+    ] {
+        let error = cms.db.query(&ctx, Query::new(sql)).await.unwrap_err();
+        let error = error.database_error().unwrap();
+        assert_eq!(error.code, code, "{error}");
+        if code == "SQLITE_CONSTRAINT_UNIQUE" {
+            assert_eq!(error.message, "UNIQUE constraint failed: items.name");
+            assert_eq!(error.table.as_deref(), Some("items"));
+        }
+    }
 }

@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::{
     BTreeMap, Body, Capture, Captures, HashMap, HashSet, Jumps, Kind, LATER_WAIT, Local, Mode,
     Result, Stop, Term, Translation, Translator, WAIT, attempts, members::parameters, mentions,
-    outputs::Output, stop, values::Property, waits,
+    outputs::Output, responses::Answers, stop, values::Property, waits,
 };
 use crate::rust::{Before, Token, names, quote};
 
@@ -215,6 +215,7 @@ impl<'a> Translator<'_, 'a> {
             is_nested: false,
             keeps_values: false,
             jumps: Jumps::default(),
+            answers: Answers::default(),
             depth: self.depth,
         }
     }

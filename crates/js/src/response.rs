@@ -1,4 +1,4 @@
-use cargohold_contracts::{Body, Response, Result};
+use cargohold_contracts::{Body, Error, Response, Result, Value};
 use http::{HeaderMap, HeaderValue, StatusCode, header::CONTENT_TYPE};
 
 use crate::{Header, Js};
@@ -21,6 +21,38 @@ pub fn bytes_response(status: StatusCode, bytes: impl Into<Body>) -> Result<Resp
     let mut response = empty_response(status)?;
     *response.body_mut() = bytes.into();
     Ok(response)
+}
+
+#[derive(Debug, Default)]
+pub struct Answer {
+    pub value: Option<Value>,
+    pub response: Option<Response>,
+}
+
+impl Answer {
+    pub fn of(value: impl Into<Option<Value>>) -> Self {
+        Self {
+            value: value.into(),
+            response: None,
+        }
+    }
+
+    pub fn and(self, response: impl Into<Option<Response>>) -> Self {
+        Self {
+            response: response.into(),
+            ..self
+        }
+    }
+}
+
+pub trait Answered {
+    fn answered(self) -> Result<Response>;
+}
+
+impl Answered for Option<Response> {
+    fn answered(self) -> Result<Response> {
+        self.ok_or_else(|| Error::internal("The endpoint gave no response"))
+    }
 }
 
 pub trait WithHeader {

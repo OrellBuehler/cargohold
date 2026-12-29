@@ -17,6 +17,7 @@ mod write;
 
 pub use handler::{Comparison, Operand, OperatorHandler, missing_extension};
 pub use name::snake_case;
+pub use read::js_numbers;
 pub use schema::{
     Column, ColumnDefault, ColumnKind, Dialect, ForeignKey, IdColumn, Index, OnDelete, Options,
     Reference, Schema, SchemaHook, Table,

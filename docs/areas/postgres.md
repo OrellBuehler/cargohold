@@ -25,7 +25,8 @@ The work below is written. Migrations and changes to existing tables are an area
 - **Read replicas:** `.read_replica(url)`, once for each. Reads outside a transaction go to the replicas in turn. For two seconds after a write they go to the primary (`.read_replicas_after_write_interval(..)`). When a replica cannot be reached, the primary answers.
 - **Missing database:** it is created when the app starts, unless `.create_database(false)` is set.
 - **Own tables and columns:** `.after_schema_init(|schema| ..)` changes the tables before they are created, for both of Payload's schema hooks. It adds tables, columns of any type, indexes, unique constraints and checks, and it changes existing columns. Write expressions as Postgres prints them, otherwise development mode sets a default again at every start. Foreign keys over several columns, policies and views belong in a migration.
-- **Vectors:** add the column with that hook, such as `ColumnKind::custom("vector(3)")`, and `.extension("vector")`. A JSON field with the same name reads and writes it, `cms.db.execute(..)` searches it.
+- **Vectors:** add the column with that hook, such as `ColumnKind::custom("vector(3)")`, and `.extension("vector")`. A JSON field with the same name reads and writes it, `cms.db.query(..)` searches it.
+- **SQL of the app:** `cms.db.query(&ctx, Query::new("select .. where id = $1").params([id]))` stands for `payload.db.drizzle.execute(..)` and `payload.db.sessions[id].db.execute(..)`. With the context of a request it runs in the request's transaction. Rows, values, the number of changed rows and errors are like those of node-postgres under Drizzle, so `bigint`, `numeric` and dates are text as Postgres writes it. `error.database_error()` has the code, such as `23505`, the constraint, the detail and the table, also when creating or updating a document fails.
 - **Connections:** idle ones are closed after ten seconds as in node-postgres (`.idle_timeout(..)`). `.transactions(false)` stands for `transactionOptions: false`. `.bulk_operations_single_transaction(true)` gives every document of a bulk update or delete a transaction of its own, so one that fails undoes only itself. For an isolation level, add `options=-c%20default_transaction_isolation%3Dserializable` to the URL.
 - **Log of all SQL statements:** start the app with `LOG_LEVEL=trace` instead of `logger: true`.
 - **On Cargohold alone:** 385 of the 446 tests of this area pass, listed in `compat/pass/postgres.txt`. The other 61 change JavaScript objects while they run, look into Payload's database library or run migrations written in TypeScript. They are listed there and in `compat/pass/migrations.txt`, each with the Rust test that covers it or the reason.
@@ -82,9 +83,12 @@ The work below is written. Migrations and changes to existing tables are an area
 - New documents get their UUID v7 from the database.
 - A certificate needs the name of the server as alternative name and version 3. Node also accepts a name that is only in the subject.
 
+- `query` gives `bytea`, `point` and `circle` as the text that Postgres writes. Payload gives objects. A row without a type, such as `row(1, 2)`, and `aclitem` are errors.
+- `query` runs one statement at a time and no `COPY`. For several statements there is `execute_script(..)`.
+
 ### Left out
 
-- `generateSchemaOutputFile` and `payload.db.drizzle`: they are for Payload's JavaScript database library. `cms.db.execute(..)` runs SQL with parameters.
+- `generateSchemaOutputFile` and the query builder of `payload.db.drizzle`: they are for Payload's JavaScript database library. `cms.db.query(..)` runs SQL with parameters.
 
 ## Work, in this order
 

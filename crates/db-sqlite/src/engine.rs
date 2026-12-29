@@ -4,7 +4,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-use cargohold_contracts::{Document, Error, Result, Value, db::PoolStatus, record_error};
+use cargohold_contracts::{
+    DatabaseError, Error, Result, Value,
+    db::{PoolStatus, QueryResult},
+    record_error,
+};
 use cargohold_sql::{Failure, Rows, Unique, statement_span};
 use percent_encoding::percent_decode_str;
 use tokio::{
@@ -182,20 +186,20 @@ impl Connection {
         .await
     }
 
-    pub async fn execute(
+    pub async fn query(
         &self,
         statement: Statement,
         needs_transaction: bool,
-    ) -> Result<Vec<Document>, Failure> {
+    ) -> Result<QueryResult, Failure> {
         let writes = statement.writes();
         self.with(writes, needs_transaction, move |handle| {
             let mut rows = Vec::new();
-            each_row(handle, &statement, |names, row| {
+            let row_count = each_row(handle, &statement, |names, row| {
                 let values = row.iter().map(value);
                 rows.push(names.iter().cloned().zip(values).collect());
                 Ok(())
             })?;
-            Ok(rows)
+            Ok(QueryResult { rows, row_count })
         })
         .await
     }
@@ -464,7 +468,7 @@ fn each_row(
     handle: &Handle,
     statement: &Statement,
     read: impl FnMut(&[String], &[Stored]) -> Result<()>,
-) -> Result<(), Failure> {
+) -> Result<u64, Failure> {
     trace!(binds = ?statement.binds, "{}", statement.text);
     spanned(&statement.text, || read_rows(handle, statement, read))
 }
@@ -479,25 +483,35 @@ fn read_rows(
     handle: &Handle,
     statement: &Statement,
     mut read: impl FnMut(&[String], &[Stored]) -> Result<()>,
-) -> Result<(), Failure> {
+) -> Result<u64, Failure> {
     let mut prepared = handle.prepare(&statement.text).map_err(failure)?;
-    for (index, bind) in statement.binds.iter().enumerate() {
-        let Some(index) = NonZero::new(index + 1) else {
-            continue;
+    let first = prepared.parameters().name(NonZero::<usize>::MIN);
+    let has_names = first.is_some_and(|name| name.starts_with('$'));
+    for (number, bind) in (1..).zip(&statement.binds) {
+        let index = match has_names {
+            true => prepared.parameter_index(&format!("${number}")),
+            false => NonZero::new(number),
         };
-        prepared.bind_at(index, bind.clone()).map_err(failure)?;
+        if let Some(index) = index {
+            prepared.bind_at(index, bind.clone()).map_err(failure)?;
+        }
     }
     let names = (0..prepared.num_columns()).map(|index| prepared.get_column_name(index).into());
     let names: Vec<String> = names.collect();
+    let mut count = 0;
     loop {
         match prepared.step_with_structured_errors().map_err(failure)? {
             StepResult::Row => {
                 if let Some(row) = prepared.row() {
                     let row: Vec<_> = row.get_values().cloned().collect();
                     read(&names, &row)?;
+                    count += 1;
                 }
             }
-            StepResult::Done => return Ok(()),
+            StepResult::Done if names.is_empty() => {
+                return Ok(prepared.n_change().try_into().unwrap_or_default());
+            }
+            StepResult::Done => return Ok(count),
             StepResult::Interrupt | StepResult::Busy => return Err(failure(LimboError::Busy)),
             StepResult::IO | StepResult::Yield | StepResult::Sleep { .. } => {
                 prepared.get_pager().io.step().map_err(failure)?;
@@ -541,5 +555,39 @@ fn failure(error: LimboError) -> Failure {
 }
 
 fn database_error(error: LimboError) -> Error {
-    Error::internal(error.to_string())
+    let violation = match &error {
+        LimboError::ConstraintViolation(violation) => Some(violation),
+        _ => None,
+    };
+    Error::database(DatabaseError {
+        code: code(&error).into(),
+        message: error.to_string(),
+        constraint: violation.and_then(|violation| violation.index_name.clone()),
+        detail: None,
+        table: violation.and_then(|violation| violation.table_name.clone()),
+    })
+}
+
+fn code(error: &LimboError) -> &'static str {
+    match error {
+        LimboError::ConstraintViolation(violation) => match violation.kind {
+            ConstraintKind::PrimaryKey => "SQLITE_CONSTRAINT_PRIMARYKEY",
+            ConstraintKind::Unique => "SQLITE_CONSTRAINT_UNIQUE",
+            ConstraintKind::ForeignKey => "SQLITE_CONSTRAINT_FOREIGNKEY",
+            ConstraintKind::NotNull => "SQLITE_CONSTRAINT_NOTNULL",
+            ConstraintKind::Check => "SQLITE_CONSTRAINT_CHECK",
+            ConstraintKind::Trigger => "SQLITE_CONSTRAINT_TRIGGER",
+            ConstraintKind::Datatype => "SQLITE_CONSTRAINT_DATATYPE",
+            ConstraintKind::Other => "SQLITE_CONSTRAINT",
+        },
+        LimboError::ForeignKeyConstraint(_) => "SQLITE_CONSTRAINT_FOREIGNKEY",
+        LimboError::Constraint(_) => "SQLITE_CONSTRAINT",
+        LimboError::Raise(_, error) => code(error),
+        LimboError::Busy | LimboError::BusySnapshot | LimboError::StatementsInProgress(_) => {
+            "SQLITE_BUSY"
+        }
+        LimboError::DatatypeMismatch => "SQLITE_MISMATCH",
+        LimboError::DatabaseFull => "SQLITE_FULL",
+        _ => "SQLITE_ERROR",
+    }
 }

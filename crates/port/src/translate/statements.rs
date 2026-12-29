@@ -88,6 +88,12 @@ impl<'a> Translator<'_, 'a> {
                     return Ok(lines.join("\n"));
                 }
                 Statement::IfStatement(statement) => {
+                    if output == Some(Output::Response)
+                        && let Some(code) = self.early_response(statement)?
+                    {
+                        lines.push(code);
+                        continue;
+                    }
                     let test = self.condition(&statement.test)?;
                     let yes = branch(&statement.consequent);
                     let no = statement.alternate.as_ref().map(branch);
@@ -111,6 +117,9 @@ impl<'a> Translator<'_, 'a> {
                     let yes_code = self.statements(yes, output, own_tail)?;
                     if ends(yes) {
                         self.locals = locals;
+                        if no.is_none() {
+                            self.without_response(&statement.test);
+                        }
                     }
                     let mut code = format!("if {} {{\n{yes_code}\n}}", test.into_code());
                     if let Some(no) = no {
@@ -167,7 +176,12 @@ impl<'a> Translator<'_, 'a> {
                                 else {
                                     return stop("takes a list apart");
                                 };
-                                let term = self.awaited(value);
+                                let term = match self.awaited(value) {
+                                    Err(stop) if !matches!(stop, Stop::Reason(_)) => {
+                                        return Err(stop);
+                                    }
+                                    term => term,
+                                };
                                 let term = self.declare(pattern, term, &mut lines);
                                 self.bind_here(pattern, term, &mut lines);
                             }
@@ -400,7 +414,7 @@ impl<'a> Translator<'_, 'a> {
         lines.push(format!("let {name} = {};", bare(&code)));
         match kind {
             Kind::Bool => boolean(name),
-            Kind::Choice | Kind::Dated | Kind::Fields(_) => Term {
+            Kind::Answer | Kind::Choice | Kind::Dated | Kind::Fields(_) => Term {
                 constant: term.constant,
                 ..Term::place(name, kind)
             },

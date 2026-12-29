@@ -594,6 +594,7 @@ dependencies = [
  "cargohold-contracts",
  "cargohold-migrate",
  "cargohold-sql",
+ "futures-core",
  "rustls",
  "rustls-graviola",
  "serde_json",

@@ -100,6 +100,7 @@ forward! {
     delete_global_versions(DeleteGlobalVersions) -> ();
     update_jobs(UpdateJobs) -> Option<Vec<Document>>;
     execute(Execute) -> Vec<Document>;
+    query(Query) -> QueryResult;
     execute_script(ExecuteScript) -> ();
     predefined_migration(PredefinedMigration) -> ();
     reset(Reset) -> ();

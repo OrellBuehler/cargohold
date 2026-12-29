@@ -343,6 +343,7 @@ const TRAITS: &[(&str, &[&str])] = &[
             "take_last_at",
         ],
     ),
+    ("Answered", &["answered"]),
     ("NotPorted", &["not_ported"]),
     ("OrExit", &["or_exit"]),
     ("When", &["when", "when_some"]),
@@ -623,7 +624,8 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             }
             _ if matches!(
                 name,
-                "Collator"
+                "Answer"
+                    | "Collator"
                     | "DateFormat"
                     | "Fetch"
                     | "Held"

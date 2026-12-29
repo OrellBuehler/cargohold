@@ -13,7 +13,9 @@ use super::{
     is_whole, locks,
     locks::Access,
     members::PARSED,
-    mentions, passed, source_of, stop,
+    mentions, passed,
+    responses::Answers,
+    source_of, stop,
     values::{Property, bare},
     waits,
 };
@@ -39,6 +41,7 @@ pub struct Function {
     skipped: Vec<usize>,
     outer: Vec<Outer>,
     output: Output,
+    answers: Answers,
     throws: bool,
     waits: bool,
 }
@@ -54,6 +57,7 @@ pub enum Given {
     Json,
     Parsed,
     Request,
+    Response,
     Schema,
     User,
 }
@@ -70,6 +74,7 @@ impl Given {
             Self::Json => Kind::Json,
             Self::Parsed => Kind::Fields(PARSED),
             Self::Request => Kind::Request,
+            Self::Response => Kind::Response,
             Self::Schema => Kind::Schema,
         }
     }
@@ -85,6 +90,7 @@ impl Given {
             Self::Json => format!("Option<&{life}Value>"),
             Self::Parsed => format!("&{life}Parsed"),
             Self::Request => format!("&{life}Req"),
+            Self::Response => "Response".into(),
             Self::Schema => format!("&{life}Schema"),
             Self::User => format!("Option<&{life}User>"),
         }
@@ -420,6 +426,7 @@ impl<'a> Translator<'_, 'a> {
                 | Given::Function(_)
                 | Given::Parsed
                 | Given::Request
+                | Given::Response
                 | Given::Schema) => own,
                 own if is_shared => own,
                 _ => Given::Json,
@@ -468,20 +475,43 @@ impl<'a> Translator<'_, 'a> {
         };
         let code = format!("{}({mark}{})", function.name, all.join(", "));
         let kind = match function.output {
+            Output::Answer => Kind::Answer,
             Output::Condition => Kind::Bool,
             Output::Date => Kind::Date,
+            Output::MaybeResponse => Kind::MaybeResponse,
+            Output::Response => Kind::Response,
             Output::String => Kind::Text,
             Output::Unit => Kind::Undefined,
             _ => Kind::Owned,
         };
-        if function.waits {
-            return self.wait(&code, kind);
-        }
-        if function.throws {
+        let term = if function.waits {
+            self.wait(&code, kind)?
+        } else if function.throws {
             self.must_throw()?;
-            return Ok(Term::new(format!("{code}?"), kind));
+            Term::new(format!("{code}?"), kind)
+        } else {
+            Term::new(code, kind)
+        };
+        for (term, given) in given.iter().zip(&function.kinds) {
+            if *given == Given::Response && term.is_place {
+                self.lose(&term.code);
+            }
         }
-        Ok(Term::new(code, kind))
+        Ok(match function.answers.key {
+            Some(key) if kind == Kind::Answer => Term {
+                constant: key.into(),
+                ..term
+            },
+            _ => term,
+        })
+    }
+
+    fn lose(&mut self, code: &str) {
+        for local in self.locals.values_mut() {
+            if matches!(local, Local::Term(term) if term.code == code) {
+                *local = Local::Unavailable("uses a response after a function got it".into());
+            }
+        }
     }
 
     pub fn lent_option(&mut self, term: &Term) -> Result<String> {
@@ -519,6 +549,7 @@ impl<'a> Translator<'_, 'a> {
                 Given::FormerDocument
             }
             Kind::Request if term.is_place => Given::Request,
+            Kind::Response => Given::Response,
             Kind::Error | Kind::SchemaError => Given::Failure,
             Kind::Fields(PARSED) if !self.holds_date(term) => Given::Parsed,
             Kind::Schema if !self.holds_date(term) => Given::Schema,
@@ -534,8 +565,7 @@ impl<'a> Translator<'_, 'a> {
             _ if self.given.contains_key(code) => code.into(),
             Given::Failure if term.kind == Kind::Error => format!("Some(&{code})"),
             Given::Failure => format!("{code}.as_ref()"),
-            Given::Schema => code.into(),
-            Given::Date => code.into(),
+            Given::Date | Given::Response | Given::Schema => code.into(),
             Given::FormerDocument => format!("{code}.as_deref()"),
             Given::User => format!("{code}.as_ref()"),
             _ => format!("&{code}"),
@@ -563,6 +593,7 @@ impl<'a> Translator<'_, 'a> {
             skipped: Vec::new(),
             outer: Vec::new(),
             output: source.gives(),
+            answers: Answers::default(),
             throws: false,
             waits: false,
         };
@@ -616,60 +647,113 @@ impl<'a> Translator<'_, 'a> {
         let Some(called) = self.name_of(callee) else {
             return stop("calls an unnamed function");
         };
-        let mut last = Stop::Reason("calls a function".into());
+        let function = |output| Function {
+            name: format!("{HELPER}{}_{}", key.0, key.1),
+            is_shared: true,
+            called: called.clone(),
+            code: String::new(),
+            signature: String::new(),
+            body: String::new(),
+            kinds: kinds.clone(),
+            skipped: Vec::new(),
+            outer: Vec::new(),
+            output,
+            answers: Answers::default(),
+            throws: false,
+            waits: false,
+        };
+        let mentions_response = self.mentions_response(key.0, source);
+        let mut reason = None;
+        if mentions_response {
+            match self.define_answer(callee, key, source, &function) {
+                Ok(true) => return Ok(()),
+                Ok(false) => {}
+                Err(own) => reason = Some(own),
+            }
+        }
+        let mut last = "calls a function".to_string();
         for output in self.shared_outputs(key.0, source) {
-            let mut function = Function {
-                name: format!("{HELPER}{}_{}", key.0, key.1),
-                is_shared: true,
-                called: called.clone(),
-                code: String::new(),
-                signature: String::new(),
-                body: String::new(),
-                kinds: kinds.clone(),
-                skipped: Vec::new(),
-                outer: Vec::new(),
-                output,
-                throws: false,
-                waits: false,
-            };
-            let mut done = None;
-            let result = attempts((true, true), false, |mode| {
-                function.throws = mode.throws;
-                loop {
-                    self.functions.insert(key, function.clone());
-                    let defined = self.defined(callee, key, source, &function, mode.clone())?;
-                    if defined.waits && !function.waits {
-                        function.waits = true;
-                        function.throws = true;
-                        if !mode.throws {
-                            return Err(Stop::Throws);
-                        }
-                        continue;
-                    }
-                    let translation = Translation {
-                        parameter: String::new(),
-                        output: String::new(),
-                        body: defined.body.clone(),
-                        is_expression: false,
-                        waits: defined.waits,
-                        helpers: Vec::new(),
-                        states: Vec::new(),
-                    };
-                    done = Some(defined);
-                    return Ok(translation);
-                }
-            });
-            self.functions.remove(&key);
-            match (result, done) {
-                (Ok(_), Some(defined)) => {
+            match self.define_as(callee, key, source, function(output)) {
+                Ok(defined) => {
                     self.functions.insert(key, defined);
                     return Ok(());
                 }
-                (Err(reason), _) => last = Stop::Reason(reason),
-                _ => {}
+                Err(reason) => last = reason,
             }
         }
-        Err(last)
+        if !mentions_response && let Ok(true) = self.define_answer(callee, key, source, &function) {
+            return Ok(());
+        }
+        Err(Stop::Reason(reason.unwrap_or(last)))
+    }
+
+    fn define_answer(
+        &mut self,
+        callee: &Expression<'a>,
+        key: Key,
+        source: &Source<'a>,
+        function: &impl Fn(Output) -> Function,
+    ) -> std::result::Result<bool, String> {
+        let answer = self.define_as(callee, key, source, function(Output::Answer))?;
+        let found = &answer.answers;
+        if found.key.is_none() && !found.is_whole {
+            return Ok(false);
+        }
+        if found.key.is_some() && found.is_whole {
+            return Err("returns responses in two ways".into());
+        }
+        let mut defined = Err(String::new());
+        if !found.has_values {
+            defined = self
+                .define_as(callee, key, source, function(Output::Response))
+                .or_else(|_| self.define_as(callee, key, source, function(Output::MaybeResponse)));
+        }
+        self.functions.insert(key, defined.unwrap_or(answer));
+        Ok(true)
+    }
+
+    fn define_as(
+        &mut self,
+        callee: &Expression<'a>,
+        key: Key,
+        source: &Source<'a>,
+        mut function: Function,
+    ) -> std::result::Result<Function, String> {
+        let mut done = None;
+        let result = attempts((true, true), false, |mode| {
+            function.throws = mode.throws;
+            loop {
+                self.functions.insert(key, function.clone());
+                let defined = self.defined(callee, key, source, &function, mode.clone())?;
+                if defined.waits && !function.waits {
+                    function.waits = true;
+                    function.throws = true;
+                    if !mode.throws {
+                        return Err(Stop::Throws);
+                    }
+                    continue;
+                }
+                let translation = Translation {
+                    parameter: String::new(),
+                    output: String::new(),
+                    body: defined.body.clone(),
+                    is_expression: false,
+                    waits: defined.waits,
+                    helpers: Vec::new(),
+                    states: Vec::new(),
+                };
+                done = Some(defined);
+                return Ok(translation);
+            }
+        });
+        self.functions.remove(&key);
+        result?;
+        done.ok_or_else(|| "calls a function".into())
+    }
+
+    pub fn mentions_response(&self, file: FileId, source: &Source<'a>) -> bool {
+        let text = source.span.source_text(self.project.files[file].source);
+        text.contains("Response")
     }
 
     pub fn shared_outputs(&self, file: FileId, source: &Source<'a>) -> Vec<Output> {
@@ -756,6 +840,7 @@ impl<'a> Translator<'_, 'a> {
         inner.lent.clear();
         inner.given.clear();
         inner.functions = self.functions.clone();
+        inner.answers = Answers::default();
         let reserved = inner.mode.reserved.iter().cloned();
         inner.names = reserved.chain([function.name.clone()]).collect();
         if function.is_shared {
@@ -806,7 +891,10 @@ impl<'a> Translator<'_, 'a> {
         };
         if function.is_shared
             && (inner.changes
-                || inner.changed.iter().any(|name| parameters.contains(name))
+                || parameters
+                    .iter()
+                    .zip(&function.kinds)
+                    .any(|(name, kind)| *kind != Given::Response && inner.changed.contains(name))
                 || mentions(&code, inner.root))
         {
             return stop("changes its parameters");
@@ -885,7 +973,11 @@ impl<'a> Translator<'_, 'a> {
                 true => name.clone(),
                 false => format!("_{name}"),
             };
-            types.push(format!("{place}: {}", kind.rust(life)));
+            let changes = match *kind == Given::Response && inner.changed.contains(name) {
+                true => "mut ",
+                false => "",
+            };
+            types.push(format!("{changes}{place}: {}", kind.rust(life)));
             if !matches!(kind, Given::Function(_) | Given::Json) {
                 shared.push(name);
             }
@@ -932,6 +1024,7 @@ impl<'a> Translator<'_, 'a> {
             body,
             skipped,
             outer,
+            answers: inner.answers,
             waits: is_waiting,
             throws: function.throws || is_waiting,
             ..function.clone()

@@ -25,6 +25,7 @@ Stores documents in SQLite with the same tables as Payload.
 - The tables are the same as Payload's in all 127 test apps that can be compared: `PAYLOAD_DATABASE=sqlite bun crates/storage-check/run.ts schema`.
 - Development mode and `migrate:create` work. `CARGOHOLD_RANDOM_CASES=500 cargo test -p cargohold-migrate --test sqlite` changes random tables that hold rows, and checks that every row is kept or that nothing changed.
 - Payload's predefined migrations for SQLite work: `row-ids`, `sizes-to-variants`, `localize-status` and `blocks-as-json`. Each runs as a whole or not at all, also with `transactions(false)`.
+- `cms.db.query(..)` runs the app's own SQL, with `?` or `$1` for parameters, and gives the number of changed rows. Errors keep their code, such as `SQLITE_CONSTRAINT_UNIQUE`, see [Postgres](postgres.md).
 - Payload's own operations work on our storage: `PAYLOAD_DATABASE=sqlite bun crates/storage-check/run.ts tests <suite>`. Payload creates the file and its tables there, and our storage does the rest.
 - Everything that Payload's suites pass on Postgres also passes on SQLite, see `compat/pass/sqlite.txt`. When an area adds tests to its list, `bun compat/run.ts try <suite> --area sqlite --database sqlite --add` adds them here.
 

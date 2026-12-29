@@ -21,15 +21,16 @@
   },
   "endpoints/login.rs": {
     "finish_o_auth": "77f831e4",
-    "finish_o_auth_handler": "92ed2a21",
+    "finish_o_auth_handler": "d2de4f2d",
     "leave": "a54c3b57",
     "leave_handler": "bc8aea89",
     "request_link": "b3ac0588",
     "request_link_handler": "f9c94c6c",
+    "sign_in": "574aecc2",
     "start_o_auth": "2cac18c6",
     "start_o_auth_handler": "60229721",
     "use_link": "a936f7e1",
-    "use_link_handler": "b49c4d6a"
+    "use_link_handler": "7075ed89"
   },
   "endpoints/members.rs": {
     "import_members": "5d403a45",

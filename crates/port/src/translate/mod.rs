@@ -18,6 +18,7 @@ mod members;
 mod operations;
 mod outputs;
 mod packages;
+mod responses;
 mod rich_texts;
 mod schemas;
 mod statements;
@@ -67,6 +68,7 @@ use members::{
 use operations::FILE_PART;
 pub use outputs::Output;
 pub use packages::is_known_package;
+use responses::{Answers, answered_value};
 pub use schemas::{checked_environment, environment_guards, is_zod};
 pub use states::State;
 use states::States;
@@ -275,6 +277,7 @@ struct Translator<'t, 'a> {
     is_nested: bool,
     keeps_values: bool,
     jumps: Jumps,
+    answers: Answers,
     depth: usize,
 }
 
@@ -1000,6 +1003,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             is_nested: false,
             keeps_values: false,
             jumps: Jumps::default(),
+            answers: Answers::default(),
             depth: 0,
         }
     }
@@ -1305,6 +1309,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             is_nested: true,
             keeps_values: self.keeps_values,
             jumps: Jumps::default(),
+            answers: Answers::default(),
             depth: self.depth + 1,
         }
     }
@@ -1583,6 +1588,23 @@ impl<'t, 'a> Translator<'t, 'a> {
                 format!("env::var({}).ok()", quote(key)),
                 Kind::Scalar,
             )),
+            Kind::Answer if term.constant == key => Ok(Term {
+                is_place: term.is_place,
+                ..Term::new(format!("{}.response", term.code), Kind::MaybeResponse)
+            }),
+            Kind::Answer => self.member(&answered_value(term), key),
+            Kind::Response => match key {
+                "headers" => Ok(Term::new(format!("{}.headers()", term.code), Kind::Headers)),
+                "ok" => Ok(Term::new(
+                    format!("{}.status().is_success()", term.code),
+                    Kind::Bool,
+                )),
+                "status" => Ok(Term::new(
+                    format!("{}.status().as_u16()", term.code),
+                    Kind::Integer,
+                )),
+                _ => stop(format!("reads `{key}` of a response")),
+            },
             Kind::Collections => self.computed(term, &Term::constant(key.into())),
             Kind::Fields(COLLECTION_IN) if key == "config" => Ok(term.clone()),
             Kind::Dated => self.dated_member(term, key),
