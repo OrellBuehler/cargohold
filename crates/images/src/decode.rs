@@ -91,6 +91,23 @@ pub fn size_of(data: &Bytes) -> Option<(u32, u32)> {
     reader.ok()?.into_dimensions().ok()
 }
 
+pub fn upright_size_of(data: &Bytes) -> Option<(u32, u32)> {
+    if format_of(data)? == Format::Avif {
+        return avif::size_of(data);
+    }
+    let reader = ImageReader::new(Cursor::new(data)).with_guessed_format();
+    let mut decoder = reader.ok()?.into_decoder().ok()?;
+    let (width, height) = decoder.dimensions();
+    Some(match decoder.orientation().is_ok_and(swaps_sides) {
+        true => (height, width),
+        false => (width, height),
+    })
+}
+
+pub fn swaps_sides(orientation: Orientation) -> bool {
+    matches!(orientation.to_exif(), 5..=8)
+}
+
 pub fn decode(data: &Bytes, load: &Load) -> Result<Decoded> {
     match format_of(data) {
         Some(Format::Avif) => avif::decode(data, load),

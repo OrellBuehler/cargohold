@@ -11,7 +11,9 @@ use crate::{
     checks::check_with_boxes,
     content::{Content, blocking, is_complete},
     data::ExternalFile,
-    edits::{Edits, Input, Point, Resolved, of_copy, set_focal_point},
+    edits::{
+        Edits, Input, Point, Resolved, changes_crop, of_copy, set_focal_point, with_upright_size,
+    },
     fetch::download,
     local::{directory, file_at, path_in},
     names::is_image,
@@ -184,8 +186,18 @@ pub async fn generate(args: Generate<'_>) -> Result<Generated> {
     let is_copy = operation == FileOperation::Duplicate;
     let is_update = operation == FileOperation::Update;
     let incoming = if is_copy { stored } else { &data };
-    let current = if is_update { stored } else { incoming };
     let given = req.file.as_deref().filter(|_| !is_copy);
+    let mut read = None;
+    let mut upright = None;
+    if is_update
+        && given.is_none()
+        && args.external.is_none()
+        && changes_crop(&req.query, &data, stored)
+    {
+        (upright, read) = read_turned(req, collection, upload, stored).await;
+    }
+    let stored = upright.as_ref().unwrap_or(stored);
+    let current = if is_update { stored } else { incoming };
     let storage = Storage::of(upload, given);
     let can_store_original = storage.can_store_original;
     let content = given.map(Content::of).transpose()?;
@@ -220,11 +232,7 @@ pub async fn generate(args: Generate<'_>) -> Result<Generated> {
     let origin = match (given, &args.external, original) {
         (Some(_), _, _) => Origin::New,
         (None, Some(external), _) => Origin::External(external),
-        (None, None, Some(original))
-            if is_update
-                && original.text("filename").is_some()
-                && original.text("url").is_some() =>
-        {
+        (None, None, Some(original)) if is_update && retained_original(current).is_some() => {
             Origin::Original(original)
         }
         (None, None, Some(original)) if is_copy && is_built_on_request(current) => {
@@ -294,12 +302,10 @@ pub async fn generate(args: Generate<'_>) -> Result<Generated> {
         }
         file = match origin {
             Origin::External(external) => Some(read_external(req, upload, external).await?),
-            _ if origin.original().is_some() && upload.file_store.is_some() => {
-                Some(read_remote(req, collection, upload, current, stored_type).await?)
-            }
+            _ if read.is_some() => read,
             origin => {
-                let from = origin.original().unwrap_or(current);
-                read_stored(req, upload, from, stored_type).await?
+                let original = origin.original();
+                read_saved(req, collection, upload, current, original, stored_type).await?
             }
         };
         if file.is_some() {
@@ -438,15 +444,24 @@ pub async fn generate(args: Generate<'_>) -> Result<Generated> {
     })
 }
 
-fn to_upload_error(req: &Req, error: Error) -> Error {
+fn retained_original(doc: &Document) -> Option<&Document> {
+    let original = doc.get("original")?.as_object()?;
+    let has = |name: &str| original.text(name).is_some();
+    (has("filename") && has("url")).then_some(original)
+}
+
+fn to_upload_error(req: &Req, mut error: Error) -> Error {
     if error.name == "ValidationError" || error.status == StatusCode::NOT_IMPLEMENTED {
         return error;
     }
     error!("{error}");
-    match &*error.name {
-        "TransformerContractError" => error,
-        _ => Error::file_upload(&req.i18n),
+    if error.name == "TransformerContractError" {
+        return error;
     }
+    let mut wrapped = Error::file_upload(&req.i18n);
+    let cause = error.source.take();
+    wrapped.source = cause.or_else(|| Some(error.message.as_str().into()));
+    wrapped
 }
 
 async fn read_external(req: &Req, upload: &Upload, file: &ExternalFile) -> Result<File> {
@@ -457,6 +472,40 @@ async fn read_external(req: &Req, upload: &Upload, file: &ExternalFile) -> Resul
     check_policy(upload, found.url.as_str(), false)?;
     let file = download(req, upload, file).await;
     file.map_err(|cause| Error::file_retrieval(&req.i18n, Some(&cause.message)))
+}
+
+async fn read_saved(
+    req: &Req,
+    collection: &Arc<SanitizedCollection>,
+    upload: &Upload,
+    doc: &Document,
+    original: Option<&Document>,
+    mime_type: &str,
+) -> Result<Option<File>> {
+    if original.is_some() && upload.file_store.is_some() {
+        let file = read_remote(req, collection, upload, doc, mime_type).await?;
+        return Ok(Some(file));
+    }
+    read_stored(req, upload, original.unwrap_or(doc), mime_type).await
+}
+
+async fn read_turned(
+    req: &Req,
+    collection: &Arc<SanitizedCollection>,
+    upload: &Upload,
+    stored: &Document,
+) -> (Option<Document>, Option<File>) {
+    let original = retained_original(stored);
+    let mime_type = original.unwrap_or(stored).text("mimeType");
+    let mime_type = mime_type.or(stored.text("mimeType")).unwrap_or_default();
+    if !matches!(mime_type, "image/jpeg" | "image/png") {
+        return (None, None);
+    }
+    let read = read_saved(req, collection, upload, stored, original, mime_type).await;
+    let file = read.ok().flatten();
+    let content = file.as_ref().and_then(|file| Content::of(file).ok());
+    let upright = content.and_then(|content| with_upright_size(stored, &content));
+    (upright, file)
 }
 
 async fn read_remote(

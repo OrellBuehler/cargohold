@@ -1,8 +1,11 @@
 use std::io;
 
+use bytes::Bytes;
+
 use crate::content::Content;
 
 const BOX_LIMIT: usize = 100_000;
+const ORIENTATION: u64 = 274;
 const AVIF: &[&[u8]] = &[b"avif", b"avis", b"avio"];
 const HEIC: &[&[u8]] = &[
     b"mif1", b"msf1", b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"hevm", b"hevs",
@@ -14,6 +17,15 @@ pub struct Dimensions {
     pub height: i64,
 }
 
+impl Dimensions {
+    pub fn turned(self) -> Self {
+        Self {
+            width: self.height,
+            height: self.width,
+        }
+    }
+}
+
 type Found = io::Result<Option<Dimensions>>;
 
 fn both(width: i64, height: i64) -> Option<Dimensions> {
@@ -23,7 +35,7 @@ fn both(width: i64, height: i64) -> Option<Dimensions> {
 pub fn dimensions(content: &Content) -> Found {
     let start = content.read(0, 40)?;
     let found = match &start[..] {
-        [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1a, b'\n', ..] => png(&start),
+        [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1a, b'\n', ..] => png(content, &start)?,
         [b'G', b'I', b'F', b'8', b'7' | b'9', b'a', ..] => gif(&start),
         [0xff, 0xd8, 0xff, ..] => jpeg(content)?,
         [
@@ -58,13 +70,33 @@ fn little_endian(bytes: &[u8], offset: usize, length: usize) -> Option<i64> {
     Some(bytes.iter().rev().fold(0, add))
 }
 
-fn png(start: &[u8]) -> Option<Dimensions> {
+fn png(content: &Content, start: &[u8]) -> Found {
     let offset = if start.get(12..16) == Some(b"CgBI") {
         32
     } else {
         16
     };
-    both(big_endian(start, offset)?, big_endian(start, offset + 4)?)
+    let size = big_endian(start, offset).zip(big_endian(start, offset + 4));
+    let Some(size) = size.and_then(|(width, height)| both(width, height)) else {
+        return Ok(None);
+    };
+    let mut position = 8;
+    for _ in 0..BOX_LIMIT {
+        let header = content.read(position, 8)?;
+        let Some(length) = big_endian(&header, 0) else {
+            break;
+        };
+        match header.get(4..8) {
+            None | Some(b"IDAT" | b"IEND") => break,
+            Some(b"eXIf")
+                if is_turned(&content.read(position + 8, length.min(65_536) as usize)?)? =>
+            {
+                return Ok(Some(size.turned()));
+            }
+            Some(_) => position += 12 + length as u64,
+        }
+    }
+    Ok(Some(size))
 }
 
 fn gif(start: &[u8]) -> Option<Dimensions> {
@@ -73,6 +105,7 @@ fn gif(start: &[u8]) -> Option<Dimensions> {
 
 fn jpeg(content: &Content) -> Found {
     let mut offset = 2;
+    let mut turns = None;
     loop {
         let segment = content.read(offset, 9)?;
         let short = |at: usize| {
@@ -84,7 +117,17 @@ fn jpeg(content: &Content) -> Found {
         };
         if (0xffc0..=0xffc3).contains(&marker) {
             let size = short(7).zip(short(5));
-            return Ok(size.and_then(|(width, height)| both(width.into(), height.into())));
+            let size = size.and_then(|(width, height)| both(width.into(), height.into()));
+            return Ok(match turns {
+                Some(true) => size.map(Dimensions::turned),
+                _ => size,
+            });
+        }
+        if marker == 0xffe1 && turns.is_none() && length > 8 {
+            let data = content.read(offset + 4, usize::from(length) - 2)?;
+            if let Some(exif) = data.strip_prefix(b"Exif\0\0") {
+                turns = Some(is_turned(exif)?);
+            }
         }
         offset += 2 + u64::from(length);
     }
@@ -199,7 +242,7 @@ fn older_format(content: &Content, start: &[u8]) -> Found {
             .zip(signed(22))
             .and_then(|(width, height)| both(width, height.abs())));
     }
-    if start.len() >= 8 && (start.starts_with(b"II\x2a") || start.starts_with(b"MM\0\x2a")) {
+    if is_tiff(start) {
         return tiff(content, start);
     }
     if start.starts_with(&[0, 0, 1, 0]) || start.starts_with(&[0, 0, 2, 0]) {
@@ -215,7 +258,11 @@ fn older_format(content: &Content, start: &[u8]) -> Found {
     Ok(svg(&text))
 }
 
-fn tiff(content: &Content, start: &[u8]) -> Found {
+fn is_tiff(start: &[u8]) -> bool {
+    start.len() >= 8 && (start.starts_with(b"II\x2a") || start.starts_with(b"MM\0\x2a"))
+}
+
+fn tiff_tags(content: &Content, start: &[u8]) -> io::Result<Vec<(u64, i64)>> {
     let is_little_endian = start[0] == b'I';
     let number = |bytes: &[u8]| {
         let add = |value, byte: &u8| value << 8 | u64::from(*byte);
@@ -228,20 +275,37 @@ fn tiff(content: &Content, start: &[u8]) -> Found {
     let offset = number(&start[4..8]);
     let count = content.read(offset, 2)?;
     if count.len() < 2 {
-        return Ok(None);
+        return Ok(Vec::new());
     }
     let count = number(&count).min(1000) as usize;
-    let (mut width, mut height) = (0, 0);
-    for entry in content.read(offset + 2, count * 12)?.as_chunks::<12>().0 {
+    let entries = content.read(offset + 2, count * 12)?;
+    let entries = entries.as_chunks::<12>().0.iter().map(|entry| {
         let length = if number(&entry[2..4]) == 3 { 2 } else { 4 };
-        let value = number(&entry[8..8 + length]) as i64;
-        match number(&entry[..2]) {
-            256 => width = value,
-            257 => height = value,
-            _ => {}
-        }
+        (number(&entry[..2]), number(&entry[8..8 + length]) as i64)
+    });
+    Ok(entries.collect())
+}
+
+fn tiff(content: &Content, start: &[u8]) -> Found {
+    let tags = tiff_tags(content, start)?;
+    let value = |wanted| {
+        let mut tags = tags.iter().rev();
+        tags.find_map(|(tag, value)| (*tag == wanted).then_some(*value))
+    };
+    Ok(value(256)
+        .zip(value(257))
+        .and_then(|(width, height)| both(width, height)))
+}
+
+fn is_turned(exif: &[u8]) -> io::Result<bool> {
+    let content = Content::Bytes(Bytes::copy_from_slice(exif));
+    let start = content.read(0, 8)?;
+    if !is_tiff(&start) {
+        return Ok(false);
     }
-    Ok(both(width, height))
+    let tags = tiff_tags(&content, &start)?;
+    let turn = tags.iter().find(|(tag, _)| *tag == ORIENTATION);
+    Ok(turn.is_some_and(|(_, turn)| (5..=8).contains(turn)))
 }
 
 fn icon(content: &Content) -> Found {

@@ -6,7 +6,7 @@ use fast_image_resize::{ResizeAlg, ResizeOptions, Resizer, images::Image as Pixe
 use image::{DynamicImage, Rgba, metadata::Orientation};
 
 use crate::{
-    decode::{self, Decoded},
+    decode::{self, Decoded, swaps_sides},
     encode, geometry,
     options::{Fit, Format, Load, Output, Position, Resize, Trim},
     profile, smart_crop, trim,
@@ -135,6 +135,10 @@ impl Sharp {
         decode::size_of(data)
     }
 
+    pub fn upright_size_of(data: &Bytes) -> Option<(u32, u32)> {
+        decode::upright_size_of(data)
+    }
+
     fn orientation(&self, input: &Decoded) -> Orientation {
         let orientation = input.orientation.filter(|_| self.auto_orient);
         orientation
@@ -256,7 +260,7 @@ impl Sharp {
             delay => delay.to_vec(),
         };
         let format = self.output.format.unwrap_or(input.format);
-        if is_multi_page && !matches!(format, Format::Gif | Format::Webp) {
+        if is_multi_page && !format.can_be_animated() {
             output = vec![stack(&output)?];
         }
         let size = (output[0].width(), output[0].height() * output.len() as u32);
@@ -293,10 +297,6 @@ fn only_single_page(operation: &str) -> Error {
     Error::internal(format!(
         "{operation} is not supported for multi-page images"
     ))
-}
-
-fn swaps_sides(orientation: Orientation) -> bool {
-    matches!(orientation.to_exif(), 5..=8)
 }
 
 fn scale(

@@ -69,12 +69,6 @@ pub fn extract_around(
     size: (u32, u32),
     point: (f64, f64),
 ) -> Result<Sharp> {
-    let metadata = sharp.metadata()?;
-    let is_turned = metadata.orientation.is_some_and(|turn| turn >= 5);
-    let size = match is_turned {
-        true => (size.1, size.0),
-        false => size,
-    };
     let ratio = f64::from(size.0) / f64::from(size.1);
     let side = |name: &str| {
         let side = options.get(name).and_then(|side| side.as_f64());
@@ -86,8 +80,8 @@ pub fn extract_around(
         height.or_else(|| width.map(|width| round(width / ratio))),
     );
     let wanted = (
-        wanted.0.unwrap_or_else(|| metadata.width.into()),
-        wanted.1.unwrap_or_else(|| metadata.height.into()),
+        wanted.0.unwrap_or_else(|| size.0.into()),
+        wanted.1.unwrap_or_else(|| size.1.into()),
     );
     let mut resize = Document::from_iter([("fastShrinkOnLoad".into(), false.into())]);
     let (name, side) = match wanted.0 / wanted.1 < ratio {
