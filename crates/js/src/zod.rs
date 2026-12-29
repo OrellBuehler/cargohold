@@ -4,11 +4,11 @@ mod formats;
 mod forms;
 mod issue;
 
-use std::{process, sync::Arc};
+use std::sync::Arc;
 
 use cargohold_contracts::{Error, Result, Value};
 
-use crate::{Js, Pattern};
+use crate::{Js, OrExit, Pattern};
 use check::{Check, Rule};
 pub use errors::ZodError;
 use forms::{Form, Others};
@@ -475,13 +475,7 @@ impl Schema {
     }
 
     pub fn parse_or_exit(&self, value: impl Js) -> Value {
-        match self.parse(value) {
-            Ok(value) => value.unwrap_or_default(),
-            Err(error) => {
-                eprintln!("{error}");
-                process::exit(1);
-            }
-        }
+        self.parse(value).or_exit().unwrap_or_default()
     }
 
     fn with_issues<T>(

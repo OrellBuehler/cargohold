@@ -949,6 +949,9 @@ impl<'a> Translator<'_, 'a> {
             Kind::Date => self.json_option(&texts::date_value(term), can_move)?,
             Kind::SchemaError => schemas::error_value(term).code,
             Kind::Constant => format!("Some({})", constant_value(&term.constant)),
+            Kind::Undefined if term.code.ends_with('?') => {
+                format!("{{\n{};\nNone\n}}", term.code)
+            }
             Kind::Undefined => "None".into(),
             Kind::Owned if can_move || !term.is_place => term.code.clone(),
             Kind::Owned => format!("{}.clone()", term.code),
@@ -1016,7 +1019,7 @@ pub fn bare(code: &str) -> &str {
         .strip_prefix('(')
         .and_then(|code| code.strip_suffix(')'))
     {
-        Some(inner) if is_balanced(inner) => inner,
+        Some(inner) if !inner.is_empty() && is_balanced(inner) => inner,
         _ => code,
     }
 }

@@ -8,7 +8,7 @@ use oxc::{
         AstKind,
         ast::{ArrayExpressionElement, Expression, ObjectPropertyKind},
     },
-    span::GetSpan,
+    span::{GetSpan, Span},
 };
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -218,6 +218,7 @@ pub struct Emitter<'e, 'a> {
     reason: Option<String>,
     chosen: Vec<(SiteId, bool)>,
     settled: HashSet<SiteId>,
+    checked_settings: Vec<(FileId, Span)>,
     variables: BTreeMap<String, String>,
 }
 
@@ -296,6 +297,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             pending: Vec::new(),
             helpers: Vec::new(),
             reason: None,
+            checked_settings: Vec::new(),
             chosen: Vec::new(),
             settled: HashSet::new(),
             variables: variables(project, graph),
@@ -328,6 +330,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             );
             apps.push(self.app(loaded, file));
         }
+        self.add_checks();
         self.leave_decisions();
         self.leave_effects();
         self.counts.apps = apps.len();
@@ -406,6 +409,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             }
         }
         let notes = self.notes.pop().unwrap_or_default();
+        body.push_str(&not_ported(&notes, &["cors", "csrf", "secret", "serverURL"]));
         self.modules[module].add(Definition {
             name: "config".into(),
             at: u32::MAX,
@@ -925,7 +929,11 @@ impl<'e, 'a> Emitter<'e, 'a> {
         let body = body(self, &scope);
         let notes = self.notes.pop().unwrap_or_default();
         self.open.remove(&(index, entity));
-        Some(self.define(&scope, entity, index, notes, body?))
+        let mut body = body?;
+        if matches!(entity, Entity::Collection) {
+            body.push_str(&not_ported(&notes, &["auth"]));
+        }
+        Some(self.define(&scope, entity, index, notes, body))
     }
 
     fn scope_of(&mut self, scope: &Scope, entity: Entity, index: NodeIndex) -> Scope {
@@ -2845,6 +2853,18 @@ enum FilterKind {
     Blocks,
     Relation,
     Select,
+}
+
+fn not_ported(notes: &[String], names: &[&str]) -> String {
+    let protects = |note: &&String| {
+        let name = note.split(['.', ',', ' ']).next();
+        name.is_some_and(|name| names.contains(&name))
+    };
+    let notes: Vec<String> = notes.iter().filter(protects).map(|own| quote(own)).collect();
+    match notes.is_empty() {
+        true => String::new(),
+        false => format!("\n.not_ported([{}])", notes.join(", ")),
+    }
 }
 
 fn entity_of(kind: &Kind) -> Option<Entity> {

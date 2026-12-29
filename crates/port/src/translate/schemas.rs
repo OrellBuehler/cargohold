@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use oxc::ast::ast::{
     Argument, CallExpression, Expression, IfStatement, Statement, StaticMemberExpression,
 };
@@ -19,7 +17,7 @@ use crate::{
     graph::{Graph, Item, NodeIndex},
     project::{FileId, Project, Resolved},
     schemas::{
-        can_be_missing, holds_date, holds_strict_date, index_of, is_changed, is_date, keys,
+        can_be_missing, holds_date, holds_strict_date, index_of, is_changed, is_date,
         part_of, problem, schema_of,
     },
 };
@@ -132,24 +130,6 @@ pub fn checked_environment(
             schema.constant,
         )
     })
-}
-
-pub fn variables(project: &Project<'_>, graph: &Graph) -> BTreeMap<String, String> {
-    let mut variables = project.variables();
-    for (file, own) in project.files.iter().enumerate() {
-        let scoping = own.semantic.scoping();
-        for symbol in scoping.symbol_ids() {
-            let Some((_, schema)) = checked_environment(project, graph, file, symbol) else {
-                continue;
-            };
-            let at = scoping.symbol_span(symbol).start;
-            for name in keys(graph, &schema) {
-                let location = || project.line(file, at);
-                variables.entry(name.into()).or_insert_with(location);
-            }
-        }
-    }
-    variables
 }
 
 impl<'a> Translator<'_, 'a> {

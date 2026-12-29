@@ -1,10 +1,39 @@
-use std::time::{Duration, SystemTime};
+use std::{
+    process,
+    time::{Duration, SystemTime},
+};
 
 use cargohold_contracts::{Result, Value, document, json};
 
 pub fn run<T>(work: impl FnOnce() -> T) -> T {
     work()
 }
+
+pub trait OrExit<T> {
+    fn or_exit(self) -> T;
+}
+
+impl<T> OrExit<T> for Result<T> {
+    fn or_exit(self) -> T {
+        self.unwrap_or_else(|error| {
+            eprintln!("{error}");
+            process::exit(1);
+        })
+    }
+}
+
+pub trait NotPorted: Sized {
+    fn not_ported<const N: usize>(self, settings: [&str; N]) -> Self {
+        eprintln!(
+            "This app does not start, because settings that protect it are not ported yet:\n- {}\n\
+             Write them in Rust and remove `.not_ported(…)` behind them.",
+            settings.join("\n- ")
+        );
+        process::exit(1);
+    }
+}
+
+impl<T> NotPorted for T {}
 
 pub async fn run_async<T>(work: impl Future<Output = Result<T>>) -> Result<T> {
     work.await

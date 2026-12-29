@@ -82,7 +82,7 @@ pub use prop::{Key, Prop};
 pub use recode::{bytes_of, recode, text_of};
 pub use request::{read_json, read_text};
 pub use response::{WithHeader, bytes_response, empty_response, text_response};
-pub use run::{in_background, now_ms, run, run_async, settled, sleep};
+pub use run::{NotPorted, OrExit, in_background, now_ms, run, run_async, settled, sleep};
 pub use set::{Map, Set, from_entries};
 pub use shared::{Held, Shared};
 pub use slug::Slug;

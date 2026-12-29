@@ -343,6 +343,8 @@ const TRAITS: &[(&str, &[&str])] = &[
             "take_last_at",
         ],
     ),
+    ("NotPorted", &["not_ported"]),
+    ("OrExit", &["or_exit"]),
     ("When", &["when", "when_some"]),
     ("WithHeader", &["with_header", "with_headers"]),
     (

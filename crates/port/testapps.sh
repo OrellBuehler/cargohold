@@ -50,7 +50,8 @@ PAYLOAD_DATABASE=postgres "$port" test "${configs[@]}" --capture buildConfigWith
 cd "$root/crates/port/settings"
 others=(API_KEYS=true AUTO_LOGIN=true CONNECTIONS=4 COOKIE_DOMAIN=example.com DATABASE_ADAPTER=sqlite
   DATABASE_FILE=file:./shop.db DEFAULT_TITLE=New DRAFTS=off NODE_ENV=production
-  ORIGINS=https://a.example.com,https://b.example.com PREVIEW_SECRET=secret
+  FRONTEND_URL=https://front.example.com MAIL_KEY=key ORIGINS=https://a.example.com,https://b.example.com
+  PAYLOAD_SECRET=long-secret PREVIEW_SECRET=secret STRICT=1
   RESEND_API_KEY=re_123456 S3_BUCKET=media S3_PREFIX=shop S3_REGION=us-east-1 SERVER_URL=https://example.com SESSION=long
   SUPPORT_EMAIL=help@example.com UPLOAD_MB=7 WITH_NOTES=1 WITH_PRICES=1 WITH_REPORTS=1)
 rm -rf "$data-others"
