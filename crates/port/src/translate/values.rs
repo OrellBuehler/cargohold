@@ -16,7 +16,7 @@ use super::{
     is_empty_object, is_whole,
     members::{OPERATION_RESULT, is_answer},
     operations::{DATA, DOC},
-    part, schemas,
+    part, responses, schemas,
     states::is_state,
     stop, texts, waits,
 };
@@ -270,6 +270,14 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn computed(&mut self, object: &Term, key: &Term) -> Result<Term> {
+        if object.kind == Kind::Answer {
+            let is_response = matches!(&object.constant, Value::String(own)
+                if *own == constant_text(&key.constant));
+            return match is_response {
+                true => self.member(object, &constant_text(&key.constant)),
+                false => self.computed(&responses::answered_value(object), key),
+            };
+        }
         match (key.kind, &key.constant) {
             _ if object.kind == Kind::Collections => {
                 let slug = self.by_reference(key)?;
@@ -472,13 +480,20 @@ impl<'a> Translator<'_, 'a> {
                 None => stop("uses a function or an object chosen by a name"),
             };
         }
+        if left.kind == Kind::MaybeResponse && logical.operator != LogicalOperator::And {
+            let right = self.value(&logical.right)?;
+            return self.other_response(&left, &right);
+        }
         let known = match logical.operator {
             LogicalOperator::Coalesce => match left.kind {
                 Kind::Undefined => Some(true),
                 Kind::Constant => Some(left.constant.is_null()),
-                Kind::Text | Kind::Number | Kind::Bool | Kind::Document | Kind::Object => {
-                    Some(false)
-                }
+                Kind::Text
+                | Kind::Number
+                | Kind::Bool
+                | Kind::Document
+                | Kind::Object
+                | Kind::Response => Some(false),
                 _ => None,
             },
             LogicalOperator::And => self.truthy(&left)?.as_constant(),
@@ -577,7 +592,18 @@ impl<'a> Translator<'_, 'a> {
             return Ok(choice);
         }
         let is_text = |term: &Term| term.kind == Kind::Text || term.constant.is_string();
-        let (yes, no, kind) = if yes.kind == Kind::Date && no.kind == Kind::Date {
+        let (yes, no, kind) = if yes.kind == Kind::Response && no.kind == Kind::Response {
+            (yes.code, no.code, Kind::Response)
+        } else if [yes.kind, no.kind]
+            .iter()
+            .any(|kind| matches!(kind, Kind::MaybeResponse | Kind::Response))
+        {
+            let (Some(yes), Some(no)) = (responses::optional(&yes), responses::optional(&no))
+            else {
+                return stop("chooses between a response and a value");
+            };
+            (yes, no, Kind::MaybeResponse)
+        } else if yes.kind == Kind::Date && no.kind == Kind::Date {
             (yes.code, no.code, Kind::Date)
         } else if yes.code.ends_with(INFINITY) || no.code.ends_with(INFINITY) {
             let is_number = |term: &Term| {
@@ -732,6 +758,17 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn object(&mut self, object: &ObjectExpression<'a>) -> Result<Term> {
+        match self.object_parts(object)? {
+            (term, None) => Ok(term),
+            _ => stop("uses a response as a value"),
+        }
+    }
+
+    pub fn object_parts(
+        &mut self,
+        object: &ObjectExpression<'a>,
+    ) -> Result<(Term, Option<(String, Term)>)> {
+        let mut response = None;
         let properties = self.all_properties(object)?;
         let mut terms = Vec::new();
         let mut constant = Some(serde_json::Map::new());
@@ -741,6 +778,14 @@ impl<'a> Translator<'_, 'a> {
                 Property::Spread(value) => (None, self.spread_of(value)?),
                 Property::Value(key, value) => (Some(quote(key)), self.value(value)?),
             };
+            if let (Property::Value(key, _), Kind::MaybeResponse | Kind::Response) =
+                (property, term.kind)
+            {
+                if response.replace((key.clone(), term)).is_some() {
+                    return stop("uses a response as a value");
+                }
+                continue;
+            }
             constant = match (constant, property, term.kind) {
                 (Some(mut all), Property::Value(key, _), Kind::Constant) => {
                     all.insert(key.clone(), term.constant.clone());
@@ -751,7 +796,7 @@ impl<'a> Translator<'_, 'a> {
             terms.push((key, term));
         }
         if let Some(constant) = constant {
-            return Ok(Term::constant(constant.into()));
+            return Ok((Term::constant(constant.into()), response));
         }
         let is_constraint = terms.iter().all(|(key, _)| {
             let key = key.as_deref();
@@ -788,7 +833,7 @@ impl<'a> Translator<'_, 'a> {
                 }
             }
         }
-        Ok(Term::new(code, Kind::Document))
+        Ok((Term::new(code, Kind::Document), response))
     }
 
     pub fn number(&mut self, term: &Term) -> Result<String> {
@@ -852,6 +897,10 @@ impl<'a> Translator<'_, 'a> {
             Kind::Choice => stop("uses a function or an object chosen by a name"),
             Kind::Data => stop(format!("uses `{}`", term.code)),
             Kind::Date => stop("uses a date as a value"),
+            Kind::Answer if term.constant.is_null() => Ok(format!("{}.value", term.code)),
+            Kind::Answer | Kind::MaybeResponse | Kind::Response => {
+                stop("uses a response as a value")
+            }
             Kind::Link => Ok(format!("{}.href()", term.code)),
             Kind::LinkParams | Kind::Params => stop("uses the parameters of an address as a value"),
             Kind::Pattern => stop("uses a pattern as a value"),

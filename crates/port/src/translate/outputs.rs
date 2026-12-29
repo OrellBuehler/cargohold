@@ -14,6 +14,7 @@ pub enum Output {
     Access,
     AccessCondition,
     AfterError,
+    Answer,
     Condition,
     Count,
     Date,
@@ -25,6 +26,7 @@ pub enum Output {
     FieldValue,
     Headers,
     Locales,
+    MaybeResponse,
     Next,
     Number,
     Options,
@@ -85,11 +87,14 @@ impl Output {
     pub fn is_plain(self) -> bool {
         matches!(
             self,
-            Self::Condition
+            Self::Answer
+                | Self::Condition
                 | Self::Date
                 | Self::Document
                 | Self::FieldValue
+                | Self::MaybeResponse
                 | Self::OptionalString
+                | Self::Response
                 | Self::Value
         )
     }
@@ -98,6 +103,7 @@ impl Output {
         match self {
             Self::Access => "Access",
             Self::AfterError => "Option<AfterErrorResult>",
+            Self::Answer => "Answer",
             Self::AccessCondition | Self::Condition => "bool",
             Self::Count => "i64",
             Self::Date => "f64",
@@ -109,6 +115,7 @@ impl Output {
             Self::FieldValue => "Option<Value>",
             Self::Headers => "HeaderMap",
             Self::Locales => "Vec<LocaleConfig>",
+            Self::MaybeResponse => "Option<Response>",
             Self::Next => "()",
             Self::Number => "f64",
             Self::Options => "Vec<SelectOption>",
@@ -174,12 +181,14 @@ impl<'a> Translator<'_, 'a> {
         Ok(self.leaf(match output {
             Output::Access => "Access::Deny",
             Output::AccessCondition | Output::Condition => "false",
+            Output::Answer => "Answer::default()",
             Output::Strategy => "AuthStrategyResult::default()",
             Output::AfterError
             | Output::Document
             | Output::DefaultOperation
             | Output::DefaultResult
             | Output::FieldValue
+            | Output::MaybeResponse
             | Output::OptionalString
             | Output::OptionalWhere
             | Output::Slugs
@@ -305,6 +314,16 @@ impl<'a> Translator<'_, 'a> {
                 return stop("uses `void`");
             }
             _ if output == Output::Response => return self.response(expression),
+            Expression::ObjectExpression(object) if output == Output::Answer => {
+                let (value, response) = self.object_parts(object)?;
+                return self.answer_of(&value, response);
+            }
+            Expression::ArrayExpression(list)
+                if output == Output::Answer
+                    && let Some(code) = self.answer_list(list)? =>
+            {
+                return Ok(code);
+            }
             Expression::ObjectExpression(object)
                 if matches!(output, Output::AfterError | Output::Strategy) =>
             {
@@ -393,9 +412,13 @@ impl<'a> Translator<'_, 'a> {
                 self.field_value(format!("Some({})", constant_value(value)))
             }
             (Output::Value, value) => constant_value(value),
-            (Output::Document | Output::OptionalString | Output::OptionalWhere, Value::Null) => {
-                "None".into()
-            }
+            (
+                Output::Document
+                | Output::MaybeResponse
+                | Output::OptionalString
+                | Output::OptionalWhere,
+                Value::Null,
+            ) => "None".into(),
             (Output::Document, Value::Object(object)) if object.is_empty() => {
                 "Some(Document::new())".into()
             }
@@ -421,6 +444,9 @@ impl<'a> Translator<'_, 'a> {
             let nothing = self.nothing(output)?;
             return Ok(format!("{{\n{};\n{nothing}\n}}", term.code));
         }
+        if output == Output::Answer {
+            return self.returned_answer(term);
+        }
         match term.kind {
             Kind::Constant => {
                 let constant = term.constant.clone();
@@ -443,6 +469,11 @@ impl<'a> Translator<'_, 'a> {
         }
         let code = &term.code;
         let code = match (output, term.kind) {
+            (Output::MaybeResponse, Kind::Response) => format!("Some({code})"),
+            (Output::MaybeResponse, Kind::MaybeResponse) => code.clone(),
+            (Output::MaybeResponse, Kind::Answer) if term.constant.is_null() => {
+                format!("{code}.response")
+            }
             (Output::Access, Kind::Access)
             | (Output::Count, Kind::Integer)
             | (Output::OwnDocument, Kind::Document)

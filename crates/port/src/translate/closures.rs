@@ -9,7 +9,7 @@ use oxc::{
 
 use super::{
     Body, Capture, Kind, LATER_WAIT, Local, Mode, Output, Part, Result, Source, Stop, Term,
-    Translator, WAIT, mentions, part, passed, states::has_state, stop, waits,
+    Translator, WAIT, mentions, part, passed, states::has_state, stop,
 };
 use crate::project::FileId;
 
@@ -30,6 +30,7 @@ pub struct Work {
     pub arity: usize,
     pub is_async: bool,
     can_fail: bool,
+    gives_response: bool,
 }
 
 impl Work {
@@ -40,10 +41,14 @@ impl Work {
             "Option<&Value>"
         };
         let given = vec![given; self.arity].join(", ");
+        let output = match self.gives_response {
+            true => "Response",
+            false => "Option<Value>",
+        };
         let output = match (self.is_async, self.can_fail) {
-            (true, _) => "BoxFuture<'f, Result<Option<Value>>>",
-            (_, true) => "Result<Option<Value>>",
-            _ => "Option<Value>",
+            (true, _) => format!("BoxFuture<'f, Result<{output}>>"),
+            (_, true) => format!("Result<{output}>"),
+            _ => output.into(),
         };
         let limits = match (self.is_async, is_boxed) {
             (true, true) => " + Send + Sync + 'f",
@@ -151,29 +156,36 @@ impl<'a> Translator<'_, 'a> {
             },
             is_async: source.is_async || callee.is_async && uses.waits,
             can_fail: false,
+            gives_response: false,
         };
         if work.is_async {
+            let (code, gives_response) = self.async_function(argument, &source, work.arity)?;
             let work = Work {
                 can_fail: true,
+                gives_response,
                 ..work
             };
-            let code = self.async_function(argument, &source, work.arity)?;
             return Ok(Some(Term::new(code, Kind::Function(work))));
         }
         let names = self.names.clone();
-        let (code, can_fail) = match self.sync_function(argument, &source, work.arity, false) {
-            Err(Stop::Throws) => {
-                self.names = names;
-                (
-                    self.sync_function(argument, &source, work.arity, true)?,
-                    true,
-                )
-            }
-            code => (code?, false),
-        };
+        let ((code, gives_response), can_fail) =
+            match self.sync_function(argument, &source, work.arity, false) {
+                Err(Stop::Throws) => {
+                    self.names = names;
+                    (
+                        self.sync_function(argument, &source, work.arity, true)?,
+                        true,
+                    )
+                }
+                code => (code?, false),
+            };
         Ok(Some(Term::new(
             code,
-            Kind::Function(Work { can_fail, ..work }),
+            Kind::Function(Work {
+                can_fail,
+                gives_response,
+                ..work
+            }),
         )))
     }
 
@@ -191,14 +203,15 @@ impl<'a> Translator<'_, 'a> {
         argument: &Expression<'a>,
         source: &Source<'a>,
         given: &[Term],
-    ) -> Result<String> {
+    ) -> Result<(String, bool)> {
         if self.function_at(argument).is_none() {
             let term = self.call_with(argument, given)?;
-            let code = self.json_option(&term, true)?;
-            return Ok(match self.mode.throws {
-                true => format!("Ok({code})"),
-                false => code,
-            });
+            let is_response = term.kind == Kind::Response;
+            let code = match is_response {
+                true => term.code,
+                false => self.json_option(&term, true)?,
+            };
+            return Ok((self.leaf(code), is_response));
         }
         for (at, parameter) in source.parameters.items.iter().enumerate() {
             let term = given.get(at).cloned().unwrap_or_else(Term::undefined);
@@ -210,19 +223,31 @@ impl<'a> Translator<'_, 'a> {
         }
         let last = if self.mode.throws { "Ok(None)" } else { "None" };
         let names = self.names.clone();
+        let mut is_response = false;
         let code = match source.body {
             Body::Statements(_) if source.gives() == Output::Unit => {
                 format!("{}\n{last}", self.steps_of(source.body)?)
             }
-            body => match (self.body(body, Output::FieldValue), body) {
-                (Err(Stop::Reason(_)), Body::Value(_)) => {
-                    self.names = names;
-                    format!("{}\n{last}", self.steps_of(body)?)
+            body => match self.body(body, Output::FieldValue) {
+                Err(Stop::Reason(reason)) => {
+                    self.names = names.clone();
+                    match (self.body(body, Output::Response), body) {
+                        (Ok(code), _) => {
+                            is_response = true;
+                            code
+                        }
+                        (Err(Stop::Reason(_)), Body::Value(_)) => {
+                            self.names = names;
+                            format!("{}\n{last}", self.steps_of(body)?)
+                        }
+                        (Err(Stop::Reason(_)), _) => return stop(reason),
+                        (Err(stop), _) => return Err(stop),
+                    }
                 }
-                (code, _) => code?,
+                code => code?,
             },
         };
-        Ok(self.with_changes(self.with_first(code)))
+        Ok((self.with_changes(self.with_first(code)), is_response))
     }
 
     fn sync_function(
@@ -231,7 +256,7 @@ impl<'a> Translator<'_, 'a> {
         source: &Source<'a>,
         arity: usize,
         can_fail: bool,
-    ) -> Result<String> {
+    ) -> Result<(String, bool)> {
         let all = self.names.clone();
         let names = self.parameters_of(source, arity);
         let given: Vec<Term> = names
@@ -248,14 +273,15 @@ impl<'a> Translator<'_, 'a> {
         let own = std::mem::replace(&mut self.changed, changed);
         self.mode = mode;
         self.names = all.clone();
-        let code = code?;
+        let (code, is_response) = code?;
         if own.iter().any(|name| all.contains(name)) {
             return stop("changes a value in a function that is given to another one");
         }
-        Ok(closure(&names, &code, |code| match code.contains('\n') {
+        let code = closure(&names, &code, false, |code| match code.contains('\n') {
             true => format!("{{\n{code}\n}}"),
             false => code.into(),
-        }))
+        });
+        Ok((code, is_response))
     }
 
     fn async_function(
@@ -263,7 +289,7 @@ impl<'a> Translator<'_, 'a> {
         argument: &Expression<'a>,
         source: &Source<'a>,
         arity: usize,
-    ) -> Result<String> {
+    ) -> Result<(String, bool)> {
         let mut inner = self.separate(Mode {
             throws: true,
             copied: self.mode.copied.clone(),
@@ -277,7 +303,7 @@ impl<'a> Translator<'_, 'a> {
             .iter()
             .map(|name| Term::place(&**name, Kind::Owned))
             .collect();
-        let mut code = inner.work_body(argument, source, &given)?;
+        let (mut code, is_response) = inner.work_body(argument, source, &given)?;
         if has_state(&code) {
             return stop("uses a value which changes in a function that is given to another one");
         }
@@ -302,13 +328,14 @@ impl<'a> Translator<'_, 'a> {
         }
         self.functions.extend(inner.functions);
         let code = code.replace(WAIT, LATER_WAIT);
-        Ok(closure(&names, &code, |code| {
+        let code = closure(&names, &code, true, |code| {
             let code = format!("Box::pin(async move {{\n{code}\n}})");
             match lines.is_empty() {
                 true => code,
                 false => format!("{{\n{lines}{code}\n}}"),
             }
-        }))
+        });
+        Ok((code, is_response))
     }
 
     fn outer_place(&mut self, capture: &Capture) -> Result<String> {
@@ -350,18 +377,22 @@ impl<'a> Translator<'_, 'a> {
             });
         }
         let code = format!("{}({})", function.code, arguments.join(", "));
+        let kind = match work.gives_response {
+            true => Kind::Response,
+            false => Kind::Owned,
+        };
         if work.is_async {
-            return self.wait(&code, Kind::Owned);
+            return self.wait(&code, kind);
         }
         if work.can_fail {
             self.must_throw()?;
-            return Ok(Term::new(format!("{code}?"), Kind::Owned));
+            return Ok(Term::new(format!("{code}?"), kind));
         }
-        Ok(Term::new(code, Kind::Owned))
+        Ok(Term::new(code, kind))
     }
 }
 
-fn closure(names: &[String], code: &str, body: impl Fn(&str) -> String) -> String {
+fn closure(names: &[String], code: &str, is_async: bool, body: impl Fn(&str) -> String) -> String {
     let shown: Vec<&str> = names
         .iter()
         .map(|name| match mentions(code, name) {
@@ -370,8 +401,8 @@ fn closure(names: &[String], code: &str, body: impl Fn(&str) -> String) -> Strin
         })
         .collect();
     let mut code = code.to_string();
-    for name in names {
-        if !waits(&code) {
+    if !is_async {
+        for name in names {
             code = passed(&code, name);
         }
     }

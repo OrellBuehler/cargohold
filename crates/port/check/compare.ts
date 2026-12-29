@@ -77,7 +77,7 @@ const send = async ({ ids, sessions, url }: Server, request: Request): Promise<A
   })
   const text = await response.text()
   const isJson = response.headers.get('content-type')?.includes('json')
-  const names = ['cache-control', 'clear-site-data', 'content-disposition', 'content-type', 'location', 'set-cookie']
+  const names = ['cache-control', 'clear-site-data', 'content-disposition', 'content-type', 'location', 'retry-after', 'set-cookie', 'x-checked']
   return {
     body: isJson ? JSON.parse(text) : text,
     headers: Object.fromEntries(names.flatMap((name) => [[name, response.headers.get(name) ?? '']])),

@@ -4,8 +4,6 @@ use serde_json::Value;
 use super::{
     Kind, Part, Result, Stop, Term, Translator,
     callbacks::only_expressions,
-    errors::status_name,
-    outputs::constant_json,
     part, snake, stop,
     values::{Property, constant_code},
 };
@@ -42,6 +40,9 @@ impl<'a> Translator<'_, 'a> {
             && let Some(term) = self.hash(callee.property.name.as_str(), &callee.object, first)?
         {
             return Ok(Some(term));
+        }
+        if let Some(code) = self.new_response(&self.snippet(&call.callee), &call.arguments)? {
+            return Ok(Some(Term::new(format!("{code}?"), Kind::Response)));
         }
         if self.is_global(&call.callee) {
             return match (self.snippet(&call.callee).as_str(), first) {
@@ -297,7 +298,10 @@ impl<'a> Translator<'_, 'a> {
                     Ok(Some(Term::new(code, Kind::Link)))
                 }
             },
-            _ => Ok(None),
+            (name, _) => {
+                let code = self.new_response(name, &new.arguments)?;
+                Ok(code.map(|code| Term::new(format!("{code}?"), Kind::Response)))
+            }
         }
     }
 
@@ -469,6 +473,21 @@ impl<'a> Translator<'_, 'a> {
             "set" => "set",
             _ => return Ok(None),
         };
+        if let Some(Part::Static(headers)) = part(&callee.object)
+            && headers.property.name == "headers"
+            && let Ok(response) = self.value(&headers.object)
+            && response.kind == Kind::Response
+            && response.is_place
+        {
+            self.must_throw()?;
+            let (name, value) = (self.value(name)?, self.value(value)?);
+            let (name, value) = (self.by_reference(&name)?, self.by_reference(&value)?);
+            let code = &response.code;
+            self.changed.insert(code.clone());
+            return Ok(Some(format!(
+                "{code}.headers_mut().{verb}_header({name}, {value})?;"
+            )));
+        }
         let object = match self.value(&callee.object) {
             Ok(term) if term.kind == Kind::ResponseHeaders => term,
             Ok(term) if term.kind == Kind::Headers && !term.code.contains(['.', '(']) => term,
@@ -491,164 +510,5 @@ impl<'a> Translator<'_, 'a> {
         Ok(Some(format!(
             "{verb}_response_header(&{req}, {name}, {value})?;"
         )))
-    }
-
-    pub fn response(&mut self, expression: &Expression<'a>) -> Result<String> {
-        let inner = expression.get_inner_expression();
-        if let Expression::AwaitExpression(awaited) = inner {
-            return self.response(&awaited.argument);
-        }
-        if !self.mode.throws {
-            return Err(Stop::Throws);
-        }
-        let (name, arguments) = match (inner, part(expression)) {
-            (Expression::NewExpression(new), _) => (self.snippet(&new.callee), &new.arguments),
-            (_, Some(Part::Call(call))) => (self.snippet(&call.callee), &call.arguments),
-            _ => return stop(format!("returns {}", self.snippet(expression))),
-        };
-        let first = arguments.first().and_then(Argument::as_expression);
-        let second = arguments.get(1).and_then(Argument::as_expression);
-        match (name.as_str(), first) {
-            ("`Response.json`" | "`NextResponse.json`", Some(body)) => {
-                let body = self.value(body)?;
-                let body = match body.kind {
-                    Kind::Constant => format!("&{}", constant_json(&body.constant)),
-                    Kind::Fields(_) if self.reference(&body).is_ok() => format!("&{}", body.code),
-                    Kind::Json if !body.is_place => body.code,
-                    _ => format!("&{}", self.reference(&body)?),
-                };
-                let (status, headers) = self.response_options(second)?;
-                Ok(format!("json_response({status}, {body}){headers}"))
-            }
-            ("`Response.redirect`" | "`NextResponse.redirect`", Some(address)) => {
-                let address = self.value(address)?;
-                let address = self.by_reference(&address)?;
-                let status = match second {
-                    Some(status) => self.status(status)?,
-                    None if name.starts_with("`Next") => "StatusCode::TEMPORARY_REDIRECT".into(),
-                    None => "StatusCode::FOUND".into(),
-                };
-                Ok(format!(
-                    "empty_response({status}).with_header(\"Location\", {address})"
-                ))
-            }
-            ("`Response`" | "`NextResponse`", _) => {
-                let (status, headers) = self.response_options(second)?;
-                let body = match first {
-                    Some(body) => self.value(body)?,
-                    None => Term::undefined(),
-                };
-                let is_empty = body.kind == Kind::Undefined
-                    || body.kind == Kind::Constant && body.constant.is_null();
-                Ok(match (is_empty, body.kind) {
-                    (true, _) => format!("empty_response({status}){headers}"),
-                    (_, Kind::Raw) => {
-                        let clone = if body.is_place { ".clone()" } else { "" };
-                        format!("bytes_response({status}, {}{clone}){headers}", body.code)
-                    }
-                    (_, Kind::Scalar | Kind::Text) | (_, Kind::Constant) => {
-                        let body = self.by_reference(&body)?;
-                        format!("text_response({status}, {body}){headers}")
-                    }
-                    _ => return stop("returns a response with an unusual body"),
-                })
-            }
-            _ => stop(format!("returns {}", self.snippet(expression))),
-        }
-    }
-
-    fn response_options(&mut self, options: Option<&Expression<'a>>) -> Result<(String, String)> {
-        let mut status = "StatusCode::OK".to_string();
-        let mut headers = String::new();
-        let options = match options.map(Expression::get_inner_expression) {
-            None => return Ok(("StatusCode::OK".into(), headers)),
-            Some(Expression::ObjectExpression(options)) => self.properties(options)?,
-            Some(_) => return stop("computes the options of a response"),
-        };
-        for option in options {
-            match option {
-                Property::Value(key, value) if key == "status" => {
-                    status = self.status(value)?;
-                }
-                Property::Value(key, value) if key == "headers" => {
-                    headers = self.own_headers(value)?;
-                }
-                Property::Value(key, _) if key == "statusText" => {}
-                _ => return stop("computes the options of a response"),
-            }
-        }
-        Ok((status, headers))
-    }
-
-    pub fn status(&mut self, status: &Expression<'a>) -> Result<String> {
-        if let Expression::ConditionalExpression(choice) = status.get_inner_expression() {
-            let test = self.condition(&choice.test)?;
-            if test.as_constant().is_none() {
-                let yes = self.status(&choice.consequent)?;
-                let no = self.status(&choice.alternate)?;
-                return Ok(format!(
-                    "if {} {{ {yes} }} else {{ {no} }}",
-                    test.into_code()
-                ));
-            }
-        }
-        let status = self.value(status)?;
-        match (status.kind, status.constant.as_u64()) {
-            (Kind::Undefined, _) => Ok("StatusCode::OK".into()),
-            (_, Some(status)) => Ok(format!("StatusCode::{}", status_name(status)?)),
-            _ => Ok(format!("status_code({})?", self.by_reference(&status)?)),
-        }
-    }
-
-    fn own_headers(&mut self, value: &Expression<'a>) -> Result<String> {
-        if let Some(Part::Call(call)) = part(value)
-            && self.package_function(&call.callee).as_deref() == Some("headersWithCors")
-            && let Some(Expression::ObjectExpression(options)) = call
-                .arguments
-                .first()
-                .and_then(Argument::as_expression)
-                .map(Expression::get_inner_expression)
-        {
-            let options = self.properties(options)?;
-            let headers = options.iter().find_map(|option| match option {
-                Property::Value(key, value) if key == "headers" => Some(*value),
-                _ => None,
-            });
-            return match headers {
-                Some(headers) => self.own_headers(headers),
-                None => stop("computes the headers of a response"),
-            };
-        }
-        let list = match value.get_inner_expression() {
-            Expression::ObjectExpression(list) => Some(list),
-            Expression::NewExpression(new) if self.snippet(&new.callee) == "`Headers`" => {
-                match new.arguments.first().and_then(Argument::as_expression) {
-                    None => return Ok(String::new()),
-                    Some(first) => match first.get_inner_expression() {
-                        Expression::ObjectExpression(list) => Some(list),
-                        _ => None,
-                    },
-                }
-            }
-            _ => None,
-        };
-        let Some(list) = list else {
-            let term = self.value(value)?;
-            return match term.kind {
-                Kind::Headers => Ok(format!(".with_headers(&{})", term.code)),
-                Kind::Undefined => Ok(String::new()),
-                _ => stop("computes the headers of a response"),
-            };
-        };
-        let mut code = String::new();
-        for header in self.properties(list)? {
-            let Property::Value(name, value) = header else {
-                return stop("computes the headers of a response");
-            };
-            let value = self.value(value)?;
-            let value = self.by_reference(&value)?;
-            code.push_str(&format!(".with_header({}, {value})", quote(&name)));
-        }
-        Ok(code)
     }
 }

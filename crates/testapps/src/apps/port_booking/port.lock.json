@@ -9,6 +9,21 @@
     "users_after_login": "9bbcbc29",
     "users_before_login": "80d54d3e"
   },
+  "endpoints/guarded.rs": {
+    "get_guarded_admin_handler": "6f4e9e9a",
+    "get_guarded_any_handler": "1c55da2e",
+    "get_guarded_count_handler": "16022025",
+    "get_guarded_headers_handler": "c613d85a",
+    "get_guarded_key_handler": "cb660288",
+    "get_guarded_name_handler": "c115f89f",
+    "get_guarded_plain_handler": "4b2ef029",
+    "get_guarded_redirect_handler": "6b5c19c1",
+    "get_guarded_rooms_id_handler": "5e44b92e",
+    "get_guarded_sizes_handler": "c0b46c52",
+    "get_guarded_user_handler": "c0de640c",
+    "get_guarded_work_handler": "448018d1",
+    "post_guarded_title_handler": "2e330b3c"
+  },
   "endpoints/mod.rs": {},
   "endpoints/requests.rs": {
     "get_find_handler": "01f6218b",
@@ -54,6 +69,22 @@
   "lib/csv.rs": {
     "escape": "253f8723"
   },
+  "lib/guards.rs": {
+    "answer": "c4a1990c",
+    "check_key": "6d58b620",
+    "check_origin": "86de44ea",
+    "check_rooms": "66ac63da",
+    "chosen": "eb19f663",
+    "first_name": "892e341e",
+    "no_store": "6be65275",
+    "read_title": "d7a75135",
+    "redirect_to": "43f47484",
+    "require_admin": "b9bfe6cd",
+    "require_user": "b7e12cf9",
+    "room_or_response": "870e0079",
+    "sized": "a89f8022",
+    "with_user": "7a9c154e"
+  },
   "lib/mod.rs": {},
   "lib/notify.rs": {
     "notify": "fe103585"
@@ -73,6 +104,6 @@
     "weekday_names": "2b7db09d"
   },
   "payload_config.rs": {
-    "config": "1ba1710c"
+    "config": "a9cd1f4a"
   }
 }

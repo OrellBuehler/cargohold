@@ -97,6 +97,7 @@ The migrations of Payload's templates and test suites are converted too, and eve
 - A list is sorted in the same steps as in Node. Sorting in Rust's standard library can stop the program when a function of the app gives no real order, such as `() => Math.random() - 0.5`.
 - A function of the app that others call becomes a Rust function in the file of its original when it has several steps or calls itself. A small one, or one that changes what it gets, is written out where it is called, because Rust passes a borrowed value.
 - A function that stands inside of another one and calls itself stays there, and gets the variables around it as parameters. If it calls itself and changes its own parameters, it is not converted.
+- A function of the app that gives a `Response` becomes one that gives `Response` or `Option<Response>`. When the response is one of several properties, or takes the place of a value, the function gives an `Answer` with the two parts `value` and `response`, whatever the property was called. A Rust document cannot hold a response.
 - Work that the original starts without waiting for it goes on in the background with `in_background`. An error in it is written to the log, because nobody else would see it.
 - Functions that threads of other areas wrote by hand for their suites stay as they are, also where the tool could convert them now.
 - `fetch` in `cargohold::js` is a small client on `hyper` and `rustls`, which the server uses anyway. It reads the whole answer at once, up to 64 MB, and does not ask for compressed answers.

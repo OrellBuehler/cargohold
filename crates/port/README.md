@@ -90,6 +90,8 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `price.toLocaleString('de-CH', { style: 'currency', currency: 'CHF' })` | `NumberFormat::new("de-CH").currency("CHF").shown(price)`, equal to Node's for 470 languages and countries |
 | `new Date(doc.date).toLocaleDateString('fr', { month: 'long', timeZone: 'Europe/Paris' })` | `DateFormat::new("fr").month("long").time_zone("Europe/Paris").format(…)` |
 | `new Response(csv, { headers })`, `Response.redirect(url)` | `text_response(…).with_header(…)`, `empty_response(…)` |
+| `const refused = guard(req); if (refused) return refused` | `let refused = guard(&req)?; if let Some(refused) = refused { return Ok(refused); }` |
+| `if (!parsed.ok) return parsed.response` | `if !parsed.value.prop("ok").is_truthy() { return parsed.response.answered(); }` |
 | `req.responseHeaders`, `generateCookie`, `parseCookies` | `add_response_headers`, `generate_cookie`, `cookie` |
 | `createHmac('sha256', key).update(body).digest('hex')` | `hmac_sha256_hex(key, body)` |
 | `new Set(tags)`, `new Map(rows.map((row) => [row.id, row]))` | `Set::new(…)`, `Map::new(…)`, which keep the order like JavaScript |
