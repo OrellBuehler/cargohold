@@ -51,6 +51,7 @@ pub struct ReqParts {
     pub transaction: Option<TransactionId>,
     pub follow_ups: FollowUps,
     pub context: Context,
+    pub marks: Context,
     pub response_headers: ResponseHeaders,
     pub data: Option<Arc<Value>>,
     pub file: Option<Arc<File>>,
