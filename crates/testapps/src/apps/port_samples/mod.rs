@@ -5,6 +5,7 @@
 )]
 
 pub mod addresses;
+pub mod callers;
 pub mod changes;
 pub mod codes;
 pub mod collections;
@@ -15,10 +16,12 @@ pub mod everyday;
 pub mod failures;
 pub mod given;
 pub mod greetings;
+pub mod integers;
 pub mod kept;
 pub mod later;
 pub mod lists;
 pub mod memory;
+pub mod moments;
 pub mod order;
 pub mod packages;
 pub mod payload_config;
@@ -26,5 +29,7 @@ pub mod recursion;
 pub mod schemas;
 pub mod services;
 pub mod shared;
+pub mod stored;
+pub mod texts;
 pub mod values;
 pub mod waiting;

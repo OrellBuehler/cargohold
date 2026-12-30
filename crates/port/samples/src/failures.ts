@@ -10,6 +10,22 @@ class Refused extends Error {
   }
 }
 
+class Failed extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options)
+    this.name = 'Failed'
+  }
+}
+
+const lacking = (what: string) => {
+  const error = new Error(`${what} is missing`) as Error & { code?: string; status?: number }
+  error.status = 404
+  error.code = 'MISSING'
+  return error
+}
+
+const textOf = (error: unknown) => (error instanceof Error ? `${error.name} (${error.message})` : String(error))
+
 const isTaken = (error: unknown): boolean => {
   if (error === null || typeof error !== 'object') return false
   const { code, constraint, message } = error as { code?: string; constraint?: string; message?: string }
@@ -59,5 +75,44 @@ export const failures: CollectionBeforeChangeHook[] = [
       data.cause = (error as { cause?: { code?: string } }).cause?.code
     }
     return data
+  },
+  ({ data }) => {
+    const missing = lacking(data.name)
+    data.missing = JSON.stringify(missing)
+    data.status = missing.status
+    data.text = `${missing}!`
+    try {
+      refuse(data.name)
+    } catch (error) {
+      const outer = new Failed('Refused', { cause: error })
+      data.written = JSON.stringify({ error, name: data.name })
+      data.outer = String(outer)
+      data.json = JSON.stringify(outer)
+      data.cause = (outer.cause as { code?: string }).code
+      data.reason = (outer.cause as Error).message
+      data.line = outer.stack?.split('\n')[0]
+    }
+    return data
+  },
+  async ({ data }) => {
+    const check = async (name: string) => refuse(name)
+    const results = await Promise.allSettled([check(data.name), check('x')])
+    data.reasons = results.map((one) => (one.status === 'rejected' ? textOf(one.reason) : 'fine'))
+    const [first] = results
+    if (first.status === 'rejected' && data.name) throw first.reason
+    return data
+  },
+  ({ data }) => {
+    let last: Error | null = null
+    for (const name of [data.name, 'y']) {
+      try {
+        refuse(name)
+      } catch (error) {
+        last = error as Error
+      }
+    }
+    if (!last) throw new Error('Nothing failed')
+    last.message = `Last: ${last.message}`
+    throw Object.assign(new Failed(last.message), { status: 409, code: 'LAST' })
   },
 ]

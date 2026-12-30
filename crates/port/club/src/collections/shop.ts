@@ -4,6 +4,7 @@ import { email, number, text } from 'payload/shared'
 import { sql } from '@payloadcms/db-postgres'
 import { nextNumber, lockedDatabase } from '../lib/db'
 import { byTeam, countReads, details, draftOnly, errors, extremes, refused, types } from '../endpoints/shop'
+import { keys, move, moveAll, tryMove } from '../endpoints/stock'
 
 export const Numbers: CollectionConfig = {
   slug: 'numbers',
@@ -17,6 +18,7 @@ export const Numbers: CollectionConfig = {
 export const Goods: CollectionConfig = {
   slug: 'goods',
   access: { read: () => true },
+  endpoints: [keys, move, moveAll, tryMove],
   fields: [
     {
       name: 'name',

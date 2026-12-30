@@ -240,7 +240,23 @@ for (const good of [
 ]) {
   await step(`good ${JSON.stringify(good)}`, { as: 'admin', body: good, method: 'POST', path: '/goods' })
 }
-await step('links of goods', { path: '/orders/links' })
+for (const [name, body] of Object.entries({
+  'goods': { count: 1, from: 1, to: 2 },
+  'goods back': { count: 1, from: 2, to: 1 },
+  'more goods than there are': { count: 40, from: 1, to: 2 },
+  'too many goods': { count: 51, from: 1, to: 2 },
+  'goods to nowhere': { count: 1, from: 1, to: 99 },
+})) {
+  await step(`move ${name}`, { body, method: 'POST', path: '/goods/move' })
+}
+await step('move several goods', { body: [{ count: 2, from: 1, to: 2 }, { count: 2, from: 2, to: 1 }], method: 'POST', path: '/goods/move-all' })
+await step('move several goods with a mistake', { body: [{ count: 1, from: 1, to: 2 }, { count: 9, from: 1, to: 2 }], method: 'POST', path: '/goods/move-all' })
+await step('try a move', { path: '/goods/try-move?from=1&to=2' })
+await step('try a wrong move', { path: '/goods/try-move?from=99&to=2' })
+await step('keys', { path: '/goods/keys?names=good:1,good:2,%C3%A4%F0%9F%98%80&number=12345678901234567' })
+await step('keys without a number', { path: '/goods/keys' })
+await step('keys with a wrong number', { path: '/goods/keys?number=1.5' })
+await table('moved goods', 'select id, name, stock from goods order by id')
 await step('types of a query', { path: '/orders/types' })
 for (const order of [
   { _status: 'published', good: 1, team: 1, title: 'One' },

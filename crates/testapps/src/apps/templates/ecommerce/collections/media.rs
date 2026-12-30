@@ -19,5 +19,5 @@ pub fn media() -> Collection {
             features.extend([fixed_toolbar_feature().into(), inline_toolbar_feature()]);
             features
         })))
-        .upload(Upload::new().static_dir("../public/media"))
+        .upload(Upload::new().static_dir("public/media"))
 }

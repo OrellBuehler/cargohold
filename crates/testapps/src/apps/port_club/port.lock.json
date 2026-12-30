@@ -13,7 +13,7 @@
     "users": "3b3b36a4"
   },
   "collections/shop.rs": {
-    "goods": "3b07e064",
+    "goods": "71b991a8",
     "name_validate": "7aac5eeb",
     "numbers_collection": "37927099",
     "orders": "fc452435",
@@ -77,6 +77,18 @@
     "types_handler": "1bba584a",
     "values_2": "a2b953c7"
   },
+  "endpoints/stock.rs": {
+    "change": "d35f6e60",
+    "keys_endpoint": "06d6e41c",
+    "keys_handler": "b64c14de",
+    "move_all": "ee06812a",
+    "move_all_handler": "9618bc99",
+    "move_endpoint": "34c8a35b",
+    "move_handler": "51e1ea2e",
+    "move_one": "a9274d25",
+    "try_move": "a6b678d1",
+    "try_move_handler": "5c553a03"
+  },
   "hooks/audit.rs": {
     "audit": "47aebf69",
     "audit_delete": "d0a1c53e",
@@ -101,11 +113,17 @@
     "remind_members_handler": "5fa3d852",
     "report_handler": "44e83549"
   },
+  "lib/claims.rs": {
+    "claim": "378cc601",
+    "claiming": "19975f00",
+    "key_of": "a54656a7",
+    "together": "27f4eac6"
+  },
   "lib/db.rs": {
-    "database_of": "935107fd",
-    "locked_database": "acb2e181",
+    "database_of": "2326d227",
+    "locked_database": "2e3e5dc3",
     "next_number": "1c6acaa8",
-    "session_of": "844193ff"
+    "own_session_of": "eff2cd18"
   },
   "lib/list.rs": {
     "chunk": "bfdc51b9",

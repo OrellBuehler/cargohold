@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { addresses } from './addresses'
+import { callers } from './callers'
 import { changes } from './changes'
 import { codes } from './codes'
 import { counters } from './counters'
@@ -8,6 +9,8 @@ import { country } from './country'
 import { everyday } from './everyday'
 import { failures } from './failures'
 import { given } from './given'
+import { integers } from './integers'
+import { moments } from './moments'
 import { kept } from './kept'
 import { later } from './later'
 import { lists } from './lists'
@@ -17,6 +20,8 @@ import { recursion } from './recursion'
 import { schemas } from './schemas'
 import { services } from './services'
 import { shared } from './shared'
+import { stored } from './stored'
+import { texts } from './texts'
 import { values } from './values'
 import { waiting } from './waiting'
 
@@ -24,12 +29,15 @@ export const collections: CollectionConfig[] = [
   { slug: 'addresses', fields: [], hooks: { beforeChange: addresses } },
   { slug: 'values', fields: [], hooks: { beforeChange: values } },
   { slug: 'changes', fields: [], hooks: { beforeChange: changes } },
+  { slug: 'callers', fields: [], hooks: { beforeChange: callers } },
   { slug: 'codes', fields: [], hooks: { beforeChange: codes } },
   { slug: 'counters', fields: [], hooks: { beforeChange: counters } },
   { slug: 'country', fields: [], hooks: { beforeChange: country } },
   { slug: 'everyday', fields: [], hooks: { beforeChange: everyday } },
   { slug: 'failures', fields: [], hooks: { beforeChange: failures } },
   { slug: 'given', fields: [], hooks: { beforeChange: given } },
+  { slug: 'integers', fields: [], hooks: { beforeChange: integers } },
+  { slug: 'moments', fields: [], hooks: { beforeChange: moments } },
   { slug: 'kept', fields: [], hooks: { beforeChange: kept } },
   { slug: 'later', fields: [], hooks: { beforeChange: later } },
   { slug: 'lists', fields: [], hooks: { beforeChange: lists } },
@@ -39,5 +47,7 @@ export const collections: CollectionConfig[] = [
   { slug: 'schemas', fields: [], hooks: { beforeChange: schemas } },
   { slug: 'services', fields: [], hooks: { beforeChange: services } },
   { slug: 'shared', fields: [], hooks: { beforeChange: shared } },
+  { slug: 'stored', fields: [], hooks: { beforeChange: stored } },
+  { slug: 'texts', fields: [], hooks: { beforeChange: texts } },
   { slug: 'waiting', fields: [], hooks: { beforeChange: waiting } },
 ]

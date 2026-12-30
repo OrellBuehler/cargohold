@@ -8,7 +8,10 @@ use cargohold::{
     json, number, relationship, text, textarea,
 };
 
-use crate::apps::port_club::{endpoints::shop, lib::db};
+use crate::apps::port_club::{
+    endpoints::{shop, stock},
+    lib::db,
+};
 
 pub fn numbers_collection() -> Collection {
     Collection::new("numbers")
@@ -20,6 +23,10 @@ pub fn numbers_collection() -> Collection {
 pub fn goods() -> Collection {
     Collection::new("goods")
         .read_access(|_| true)
+        .endpoint(stock::keys_endpoint())
+        .endpoint(stock::move_endpoint())
+        .endpoint(stock::move_all())
+        .endpoint(stock::try_move())
         .field(
             text("name")
                 .max_length(12)

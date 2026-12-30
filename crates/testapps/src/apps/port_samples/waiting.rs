@@ -115,9 +115,7 @@ pub async fn waiting_before_change(args: BeforeChangeArgs) -> Result<Option<Docu
 }
 
 pub async fn waiting_before_change_2(args: BeforeChangeArgs) -> Result<Option<Document>> {
-    let first = lock_first();
-    let first_now = first.clone();
-    drop(first);
+    let first_now = lock_first().clone();
     let value = match first_now {
         value if !value.is_nullish() => value,
         _ => name_of(args.data.prop("name")).await?,

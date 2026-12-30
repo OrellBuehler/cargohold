@@ -102,9 +102,7 @@ async fn get_rate(currency: Option<&Value>) -> Result<Option<Value>> {
 }
 
 async fn save_views(cms: &Cms) -> Result<()> {
-    let views = lock_views();
-    let views_now = views.clone();
-    drop(views);
+    let views_now = lock_views().clone();
     for item in entries(&views_now).each().iter() {
         let product = cms
             .find_by_id(
@@ -174,9 +172,7 @@ async fn view_handler(req: Req) -> Result<Response> {
     } else {
         drop(views);
     }
-    let product_count = lock_product_count();
-    let product_count_now = product_count.clone();
-    drop(product_count);
+    let product_count_now = lock_product_count().clone();
     let value = match product_count_now {
         value if !value.is_nullish() => value,
         _ => Some(Value::from(

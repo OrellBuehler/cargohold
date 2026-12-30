@@ -1,8 +1,9 @@
 use cargohold::Collection;
 
 use crate::apps::port_samples::{
-    addresses, changes, codes, counters, country, everyday, failures, given, kept, later, lists,
-    order, packages, recursion, schemas, services, shared, values, waiting,
+    addresses, callers, changes, codes, counters, country, everyday, failures, given, integers,
+    kept, later, lists, moments, order, packages, recursion, schemas, services, shared, stored,
+    texts, values, waiting,
 };
 
 pub fn collections() -> Vec<Collection> {
@@ -10,12 +11,15 @@ pub fn collections() -> Vec<Collection> {
         addresses_collection(),
         values_collection(),
         changes(),
+        callers(),
         codes(),
         counters(),
         country(),
         everyday(),
         failures(),
         given(),
+        integers(),
+        moments(),
         kept(),
         later(),
         lists(),
@@ -25,6 +29,8 @@ pub fn collections() -> Vec<Collection> {
         schemas(),
         services(),
         shared(),
+        stored(),
+        texts(),
         waiting(),
     ]
 }
@@ -122,6 +128,20 @@ fn changes() -> Collection {
         .before_change(changes::changes_before_change_10)
         .before_change(changes::changes_before_change_11)
         .before_change(changes::changes_before_change_12)
+}
+
+fn callers() -> Collection {
+    Collection::new("callers")
+        .before_change(callers::callers_before_change)
+        .before_change(callers::callers_before_change_2)
+        .before_change(callers::callers_before_change_3)
+        .before_change(callers::callers_before_change_4)
+        .before_change(callers::callers_before_change_5)
+        .before_change(callers::callers_before_change_6)
+        .before_change(callers::callers_before_change_7)
+        .before_change(callers::callers_before_change_8)
+        .before_change(callers::callers_before_change_9)
+        .before_change(callers::callers_before_change_10)
 }
 
 fn codes() -> Collection {
@@ -233,6 +253,9 @@ fn failures() -> Collection {
         .before_change(failures::failures_before_change)
         .before_change(failures::failures_before_change_2)
         .before_change(failures::failures_before_change_3)
+        .before_change(failures::failures_before_change_4)
+        .before_change(failures::failures_before_change_5)
+        .before_change(failures::failures_before_change_6)
 }
 
 fn given() -> Collection {
@@ -249,6 +272,30 @@ fn given() -> Collection {
         .before_change(given::given_before_change_10)
         .before_change(given::given_before_change_11)
         .before_change(given::given_before_change_12)
+}
+
+fn integers() -> Collection {
+    Collection::new("integers")
+        .before_change(integers::integers_before_change)
+        .before_change(integers::integers_before_change_2)
+        .before_change(integers::integers_before_change_3)
+        .before_change(integers::integers_before_change_4)
+        .before_change(integers::integers_before_change_5)
+        .before_change(integers::integers_before_change_6)
+        .before_change(integers::integers_before_change_7)
+        .before_change(integers::integers_before_change_8)
+        .before_change(integers::integers_before_change_9)
+}
+
+fn moments() -> Collection {
+    Collection::new("moments")
+        .before_change(moments::moments_before_change)
+        .before_change(moments::moments_before_change_2)
+        .before_change(moments::moments_before_change_3)
+        .before_change(moments::moments_before_change_4)
+        .before_change(moments::moments_before_change_5)
+        .before_change(moments::moments_before_change_6)
+        .before_change(moments::moments_before_change_7)
 }
 
 fn kept() -> Collection {
@@ -390,6 +437,26 @@ fn shared() -> Collection {
         .before_change(shared::shared_before_change_4)
         .before_change(shared::shared_before_change_5)
         .before_change(shared::shared_before_change_6)
+}
+
+fn stored() -> Collection {
+    Collection::new("stored")
+        .before_change(stored::stored_before_change)
+        .before_change(stored::stored_before_change_2)
+        .before_change(stored::stored_before_change_3)
+        .before_change(stored::stored_before_change_4)
+        .before_change(stored::stored_before_change_5)
+}
+
+fn texts() -> Collection {
+    Collection::new("texts")
+        .before_change(texts::texts_before_change)
+        .before_change(texts::texts_before_change_2)
+        .before_change(texts::texts_before_change_3)
+        .before_change(texts::texts_before_change_4)
+        .before_change(texts::texts_before_change_5)
+        .before_change(texts::texts_before_change_6)
+        .before_change(texts::texts_before_change_7)
 }
 
 fn waiting() -> Collection {

@@ -35,7 +35,7 @@ pub fn media() -> Collection {
         })))
         .upload(
             Upload::new()
-                .static_dir("../public/media")
+                .static_dir("public/media")
                 .admin_thumbnail("thumbnail"),
         )
 }
