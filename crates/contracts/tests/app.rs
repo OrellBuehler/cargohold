@@ -248,6 +248,21 @@ fn off_is_written_as_false() {
 }
 
 #[test]
+fn marks_stay_with_a_request() {
+    let cms = cms();
+    let req = cms.request(RequestOptions::default());
+    let inner = cms.request(RequestOptions {
+        req: Some(req.clone()),
+        ..RequestOptions::default()
+    });
+    inner.with(|parts| parts.locale = None).marks.set("a", 1);
+    assert_eq!(req.marks.get("a"), Some(json!(1)));
+    assert_eq!(req.context.get("a"), None);
+    let other = cms.request(RequestOptions::default());
+    assert_eq!(other.marks.get("a"), None);
+}
+
+#[test]
 fn requests_choose_locales_like_payload() {
     let cms = cms();
     let request = |options: RequestOptions| {

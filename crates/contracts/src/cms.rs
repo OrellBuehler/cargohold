@@ -136,6 +136,7 @@ impl Cms {
             transaction: None,
             follow_ups: FollowUps::default(),
             context: Context::default(),
+            marks: Context::default(),
             response_headers: ResponseHeaders::default(),
             data: None,
             file: None,
