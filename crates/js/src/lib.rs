@@ -1,5 +1,6 @@
 mod address;
 mod assign;
+mod cases;
 mod collator;
 mod crypto;
 mod date;

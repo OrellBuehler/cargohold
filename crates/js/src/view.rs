@@ -8,7 +8,7 @@ use serde::Serialize;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::{
-    Collator,
+    Collator, cases,
     pattern::{self, Found, Pattern, Search},
     sort::sort,
 };
@@ -204,6 +204,16 @@ pub trait Js {
 
     fn lower_case(&self) -> Option<String> {
         self.as_text().map(|text| text.to_lowercase())
+    }
+
+    fn upper_case_in(&self, locale: impl Js) -> Option<String> {
+        self.as_text()
+            .map(|text| cases::upper(&text, &locale.to_text()))
+    }
+
+    fn lower_case_in(&self, locale: impl Js) -> Option<String> {
+        self.as_text()
+            .map(|text| cases::lower(&text, &locale.to_text()))
     }
 
     fn trimmed(&self) -> Option<String> {
