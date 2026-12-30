@@ -2,8 +2,8 @@ use cargohold::Collection;
 
 use crate::apps::port_samples::{
     addresses, callers, changes, codes, counters, country, everyday, failures, given, integers,
-    kept, later, lists, moments, order, packages, recursion, schemas, services, shared, stored,
-    texts, values, waiting,
+    kept, later, lists, moments, moves, order, packages, recursion, schemas, services, shared,
+    stored, texts, values, waiting,
 };
 
 pub fn collections() -> Vec<Collection> {
@@ -20,6 +20,7 @@ pub fn collections() -> Vec<Collection> {
         given(),
         integers(),
         moments(),
+        moves(),
         kept(),
         later(),
         lists(),
@@ -296,6 +297,15 @@ fn moments() -> Collection {
         .before_change(moments::moments_before_change_5)
         .before_change(moments::moments_before_change_6)
         .before_change(moments::moments_before_change_7)
+}
+
+fn moves() -> Collection {
+    Collection::new("moves")
+        .before_change(moves::moves_before_change)
+        .before_change(moves::moves_before_change_2)
+        .before_change(moves::moves_before_change_3)
+        .before_change(moves::moves_before_change_4)
+        .before_change(moves::moves_before_change_5)
 }
 
 fn kept() -> Collection {

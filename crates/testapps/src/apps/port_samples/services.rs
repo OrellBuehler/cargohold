@@ -230,7 +230,7 @@ pub fn services_before_change_6(mut args: BeforeChangeArgs) -> Result<Option<Doc
         }),
         "short" => run(|| {
             args.data.assign("kind", "short");
-            Some(Value::from(args.data))
+            args.data.to_json()
         }),
         _ => return Err(Error::internal("steps[kind] is not a function")),
     })
