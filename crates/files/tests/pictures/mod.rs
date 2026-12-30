@@ -13,6 +13,12 @@ const COLOURS: [(&str, [u8; 3]); 4] = [
 ];
 
 pub fn turned(extension: &str, turn: u8) -> Bytes {
+    let mut exif = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
+    exif.extend([turn, 0, 0, 0, 0, 0, 0, 0]);
+    turned_with(extension, turn, exif)
+}
+
+pub fn turned_with(extension: &str, turn: u8, exif: Vec<u8>) -> Bytes {
     let picture = RgbImage::from_fn(60, 80, |x, y| {
         let place = u32::from(x >= 30) + 2 * u32::from(y >= 40);
         Rgb(COLOURS[place as usize].1)
@@ -24,8 +30,6 @@ pub fn turned(extension: &str, turn: u8) -> Bytes {
         turn => turn,
     };
     picture.apply_orientation(Orientation::from_exif(back).unwrap());
-    let mut exif = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
-    exif.extend([turn, 0, 0, 0, 0, 0, 0, 0]);
     let mut data = Vec::new();
     match extension {
         "jpg" => write(JpegEncoder::new_with_quality(&mut data, 95), &picture, exif),

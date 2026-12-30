@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use cargohold_contracts::{
     AllowedUrl, Cms, Collection, Config, Function, Plugin, Result, SkipSafeFetch, StorageAdapter,
-    Toggle, UploadHandlerArgs, Value, document,
+    Toggle, UploadHandlerArgs, UploadInstructions, Value, document,
 };
 use indexmap::IndexMap;
 
@@ -128,13 +128,22 @@ impl StorageAdapter for CloudStorage {
     }
 }
 
+fn direct_uploads(collection: &Collection, location: &Location) -> Option<UploadInstructions> {
+    let upload = collection.upload.get();
+    if upload.is_some_and(|upload| upload.remove_metadata) {
+        return None;
+    }
+    let Location {
+        adapter, folder, ..
+    } = location;
+    adapter.upload_instructions(collection, folder)
+}
+
 fn add_admin_handler(config: &mut Config, collection: &Collection, location: &Location) {
     let Some(handler) = location.adapter.admin_handler() else {
         return;
     };
-    let instructions = location
-        .adapter
-        .upload_instructions(collection, &location.folder);
+    let instructions = direct_uploads(collection, location);
     let admin = &mut config.settings.admin;
     if instructions.is_none() {
         let component = document! { "type": "component", "path": handler.path.as_str() };
@@ -177,9 +186,7 @@ fn with_localhost(own: Option<SkipSafeFetch>) -> Option<SkipSafeFetch> {
 }
 
 fn extend(collection: &mut Collection, options: &CloudCollection, location: Location) {
-    let instructions = location
-        .adapter
-        .upload_instructions(collection, &location.folder);
+    let instructions = direct_uploads(collection, &location);
     let hooks = &mut collection.hooks;
     hooks
         .before_change
