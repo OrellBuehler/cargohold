@@ -16,6 +16,7 @@ use crate::{
     },
     fetch::download,
     local::{directory, file_at, path_in},
+    metadata::remove_metadata,
     names::is_image,
     output::{Built, Output, Storage, built_at_request},
     plan::{Earlier, Outcome, Planner, Rebuild},
@@ -333,6 +334,9 @@ pub async fn generate(args: Generate<'_>) -> Result<Generated> {
 
     if !waits_for_check(upload, &file)? {
         file = check_type(collection, file).await?;
+    }
+    if upload.remove_metadata {
+        file = remove_metadata(file).await?;
     }
     if processed.resolved.waits_for_file {
         let content = Content::of(&file)?;

@@ -11,8 +11,8 @@ use cargohold::{
     DeleteById, Document, DocumentExt, Error, File, FindById, GenerateInstructions, Id, ImageSize,
     LocalApi, Memory, RenameFile, Req, Response, RestoreVersion, Result, Select, SharpCollection,
     Start, TransformOperation, TransformPlan, TransformRequestArgs, TransformVariantArgs,
-    TransformedRequest, TransformedVariant, UpdateById, UploadHandlerArgs, UploadInstructions,
-    UploadTransformer, Validate, Value,
+    TransformedRequest, TransformedVariant, UpdateById, Upload, UploadHandlerArgs,
+    UploadInstructions, UploadTransformer, Validate, Value,
     db::{DbContext, Find, FindOne, UpdateOne, UpdateVersion},
     document, field, handle,
     images::{Load, Output, Sharp},
@@ -145,7 +145,7 @@ impl CloudAdapter for Cloud {
         _folder: &CloudFolder,
     ) -> Option<UploadInstructions> {
         let generate = |args: GenerateInstructions| json!({ "file": { "filename": args.upload.filename, "uploadReference": {} } });
-        ["referenced", "filmed"]
+        ["cleaned", "filmed", "referenced"]
             .contains(&&*collection.slug)
             .then(|| UploadInstructions {
                 generate: cargohold::Function::new(generate),
@@ -886,6 +886,34 @@ async fn a_turned_photo_in_a_cloud_is_cut_in_the_right_place() {
     );
     let (_, data) = site.send(Method::GET, doc["url"].as_str().unwrap()).await;
     assert_eq!(corners(&data), ["red"; 4]);
+}
+
+#[tokio::test]
+async fn files_without_metadata_go_through_the_server() {
+    let collection = media("cleaned", false).upload(Upload::new().remove_metadata(true));
+    let site = Site::with(
+        |cloud, plugin| {
+            let options = CloudCollection::new().adapter(cloud.clone());
+            plugin.collection("cleaned", options)
+        },
+        [collection],
+    );
+    let site = site.await;
+    let collection = site.cms.collection("cleaned").unwrap();
+    let upload = collection.upload.get().unwrap();
+    assert!(upload.upload_instructions.is_none());
+
+    let photo = turned("jpg", 6);
+    let secret = b"47.3769 N 8.5417 E";
+    let data = Bytes::from([&photo[..], secret].concat());
+    site.cloud.put("direct.jpg", data.clone());
+    let refused = site.refer(Method::POST, "/api/cleaned", "direct.jpg", "image/jpeg");
+    assert_eq!(refused.await.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(site.cloud.keys(), ["direct.jpg"]);
+
+    let doc = site.create("cleaned", file("a.jpg", data)).await.unwrap();
+    assert_eq!(site.cloud.keys().len(), 2);
+    assert!(site.cloud.read(&keys(&doc).0).unwrap() == photo);
 }
 
 #[tokio::test]

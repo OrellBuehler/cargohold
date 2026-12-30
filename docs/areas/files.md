@@ -53,6 +53,19 @@ With cloud storage:
 - **Vercel Blob:** a request that fails is not repeated. A file that disappears while it is read answers 404, other failures 500. Payload answers 204 to both.
 - **R2:** Cargohold does not run as a Worker, so R2 is used through its S3 interface, with credentials instead of a binding. Files and segments from the browser go straight to the bucket, which needs a CORS rule.
 
+### Photos without metadata
+
+Phones write into a photo where it was taken. Cargohold and Payload keep the original as it was uploaded, and everyone who may read the document can download it. `Upload::remove_metadata(true)` on an upload collection removes this data before anything is stored. Payload has no such setting, so it is off by default.
+
+- **Removed:** Exif with GPS data, XMP, IPTC, comments, thumbnails, and everything behind the end of the picture, such as the video of a motion photo. The picture is not encoded again, so every pixel stays the same (`crates/files/src/metadata`).
+- **Kept:** the colour profile and how the photo is turned.
+- **Lost with it:** the extra brightness that some phones store for HDR screens, and the resolution for printing if only Exif names it.
+- **Formats:** JPEG, PNG, WebP, GIF, TIFF, HEIC and AVIF. SVG, BMP and icon files stay as they are. Other images, such as PSD or raw photos, and broken ones are refused with 400, so nothing gets through unnoticed.
+- **Not covered:** videos, PDFs and other files that are not images. They are stored unchanged, also when they hold a place.
+- **Every way of uploading** is covered: forms, two steps, URLs, the Local API and copies of older documents. Browsers do not send files of such a collection straight to the storage provider, also not in segments, because then the provider would hold the original. A reference to a file at the provider is refused with 400. Keep large videos in a collection of their own.
+- **Photos from before** the setting was turned on stay as they are until someone uploads them again.
+- A `beforeOperation` hook still sees the file as it was sent. Transformers and later hooks see it without metadata.
+
 ## Work, in this order
 
 1. Uploads by form, by URL and directly from the browser to the storage.

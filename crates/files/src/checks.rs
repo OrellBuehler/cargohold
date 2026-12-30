@@ -294,7 +294,7 @@ pub fn check_with_boxes(
     Err(invalid_file(message))
 }
 
-fn invalid_file(message: String) -> Error {
+pub fn invalid_file(message: String) -> Error {
     let error = FieldError {
         label: None,
         locale: None,

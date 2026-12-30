@@ -181,19 +181,23 @@ impl Boxes<'_> {
     }
 }
 
-fn heif(content: &Content) -> Found {
+pub fn is_heif(content: &Content) -> io::Result<bool> {
     let head = content.read(0, 4096)?;
-    let Some(size) = big_endian(&head, 0) else {
-        return Ok(None);
+    let Some(size) = big_endian(&head, 0).filter(|_| head.get(4..8) == Some(b"ftyp")) else {
+        return Ok(false);
     };
     if size < 16 || size as u64 > content.size() {
-        return Ok(None);
+        return Ok(false);
     }
     let brands = &head[..head.len().min(size as usize)];
     let mut brands = brands.as_chunks::<4>().0.iter().enumerate();
-    if !brands.any(|(index, brand)| {
+    Ok(brands.any(|(index, brand)| {
         ![0, 1, 3].contains(&index) && (AVIF.contains(&&brand[..]) || HEIC.contains(&&brand[..]))
-    }) {
+    }))
+}
+
+fn heif(content: &Content) -> Found {
+    if !is_heif(content)? {
         return Ok(None);
     }
     let mut largest: Option<Dimensions> = None;
@@ -297,15 +301,19 @@ fn tiff(content: &Content, start: &[u8]) -> Found {
         .and_then(|(width, height)| both(width, height)))
 }
 
-fn is_turned(exif: &[u8]) -> io::Result<bool> {
+pub fn orientation(exif: &[u8]) -> io::Result<Option<i64>> {
     let content = Content::Bytes(Bytes::copy_from_slice(exif));
     let start = content.read(0, 8)?;
     if !is_tiff(&start) {
-        return Ok(false);
+        return Ok(None);
     }
     let tags = tiff_tags(&content, &start)?;
     let turn = tags.iter().find(|(tag, _)| *tag == ORIENTATION);
-    Ok(turn.is_some_and(|(_, turn)| (5..=8).contains(turn)))
+    Ok(turn.map(|(_, turn)| *turn))
+}
+
+fn is_turned(exif: &[u8]) -> io::Result<bool> {
+    Ok(orientation(exif)?.is_some_and(|turn| (5..=8).contains(&turn)))
 }
 
 fn icon(content: &Content) -> Found {

@@ -13,6 +13,7 @@ mod from_url;
 mod generate;
 mod instructions;
 mod local;
+mod metadata;
 mod mime;
 mod names;
 mod output;
