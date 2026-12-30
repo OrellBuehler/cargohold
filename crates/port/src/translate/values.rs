@@ -26,7 +26,7 @@ use super::{
 };
 use crate::{
     json,
-    rust::{json as json_code, quote},
+    rust::{integer, json as json_code, quote},
 };
 
 pub enum Property<'e, 'a> {
@@ -1162,7 +1162,9 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn json_option(&mut self, term: &Term, can_move: bool) -> Result<String> {
         let is_lent = self.is_lent(&term.code) || is_state(&term.code);
-        let can_move = can_move && !(term.is_place && is_lent);
+        let is_kept = term.is_place && (is_lent || self.mode.copied.contains(&term.code));
+        let can_move = can_move && !is_kept;
+        let is_copy = self.copies.contains(&term.code) || self.given.contains_key(&term.code);
         Ok(match term.kind {
             Kind::Collections => format!("{}.cloned()", self.reference(term)?),
             Kind::Date | Kind::MaybeDate(_) => {
@@ -1184,7 +1186,11 @@ impl<'a> Translator<'_, 'a> {
             Kind::Document if can_move || !term.is_place => {
                 format!("Some(Value::from({}))", bare(&term.code))
             }
-            Kind::Text if term.is_place && term.code.ends_with(".message") => {
+            Kind::Text
+                if term.is_place && term.code.ends_with(".message")
+                    || is_kept && !is_copy
+                    || term.is_place && term.code.contains(".cms.") =>
+            {
                 format!("Some(Value::from({}.clone()))", term.code)
             }
             Kind::Bool | Kind::Integer | Kind::Text => {
@@ -1276,7 +1282,8 @@ fn constant_json(value: &Value) -> String {
 pub fn constant_code(value: &Value) -> String {
     match value {
         Value::String(text) => quote(text),
-        Value::Bool(_) | Value::Number(_) => value.to_string(),
+        Value::Bool(_) => value.to_string(),
+        Value::Number(_) => integer(value),
         Value::Null => "Value::Null".into(),
         value => format!("json!({})", json_code(value)),
     }

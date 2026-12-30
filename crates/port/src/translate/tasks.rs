@@ -234,18 +234,12 @@ impl<'a> Translator<'_, 'a> {
     fn copies(&mut self, taken: &BTreeMap<String, Capture>, work: &str) -> Result<Vec<Copy>> {
         let mut copies = Vec::new();
         for (name, capture) in taken.iter().filter(|(name, _)| mentions(work, name)) {
-            let is_further_out = self
-                .captures
-                .as_ref()
-                .is_some_and(|captures| captures.outer.contains(&capture.symbol));
-            let code = match is_further_out {
-                true => {
-                    let term = Term::place(&*capture.code, Kind::Json);
-                    self.capture(capture.symbol, term)?.code
-                }
-                false => capture.code.clone(),
-            };
+            let code = self.outer_place(capture)?;
             let is_lent = capture.kind == Some(Kind::Json);
+            let clone = match self.locals.get(&capture.symbol) {
+                Some(Local::Term(own)) if own.kind == Kind::Error => "rethrown",
+                _ => "clone",
+            };
             if !capture.is_copied || is_lent || code != *name {
                 let is_plain = matches!(
                     capture.kind,
@@ -262,7 +256,7 @@ impl<'a> Translator<'_, 'a> {
                     code: match (is_plain, is_lent) {
                         (true, _) => code,
                         (_, true) => format!("{code}.cloned()"),
-                        _ => format!("{code}.clone()"),
+                        _ => format!("{code}.{clone}()"),
                     },
                     is_changed: false,
                     is_plain,

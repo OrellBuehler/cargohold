@@ -4126,3 +4126,266 @@ fn endless_loops_end_a_function() {
          }"
     );
 }
+
+#[test]
+fn a_text_that_was_passed_on_is_used_again() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const save = async (req, key) => req.payload.create({ collection: 'keys', data: { key }, req })
+            const rule = async (req) => {
+                const key = `key-${req.query.name}`
+                const row = await save(req, key)
+                return Response.json({ key, updatedAt: row.updatedAt })
+            }"
+        ),
+        "async fn save(req: &Req, key: Option<&Value>) -> Result<Option<Value>> {\n\
+         Ok(Some(Value::from(req.cms.create(Create::new(\"keys\", \
+         Document::new().with(\"key\", key)).req(req)).await?)))\n\
+         }\n\
+         let key = format!(\"key-{}\", req.query.prop(\"name\").to_text());\n\
+         let row = save(&req, Some(&Value::from(key.clone()))).await?;\n\
+         json_response(StatusCode::OK, &Document::new().with(\"key\", \
+         &key).with(\"updatedAt\", row.prop(\"updatedAt\")))"
+    );
+}
+
+#[test]
+fn values_in_a_loop_are_kept_for_the_next_round() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { sql } from '@payloadcms/db-postgres'
+            const idOf = (value) => (value && typeof value === 'object' ? value.id : value)
+            const rule = async (req) => {
+                const now = new Date().toISOString()
+                const id = idOf(req.query.id)
+                for (let round = 0; round < 3; round++) {
+                    await req.payload.db.drizzle.execute(
+                        sql`DELETE FROM keys WHERE updated_at < ${now} AND parent = ${id}`)
+                }
+                return Response.json({})
+            }"
+        ),
+        "fn id_of(value: Option<&Value>) -> Option<Value> {\n\
+         if value.is_truthy() && value.type_of() == \"object\" { value.prop(\"id\").cloned() } \
+         else { value.cloned() }\n\
+         }\n\
+         let now = now_iso();\n\
+         let id = id_of(req.query.prop(\"id\"));\n\
+         for _ in 0..3 {\n\
+         req.cms.drizzle().execute(sql(\"DELETE FROM keys WHERE updated_at < $1 AND parent = \
+         $2\", [Some(Value::from(now.clone())), id.clone()])).await?;\n\
+         }\n\
+         json_response(StatusCode::OK, &json!({}))"
+    );
+}
+
+#[test]
+fn a_variable_that_starts_with_another_one_leaves_it_as_it_is() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const idOf = (value) => (value && typeof value === 'object' ? value.id : (value ?? null))
+            const rule = async (req) => {
+                const target = idOf(req.query.parent)
+                let own = target
+                while (own !== null) {
+                    const page = await req.payload.findByID({ collection: 'pages', id: own })
+                    own = idOf(page.parent)
+                }
+                return Response.json({ target })
+            }"
+        ),
+        "fn id_of(value: Option<&Value>) -> Option<Value> {\n\
+         if value.is_truthy() && value.type_of() == \"object\" { value.prop(\"id\").cloned() } \
+         else { value.defined_or(Value::Null) }\n\
+         }\n\
+         let target = id_of(req.query.prop(\"parent\"));\n\
+         let mut own: Option<Value> = target.clone();\n\
+         while !own.is_null() {\n\
+         let page = req.cms.find_by_id(FindById::new(\"pages\", own.to_id())).await?;\n\
+         own = id_of(page.prop(\"parent\"));\n\
+         }\n\
+         json_response(StatusCode::OK, &Document::new().with(\"target\", &target))"
+    );
+}
+
+#[test]
+fn a_text_of_the_config_is_passed_on() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const linkOf = (route, key) => {
+                const link = `${route}/${key}`
+                return { link, size: link.length }
+            }
+            const rule = async (req) => Response.json({ ...linkOf(req.payload.config.routes.api, req.query.key) })"
+        ),
+        "fn link_of(route: Option<&Value>, key: Option<&Value>) -> Option<Value> {\n\
+         let link = format!(\"{}/{}\", route.to_text(), key.to_text());\n\
+         Some(Value::from(Document::new().with(\"link\", &link).with(\"size\", \
+         link.length())))\n\
+         }\n\
+         json_response(StatusCode::OK, \
+         &Document::new().with_all(link_of(Some(&Value::from(req.cms.config.routes.api.clone())), \
+         req.query.prop(\"key\"))))"
+    );
+}
+
+#[test]
+fn an_address_that_was_made_in_a_try_can_change() {
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            "const rule = ({ value }) => {
+                let url
+                try {
+                    url = new URL(value)
+                } catch {
+                    return value
+                }
+                url.pathname = '/embed'
+                return url.toString()
+            }"
+        ),
+        "let Ok(mut url) = Url::new(&args.value) else {\n\
+         return args.value;\n\
+         };\n\
+         url.set_pathname(\"/embed\");\n\
+         Some(Value::from(url.to_string()))"
+    );
+}
+
+#[test]
+fn a_function_that_is_translated_again_borrows_a_lock_once() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const each = async (work) => {
+                for (const at of [1, 2]) await work(at)
+            }
+            const save = async (req, key) => req.payload.create({ collection: 'keys', data: { key }, req })
+            const rule = async (req) => {
+                const names = []
+                const key = `key-${req.query.name}`
+                for (const round of [1, 2]) {
+                    await save(req, key)
+                    await each(async (at) => {
+                        names.push({ at, key, round })
+                    })
+                }
+                return Response.json({ names })
+            }"
+        ),
+        "async fn each<'f>(work: impl Fn(Option<Value>) -> BoxFuture<'f, \
+         Result<Option<Value>>> + Send + Sync) -> Result<()> {\n\
+         for at in json!([1, 2]).each().iter() {\n\
+         work(at.to_json()).await?;\n\
+         }\n\
+         Ok(())\n\
+         }\n\
+         async fn save(req: &Req, key: Option<&Value>) -> Result<Option<Value>> {\n\
+         Ok(Some(Value::from(req.cms.create(Create::new(\"keys\", \
+         Document::new().with(\"key\", key)).req(req)).await?)))\n\
+         }\n\
+         let names_lock: Common<Option<Value>> = Common::new(Some(json!([])));\n\
+         let key = format!(\"key-{}\", req.query.prop(\"name\").to_text());\n\
+         for round in json!([1, 2]).each().iter() {\n\
+         save(&req, Some(&Value::from(key.clone()))).await?;\n\
+         each(|at| {\n\
+         let names_lock = &names_lock;\n\
+         let key = &key;\n\
+         let round = &round;\n\
+         Box::pin(async move {\n\
+         let mut names = names_lock.lock();\n\
+         names.append(Document::new().with(\"at\", &at).with(\"key\", key).with(\"round\", \
+         round));\n\
+         Ok(None)\n\
+         })\n\
+         }).await?;\n\
+         }\n\
+         let names = names_lock.lock();\n\
+         json_response(StatusCode::OK, &Document::new().with(\"names\", &*names))"
+    );
+}
+
+#[test]
+fn background_work_in_background_work_owns_an_error() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                try {
+                    await req.payload.create({ collection: 'keys', data: {} })
+                } catch (error) {
+                    setTimeout(() => {
+                        void req.payload.sendEmail({ to: 'a@example.com', subject: error.message })
+                    }, 100)
+                    throw error
+                }
+                return Response.json({})
+            }"
+        ),
+        "if let Err(error) = run_async(async {\n\
+         req.cms.create(Create::new(\"keys\", Document::new())).await?;\n\
+         Ok(())\n\
+         }).await {\n\
+         {\n\
+         let error = error.rethrown();\n\
+         let req = req.clone();\n\
+         in_background(async move {\n\
+         sleep(100).await;\n\
+         {\n\
+         let error = error.rethrown();\n\
+         let req = req.clone();\n\
+         in_background(async move {\n\
+         req.cms.send_email(EmailMessage::default().to([\"a@example.com\"]).subject(error.message.to_string())).await?;\n\
+         Ok(())\n\
+         });\n\
+         }\n\
+         Ok(())\n\
+         });\n\
+         }\n\
+         return Err(error);\n\
+         }\n\
+         json_response(StatusCode::OK, &json!({}))"
+    );
+}
+
+#[test]
+fn the_reason_is_what_a_helper_was_given() {
+    assert_eq!(
+        reason(
+            &ENDPOINT,
+            "const save = async (req, title) => {
+                const doc = await req.payload.create({ collection: 'posts', data: { title } })
+                return doc.id
+            }
+            const rule = async (req) => {
+                const url = new URL(req.url)
+                await save(req, url.hostname)
+                return Response.json({})
+            }"
+        ),
+        "reads `hostname`"
+    );
+}
+
+#[test]
+fn large_numbers_have_a_type() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                const at = new Date(1_700_000_000_000)
+                const most = req.query.most ?? 5_000_000_000
+                return Response.json({ at: at.toISOString(), most, least: 2 })
+            }"
+        ),
+        "let at = time_of(1700000000000_i64);\n\
+         let most = req.query.prop(\"most\").defined_or(5000000000_i64);\n\
+         json_response(StatusCode::OK, &Document::new().with(\"at\", \
+         valid_iso_date(at)?).with(\"most\", &most).with(\"least\", 2))"
+    );
+}

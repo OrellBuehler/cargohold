@@ -139,9 +139,13 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
+    fn is_own(&self, state: &State) -> bool {
+        state.is_local && state.file == self.file && self.locals.contains_key(&state.symbol)
+    }
+
     pub fn locks_in(&self, code: &str) -> Vec<String> {
         let states = self.states.borrow();
-        let locks = states.values().filter(|state| state.is_local);
+        let locks = states.values().filter(|state| self.is_own(state));
         let locks = locks.map(|state| state.lock.clone());
         locks.filter(|lock| mentions(code, lock)).collect()
     }
@@ -153,7 +157,7 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn kind_of(&self, lock: &str) -> &'static str {
         let states = self.states.borrow();
-        let mut locals = states.values().filter(|state| state.is_local);
+        let mut locals = states.values().filter(|state| self.is_own(state));
         locals
             .find(|state| state.lock == lock)
             .map_or("Option<Value>", |state| state.kind)
