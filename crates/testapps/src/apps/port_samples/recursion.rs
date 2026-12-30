@@ -1,6 +1,6 @@
 use cargohold::{
-    BeforeChangeArgs, Document, Value,
-    js::{Append, Assign, Js, Prop, add, entries, join_lists, pattern},
+    BeforeChangeArgs, BoxFuture, Document, Error, Result, Value,
+    js::{Append, Assign, Js, Prop, add, entries, join_lists, pattern, run, run_async, sleep},
     json,
 };
 
@@ -70,6 +70,99 @@ fn find_block(nodes: Option<&Value>, type_: Option<&Value>) -> Option<Value> {
         }
     }
     Some(Value::Null)
+}
+
+fn outline(node: Option<&Value>, level: Option<&Value>) -> Option<Value> {
+    if !node.prop("children").is_truthy() {
+        return Some(Value::from(Document::new().with("type", node.prop("type"))));
+    }
+    Some(Value::from(
+        Document::new().with("type", node.prop("type")).with(
+            "inside",
+            outline_all(node.prop("children"), Some(&add(level, 1))),
+        ),
+    ))
+}
+
+fn outline_all(nodes: Option<&Value>, level: Option<&Value>) -> Option<Value> {
+    if level.to_number() > 3.0 {
+        return Some(json!([]));
+    }
+    let kept = nodes.list().map(|items| {
+        items
+            .iter()
+            .filter(|node| node.prop("type").is_truthy())
+            .cloned()
+            .collect::<Value>()
+    });
+    kept.list().map(|items| {
+        items
+            .iter()
+            .map(|node| outline(Some(node), level))
+            .collect::<Value>()
+    })
+}
+
+fn is_even(n: Option<&Value>) -> Option<Value> {
+    if n.is(0) {
+        return Some(Value::from(true));
+    }
+    is_odd((n.to_number() - 1.0).to_json().as_ref())
+}
+
+fn is_odd(n: Option<&Value>) -> Option<Value> {
+    if n.is(0) {
+        return Some(Value::from(false));
+    }
+    is_even((n.to_number() - 1.0).to_json().as_ref())
+}
+
+fn check_node(node: Option<&Value>, depth: Option<&Value>) -> Result<Option<Value>> {
+    if depth.to_number() > 2.0 {
+        return Err(
+            Error::internal(format!("too deep at {}", node.prop("type").to_text()))
+                .with_name("Error"),
+        );
+    }
+    check_nodes(
+        node.prop("children").defined_or(json!([])).as_ref(),
+        Some(&add(depth, 1)),
+    )
+}
+
+fn check_nodes(nodes: Option<&Value>, depth: Option<&Value>) -> Result<Option<Value>> {
+    let mut checked: Option<Value> = nodes.length().to_json();
+    for node in nodes.each().iter() {
+        checked = Some(add(&checked, check_node(Some(node), depth)?));
+    }
+    Ok(checked)
+}
+
+fn weigh<'f>(
+    node: Option<&'f Value>,
+    allowed: Option<&'f Value>,
+) -> BoxFuture<'f, Result<Option<Value>>> {
+    Box::pin(async move {
+        sleep(1).await;
+        if !allowed.includes(node.prop("type")) {
+            return Err(
+                Error::internal(format!("{} is not allowed", node.prop("type").to_text()))
+                    .with_name("Error"),
+            );
+        }
+        Ok(Some(add(
+            1,
+            weigh_all(node.prop("children"), allowed).await?,
+        )))
+    })
+}
+
+async fn weigh_all(nodes: Option<&Value>, allowed: Option<&Value>) -> Result<Option<Value>> {
+    let mut sum: Option<Value> = Some(json!(0));
+    for node in nodes.truthy_or(json!([])).each().iter() {
+        sum = Some(add(&sum, weigh(Some(node), allowed).await?));
+    }
+    Ok(sum)
 }
 
 pub fn recursion_before_change(mut args: BeforeChangeArgs) -> Option<Document> {
@@ -217,4 +310,60 @@ pub fn recursion_before_change_9(mut args: BeforeChangeArgs) -> Option<Document>
     );
     args.data.assign("none", value);
     Some(args.data)
+}
+
+pub fn recursion_before_change_10(mut args: BeforeChangeArgs) -> Option<Document> {
+    let value = outline(args.data.prop("content").prop("root"), Some(&json!(0)));
+    args.data.assign("outline", value);
+    args.data.assign(
+        "even",
+        json!([
+            is_even(Some(&json!(4))),
+            is_even(Some(&json!(7))),
+            is_odd(Some(&json!(3)))
+        ]),
+    );
+    Some(args.data)
+}
+
+pub fn recursion_before_change_11(mut args: BeforeChangeArgs) -> Option<Document> {
+    if let Err(error) = run(|| -> Result<_> {
+        let value = check_node(args.data.prop("content").prop("root"), Some(&json!(0)))?;
+        args.data.assign("checked", value);
+        let value = check_nodes(
+            Some(&json!([args.data.prop("content").prop("root").cloned()])),
+            Some(&json!(1)),
+        )?;
+        args.data.assign("unchecked", value);
+        Ok(())
+    }) {
+        args.data.assign("failed", &error.message);
+    }
+    Some(args.data)
+}
+
+pub async fn recursion_before_change_12(mut args: BeforeChangeArgs) -> Result<Option<Document>> {
+    let value = weigh(
+        args.data.prop("content").prop("root"),
+        Some(&join_lists([
+            Some(json!(["root", "paragraph", "list", "item"])),
+            Some(json!(["text"])),
+        ])),
+    )
+    .await?;
+    args.data.assign("weight", value);
+    if let Err(error) = run_async(async {
+        let value = weigh_all(
+            args.data.prop("content").prop("root").prop("children"),
+            Some(&json!(["root", "paragraph", "list", "item"])),
+        )
+        .await?;
+        args.data.assign("others", value);
+        Ok(())
+    })
+    .await
+    {
+        args.data.assign("others", &error.message);
+    }
+    Ok(Some(args.data))
 }

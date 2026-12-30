@@ -2418,20 +2418,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
     }
 
     fn helper(&mut self, helper: &Helper, helpers: &[Helper]) -> String {
-        let others: Vec<Helper> = helpers
-            .iter()
-            .filter(|other| other.token != helper.token)
-            .cloned()
-            .collect();
-        let mut constants = Vec::new();
-        let body = self.with_constants(&helper.body, &mut constants);
-        let body = self.with_helpers(&body, &others);
         let module = self.module_of(helper.file);
-        let key = (
-            helper.file,
-            helper.at,
-            format!("{}\n{body}", helper.signature),
-        );
+        let key = (helper.file, helper.at, with_called(helper, helpers));
         let known = self.helpers.iter().position(|own| own.key == key);
         let at = known.unwrap_or(self.helpers.len());
         let token = reference(module, &format!("{SHARED}{at}"));
@@ -2446,12 +2434,16 @@ impl<'e, 'a> Emitter<'e, 'a> {
                     notes: Vec::new(),
                     original: None,
                     signature: helper.signature.clone(),
-                    body: replaced(&body, &helper.token, &token),
+                    body: String::new(),
                     is_async: helper.is_async,
                     is_public: false,
                 },
-                constants,
+                constants: Vec::new(),
             });
+            let mut constants = Vec::new();
+            let body = self.with_constants(&helper.body, &mut constants);
+            self.helpers[at].definition.body = self.with_helpers(&body, helpers);
+            self.helpers[at].constants = constants;
         }
         token
     }
@@ -2915,6 +2907,26 @@ fn entity_of(kind: &Kind) -> Option<Entity> {
 
 fn call(module: ModuleId, name: &str) -> String {
     format!("{}()", reference(module, name))
+}
+
+fn with_called(helper: &Helper, helpers: &[Helper]) -> String {
+    let mut all = vec![helper];
+    let mut at = 0;
+    while let Some(own) = all.get(at) {
+        at += 1;
+        let called = helpers
+            .iter()
+            .filter(|other| mentions(&own.body, &other.token));
+        for other in called.collect::<Vec<_>>() {
+            if !all.iter().any(|known| known.token == other.token) {
+                all.push(other);
+            }
+        }
+    }
+    let texts = all
+        .iter()
+        .map(|own| [own.signature.as_str(), &own.body].join("\n"));
+    texts.collect::<Vec<_>>().join("\n")
 }
 
 fn reference(module: ModuleId, name: &str) -> String {

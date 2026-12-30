@@ -7,6 +7,7 @@ mod closures;
 mod collections;
 mod conditions;
 mod dates;
+mod definitions;
 mod errors;
 mod functions;
 mod intl;
@@ -36,7 +37,11 @@ mod variables;
 mod waits;
 mod web;
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::{
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
+    fmt,
+    rc::Rc,
+};
 
 use oxc::{
     ast::{
@@ -63,7 +68,9 @@ use crate::{
 };
 pub use calls::VALIDATORS;
 use changes::Target;
-use functions::{Function, Given};
+pub use definitions::Definitions;
+use definitions::Functions;
+use functions::Given;
 pub use functions::{HELPER, Helper};
 use members::{
     ADDRESS, CMS, COLLECTION_IN, DATABASE, FETCHED, Kind, LINK, Member, PARSED, Parameters,
@@ -75,7 +82,7 @@ pub use packages::is_known_package;
 use responses::{Answers, answered_value};
 pub use schemas::{checked_environment, environment_guards, is_zod};
 pub use states::State;
-use states::States;
+pub use states::States;
 pub use survey::{Reason, blockers};
 pub use texts::pattern_code;
 pub use variables::variables;
@@ -96,14 +103,17 @@ const ERROR_PARTS: [&str; 7] = [
     "schema",
     "table",
 ];
+pub const MAX_WORK: usize = if cfg!(test) { 50_000 } else { 1_000_000 };
+const TOO_MUCH_WORK: &str = "takes too many steps to convert, so reasons can be missing";
+const LOOP: &str = "calls a function that calls it";
 const LATER_WAIT: &str = ".\0await";
 
 type Result<T> = std::result::Result<T, Stop>;
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub enum Stop {
     Fills(String),
-    Inlines(functions::Key),
+    Inlines(functions::Key, Reason),
     Keeps(String),
     OwnsJob,
     Reason(Reason),
@@ -111,6 +121,16 @@ pub enum Stop {
 }
 
 impl Stop {
+    fn is_like(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Reason(own), Self::Reason(other)) => own.is_like(other),
+            (Self::Inlines(key, own), Self::Inlines(other_key, other)) => {
+                key == other_key && own.is_like(other)
+            }
+            _ => false,
+        }
+    }
+
     fn outside(self) -> Self {
         match self {
             Self::Reason(reason) => Self::Reason(reason.outside()),
@@ -121,7 +141,7 @@ impl Stop {
     fn reason(self) -> Reason {
         match self {
             Self::Fills(place) => format!("sets a property of `{place}`").into(),
-            Self::Inlines(_) => "calls a function in an unusual way".into(),
+            Self::Inlines(_, reason) => reason,
             Self::Keeps(place) => format!("changes `{place}`").into(),
             Self::OwnsJob => "changes the job".into(),
             Self::Reason(reason) => reason,
@@ -237,15 +257,15 @@ impl Term {
     }
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 struct Mode {
     fills_output: bool,
     throws: bool,
     owns_job: bool,
     kept: Option<String>,
-    copied: HashSet<String>,
-    reserved: HashSet<String>,
-    inlined: HashSet<functions::Key>,
+    copied: BTreeSet<String>,
+    reserved: BTreeSet<String>,
+    inlined: BTreeMap<functions::Key, Reason>,
     is_inline: bool,
 }
 
@@ -256,7 +276,7 @@ impl Mode {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 enum Local<'a> {
     Function(Source<'a>),
     OwnFunction(Source<'a>),
@@ -264,6 +284,7 @@ enum Local<'a> {
     Unavailable(Reason),
 }
 
+#[derive(Clone)]
 struct Translator<'t, 'a> {
     project: &'t Project<'a>,
     graph: &'t Graph,
@@ -273,7 +294,7 @@ struct Translator<'t, 'a> {
     locals: HashMap<SymbolId, Local<'a>>,
     aliases: HashMap<SymbolId, Target>,
     stored: HashSet<u32>,
-    functions: BTreeMap<functions::Key, Function>,
+    functions: Functions,
     states: States,
     root: &'static str,
     request: Option<String>,
@@ -302,6 +323,25 @@ struct Translator<'t, 'a> {
     jumps: Jumps,
     answers: Answers,
     depth: usize,
+    tries: usize,
+    tried: HashMap<Tried, Result<Term>>,
+    open_call: Option<OpenCall<'t, 'a>>,
+}
+
+type Tried = (FileId, Span, [bool; 5]);
+
+#[derive(Clone)]
+struct OpenCall<'t, 'a> {
+    call: Span,
+    inner: Option<Rc<Prepared<'t, 'a>>>,
+}
+
+struct Prepared<'t, 'a> {
+    inner: Translator<'t, 'a>,
+    source: Source<'a>,
+    names: HashSet<String>,
+    state: [bool; 5],
+    is_try: bool,
 }
 
 #[derive(Clone, Default)]
@@ -338,14 +378,14 @@ impl Jumps {
     }
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 struct Captures {
     can_change: bool,
-    outer: HashSet<SymbolId>,
+    outer: BTreeSet<SymbolId>,
     taken: BTreeMap<String, Capture>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 struct Capture {
     code: String,
     is_copied: bool,
@@ -386,6 +426,12 @@ struct Source<'a> {
     body: Body<'a>,
     span: Span,
     returns: Option<Span>,
+}
+
+impl fmt::Debug for Source<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.span.fmt(f)
+    }
 }
 
 impl<'a> Source<'a> {
@@ -452,6 +498,18 @@ pub fn translate(
     is_positional: bool,
     checked: Option<&Value>,
 ) -> std::result::Result<Translation, Reason> {
+    project.begin();
+    translate_again(project, graph, node, signature, is_positional, checked)
+}
+
+fn translate_again(
+    project: &Project<'_>,
+    graph: &Graph,
+    node: &Node,
+    signature: &Signature,
+    is_positional: bool,
+    checked: Option<&Value>,
+) -> std::result::Result<Translation, Reason> {
     let (Some(site), NodeKind::Function { environment, .. }) = (node.site, &node.kind) else {
         return Err("comes from a package".into());
     };
@@ -501,7 +559,7 @@ pub fn translate(
             })
         });
         match attempt {
-            Ok(mut translation) => {
+            Ok(mut translation) if project.work.get() <= MAX_WORK => {
                 translation.body = finished(&translation.body);
                 if signature.args == "FieldTransformArgs" {
                     translation.parameter = translation.parameter.replace("mut ", "");
@@ -521,6 +579,7 @@ pub fn translate(
                 }
                 return Ok(translation);
             }
+            Ok(_) => last = TOO_MUCH_WORK.into(),
             Err(reason) => last = reason,
         }
     }
@@ -535,6 +594,7 @@ pub fn configured<'a>(
     output: Output,
     is_opposite: bool,
 ) -> std::result::Result<Translation, Reason> {
+    project.begin();
     let mut throws = false;
     let mut attempt = |is_direct: bool| {
         attempts((true, false), false, |mode| {
@@ -575,6 +635,7 @@ pub fn checked<'a>(
     file: FileId,
     check: Check<'a>,
 ) -> Option<Translation> {
+    project.begin();
     let mut throws = false;
     let translation = attempts((true, false), false, |mode| {
         throws = mode.throws;
@@ -651,7 +712,11 @@ fn attempts(
             Err(Stop::Fills(_)) if can_fill && !mode.fills_output => mode.fills_output = true,
             Err(Stop::OwnsJob) if !mode.owns_job => mode.owns_job = true,
             Err(Stop::Keeps(place)) if mode.kept.is_none() => mode.kept = Some(place),
-            Err(Stop::Inlines(key)) if !mode.is_inline && mode.inlined.insert(key) => {}
+            Err(Stop::Inlines(key, reason))
+                if !mode.is_inline && !mode.inlined.contains_key(&key) =>
+            {
+                mode.inlined.insert(key, reason);
+            }
             Err(stop) if !mode.is_inline => {
                 first = Some(stop.reason());
                 mode = Mode {
@@ -664,7 +729,7 @@ fn attempts(
     }
 }
 
-fn hidden_function(code: &str, reserved: &HashSet<String>) -> Option<&'static str> {
+fn hidden_function(code: &str, reserved: &BTreeSet<String>) -> Option<&'static str> {
     let functions = JS_FUNCTIONS.iter().chain(&["field", "json_response"]);
     let others = functions.filter(|name| !reserved.contains(**name));
     others.copied().find(|name| {
@@ -706,7 +771,7 @@ fn changed_later(code: &str) -> Option<String> {
     })
 }
 
-fn moved_early(code: &str, copied: &HashSet<String>) -> Option<String> {
+fn moved_early(code: &str, copied: &BTreeSet<String>) -> Option<String> {
     let is_name = |letter: char| letter.is_alphanumeric() || letter == '_';
     let moved = code.match_indices(".with").filter_map(|(at, _)| {
         let rest = &code[at + ".with".len()..];
@@ -1016,8 +1081,8 @@ impl<'t, 'a> Translator<'t, 'a> {
             locals: HashMap::new(),
             aliases: HashMap::new(),
             stored: HashSet::new(),
-            functions: BTreeMap::new(),
-            states: States::default(),
+            functions: Functions::new(),
+            states: project.states.clone(),
             root,
             request: None,
             owner: None,
@@ -1045,6 +1110,9 @@ impl<'t, 'a> Translator<'t, 'a> {
             jumps: Jumps::default(),
             answers: Answers::default(),
             depth: 0,
+            tries: 0,
+            tried: HashMap::new(),
+            open_call: None,
         }
     }
 
@@ -1248,7 +1316,11 @@ impl<'t, 'a> Translator<'t, 'a> {
                     Ok(term) => Local::Term(term),
                     Err(stop) => Local::Unavailable(stop.reason()),
                 };
-                self.locals.insert(symbol, local);
+                let shown = format!("{local:?}");
+                let before = self.locals.insert(symbol, local);
+                if before.is_some_and(|before| format!("{before:?}") != shown) {
+                    self.tried.clear();
+                }
             }
             BindingPattern::ObjectPattern(pattern) => {
                 let source = term.map_err(Stop::reason);
@@ -1352,6 +1424,9 @@ impl<'t, 'a> Translator<'t, 'a> {
             jumps: Jumps::default(),
             answers: Answers::default(),
             depth: self.depth + 1,
+            tries: self.tries,
+            tried: HashMap::new(),
+            open_call: None,
         }
     }
 
@@ -1374,9 +1449,39 @@ impl<'t, 'a> Translator<'t, 'a> {
         }
     }
 
+    fn state_now(&self) -> [bool; 5] {
+        [
+            self.is_in_callback,
+            self.keeps_values,
+            self.mode.fills_output,
+            self.mode.throws,
+            self.ran_task,
+        ]
+    }
+
+    fn while_called<T>(
+        &mut self,
+        call: &CallExpression<'a>,
+        work: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let open_call = OpenCall {
+            call: call.span,
+            inner: None,
+        };
+        let outer = self.open_call.replace(open_call);
+        let result = work(self);
+        self.open_call = outer;
+        result
+    }
+
     fn try_out<T>(&mut self, work: impl FnOnce(&mut Self) -> T) -> T {
         let names = self.names.clone();
+        self.tries += 1;
         let result = work(self);
+        self.tries -= 1;
+        if self.tries == 0 {
+            self.tried.retain(|_, own| own.is_err());
+        }
         self.names = names;
         result
     }

@@ -158,35 +158,50 @@ impl<'a> Translator<'_, 'a> {
             can_fail: false,
             gives_response: false,
         };
+        let mode = self.mode.clone();
+        self.mode.throws = false;
+        self.mode.fills_output = false;
+        let place = self.place(argument.span(), work);
+        self.mode = mode;
+        let work = self.unless_failed(place, |own| own.new_function(argument, &source, work));
+        work.map(Some)
+    }
+
+    fn new_function(
+        &mut self,
+        argument: &Expression<'a>,
+        source: &Source<'a>,
+        work: Work,
+    ) -> Result<Term> {
         if work.is_async {
-            let (code, gives_response) = self.async_function(argument, &source, work.arity)?;
+            let (code, gives_response) = self.async_function(argument, source, work.arity)?;
             let work = Work {
                 can_fail: true,
                 gives_response,
                 ..work
             };
-            return Ok(Some(Term::new(code, Kind::Function(work))));
+            return Ok(Term::new(code, Kind::Function(work)));
         }
-        let names = self.names.clone();
+        let before = self.clone();
         let ((code, gives_response), can_fail) =
-            match self.sync_function(argument, &source, work.arity, false) {
+            match self.sync_function(argument, source, work.arity, false) {
                 Err(Stop::Throws) => {
-                    self.names = names;
+                    *self = before;
                     (
-                        self.sync_function(argument, &source, work.arity, true)?,
+                        self.sync_function(argument, source, work.arity, true)?,
                         true,
                     )
                 }
                 code => (code?, false),
             };
-        Ok(Some(Term::new(
+        Ok(Term::new(
             code,
             Kind::Function(Work {
                 can_fail,
                 gives_response,
                 ..work
             }),
-        )))
+        ))
     }
 
     fn parameters_of(&mut self, source: &Source<'a>, arity: usize) -> Vec<String> {
@@ -222,7 +237,7 @@ impl<'a> Translator<'_, 'a> {
             self.bind(&parameter.pattern, term);
         }
         let last = if self.mode.throws { "Ok(None)" } else { "None" };
-        let names = self.names.clone();
+        let before = self.clone();
         let mut is_response = false;
         let code = match source.body {
             Body::Statements(_) if source.gives() == Output::Unit => {
@@ -230,14 +245,14 @@ impl<'a> Translator<'_, 'a> {
             }
             body => match self.body(body, Output::FieldValue) {
                 Err(Stop::Reason(reason)) => {
-                    self.names = names.clone();
+                    self.clone_from(&before);
                     match (self.body(body, Output::Response), body) {
                         (Ok(code), _) => {
                             is_response = true;
                             code
                         }
                         (Err(Stop::Reason(_)), Body::Value(_)) => {
-                            self.names = names;
+                            *self = before;
                             format!("{}\n{last}", self.steps_of(body)?)
                         }
                         (Err(Stop::Reason(_)), _) => return stop(reason),

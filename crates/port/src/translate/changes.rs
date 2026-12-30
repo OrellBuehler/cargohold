@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::BTreeSet;
 
 use oxc::{
     ast::{
@@ -56,7 +56,7 @@ const COPYING_METHODS: &[&str] = &[
     "values",
 ];
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub enum Target {
     Entry(Entry, Vec<String>),
     Field(Term, Vec<String>),
@@ -64,7 +64,7 @@ pub enum Target {
     Variable(String),
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Entry {
     map: String,
     key: String,
@@ -1751,7 +1751,7 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    pub fn outer_symbols(&self) -> HashSet<SymbolId> {
+    pub fn outer_symbols(&self) -> BTreeSet<SymbolId> {
         self.locals.keys().copied().collect()
     }
 }

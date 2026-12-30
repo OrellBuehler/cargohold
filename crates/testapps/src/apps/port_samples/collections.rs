@@ -328,6 +328,9 @@ fn recursion() -> Collection {
         .before_change(recursion::recursion_before_change_7)
         .before_change(recursion::recursion_before_change_8)
         .before_change(recursion::recursion_before_change_9)
+        .before_change(recursion::recursion_before_change_10)
+        .before_change(recursion::recursion_before_change_11)
+        .before_change(recursion::recursion_before_change_12)
 }
 
 fn schemas() -> Collection {

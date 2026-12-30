@@ -1,5 +1,5 @@
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::{BTreeMap, HashMap, HashSet, VecDeque},
     fs,
     path::{Path, PathBuf},
@@ -20,7 +20,10 @@ use oxc::{
     syntax::operator::{LogicalOperator, UnaryOperator},
 };
 
-use crate::{Result, json, translate::is_zod};
+use crate::{
+    Result, json,
+    translate::{Definitions, MAX_WORK, States, is_zod},
+};
 
 const ENVIRONMENT: &str = "process.env";
 const SQL: [&str; 3] = ["drizzle", ".sessions", "sql`"];
@@ -40,6 +43,10 @@ pub struct Project<'a> {
     pub uses_sql: bool,
     pub gaps: RefCell<HashSet<(FileId, Span)>>,
     pub unclear: RefCell<HashSet<(FileId, Span)>>,
+    pub followed: RefCell<HashMap<(FileId, Span), bool>>,
+    pub states: States,
+    pub work: Cell<usize>,
+    pub definitions: Definitions,
 }
 
 pub struct File<'a> {
@@ -215,6 +222,17 @@ fn is_change(nodes: &AstNodes<'_>, reference: NodeId) -> bool {
 }
 
 impl<'a> Project<'a> {
+    pub fn begin(&self) {
+        if self.work.replace(0) > MAX_WORK {
+            self.forget();
+        }
+    }
+
+    pub fn forget(&self) {
+        self.definitions.forget();
+        self.followed.borrow_mut().clear();
+    }
+
     pub fn load(allocator: &'a Allocator, root: &Path, entries: &[PathBuf]) -> Result<Self> {
         let aliases = Aliases::read(root)?;
         let source = root.join("src");
@@ -223,6 +241,10 @@ impl<'a> Project<'a> {
             uses_sql: false,
             gaps: RefCell::default(),
             unclear: RefCell::default(),
+            followed: RefCell::default(),
+            states: States::default(),
+            work: Cell::default(),
+            definitions: Definitions::default(),
             root: root.to_path_buf(),
             files: Vec::new(),
             sites: Vec::new(),

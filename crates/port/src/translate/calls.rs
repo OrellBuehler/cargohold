@@ -5,10 +5,12 @@ use oxc::ast::ast::{
 use serde_json::Value;
 
 use super::{
-    Body, HashMap, HashSet, Jumps, Kind, Local, MAYBE_PARAMS, Mode, Output, Part, Result, Source,
-    Stop, Term, Translator,
+    BTreeMap, BTreeSet, Body, HashMap, HashSet, Jumps, Kind, Local, MAYBE_PARAMS, Mode, OpenCall,
+    Output, Part, Prepared, Result, Source, Span, Stop, Term, Translator,
     callbacks::only_expressions,
     conditions::{Condition, variant},
+    definitions::digest,
+    fmt,
     intl::intl_name,
     part,
     responses::Answers,
@@ -102,6 +104,9 @@ impl<'t, 'a> Translator<'t, 'a> {
             jumps: Jumps::default(),
             answers: Answers::default(),
             depth: self.depth + 1,
+            tries: self.tries,
+            tried: HashMap::new(),
+            open_call: None,
         }
     }
 }
@@ -320,7 +325,7 @@ impl<'a> Translator<'_, 'a> {
         if self.is_skipped(call) {
             return Ok(Term::undefined());
         }
-        let term = self.call_result(call)?;
+        let term = self.while_called(call, |own| own.call_result(call))?;
         let Some(Part::Static(callee)) = part(&call.callee) else {
             return Ok(term);
         };
@@ -733,10 +738,32 @@ impl<'a> Translator<'_, 'a> {
         {
             return Ok(None);
         }
-        let (mut inner, source) = self.helper(call)?;
+        let (inner, source) = self.helper(call)?;
         if !inner.first.is_empty() {
             return Ok(None);
         }
+        let place = inner.place(source.span, self.snippet(&call.callee));
+        match self.recalled(place) {
+            Some(Err(known)) => return Err(known),
+            Some(Ok(_)) => return Ok(None),
+            None => {}
+        }
+        self.remembered(
+            place,
+            |own| own.inlined(call, (inner, source)),
+            |result| match result {
+                Err(stop) => Some(Err(stop.clone())),
+                Ok(None) => Some(Ok(false)),
+                Ok(Some(_)) => None,
+            },
+        )
+    }
+
+    fn inlined(
+        &mut self,
+        call: &CallExpression<'a>,
+        (mut inner, source): (Self, Source<'a>),
+    ) -> Result<Option<Inlined>> {
         let result = match (single(source.body), source.body) {
             (Some(body), _) if inner.is_boolean(body) => {
                 inner.condition(body).map(Inlined::Condition)
@@ -870,7 +897,68 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn own_steps(&mut self, call: &CallExpression<'a>, output: Output) -> Result<Term> {
-        let (mut inner, source) = self.helper(call)?;
+        let (inner, source) = self.helper(call)?;
+        let place = inner.place(source.span, (output, self.snippet(&call.callee)));
+        self.unless_failed(place, |own| own.new_steps(call, output, (inner, source)))
+    }
+
+    pub fn unless_failed<T>(
+        &mut self,
+        place: u64,
+        work: impl FnOnce(&mut Self) -> Result<T>,
+    ) -> Result<T> {
+        if let Some(Err(known)) = self.recalled(place) {
+            return Err(known);
+        }
+        self.remembered(place, work, |result| {
+            Some(Err(result.as_ref().err()?.clone()))
+        })
+    }
+
+    pub fn recalled(&mut self, place: u64) -> Option<Result<bool>> {
+        self.project.definitions.known(place, &mut self.functions)
+    }
+
+    pub fn remembered<T>(
+        &mut self,
+        place: u64,
+        work: impl FnOnce(&mut Self) -> T,
+        known: impl Fn(&T) -> Option<Result<bool>>,
+    ) -> T {
+        let definitions = &self.project.definitions;
+        let before = self.functions.clone();
+        let start = definitions.start();
+        let result = work(self);
+        definitions.finish(start, place, None, (&before, &before), known(&result));
+        result
+    }
+
+    pub fn place(&self, span: Span, what: impl fmt::Debug) -> u64 {
+        fn sorted<T: Ord>(items: impl IntoIterator<Item = T>) -> BTreeSet<T> {
+            items.into_iter().collect()
+        }
+        let locals: BTreeMap<_, _> = self.locals.iter().collect();
+        let given: BTreeMap<_, _> = self.given.iter().collect();
+        let aliases: BTreeMap<_, _> = self.aliases.iter().collect();
+        let names = [
+            &self.variables,
+            &self.copies,
+            &self.reassigned,
+            &self.filled,
+        ];
+        let place = (self.file, span, what, self.root, self.depth);
+        let state = (self.state_now(), self.is_in_loop, self.changes, &self.mode);
+        let owner = (&self.request, &self.owner, &self.origins, &self.captures);
+        let names = (names.map(sorted), sorted(&self.stored));
+        digest((place, state, owner, names, locals, given, aliases))
+    }
+
+    fn new_steps(
+        &mut self,
+        call: &CallExpression<'a>,
+        output: Output,
+        (mut inner, source): (Self, Source<'a>),
+    ) -> Result<Term> {
         let throws = std::mem::replace(&mut inner.mode.throws, false);
         inner.mode.fills_output = false;
         let mut code = inner.body(source.body, output);
@@ -927,6 +1015,34 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn helper(&mut self, call: &CallExpression<'a>) -> Result<(Self, Source<'a>)> {
+        let state = self.state_now();
+        let is_try = self.tries > 0;
+        let is_called = |own: &OpenCall| own.call == call.span;
+        let called = self.open_call.as_ref().filter(|own| is_called(own));
+        let known = called.and_then(|own| own.inner.clone());
+        if let Some(known) = known.filter(|own| own.state == state && own.is_try <= is_try) {
+            self.names.extend(known.names.iter().cloned());
+            let mut inner = known.inner.clone();
+            inner.tries = self.tries;
+            inner.functions.clone_from(&self.functions);
+            return Ok((inner, known.source));
+        }
+        let (mut inner, source) = self.prepared(call)?;
+        inner.functions.clone_from(&self.functions);
+        if let Some(called) = self.open_call.as_mut().filter(|own| is_called(own)) {
+            let prepared = Prepared {
+                inner: inner.clone(),
+                source,
+                names: self.names.clone(),
+                state,
+                is_try,
+            };
+            called.inner = Some(prepared.into());
+        }
+        Ok((inner, source))
+    }
+
+    fn prepared(&mut self, call: &CallExpression<'a>) -> Result<(Self, Source<'a>)> {
         self.note_unclear(call);
         let callee = self.snippet(&call.callee);
         let unknown = || stop(format!("calls {callee}"));

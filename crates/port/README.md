@@ -514,7 +514,7 @@ The report names everything that stopped a function, not only the first thing:
   - calls `data.title.anchor`, `src/hooks/setPrefix.ts:6`
 ```
 
-A table above that counts for each reason how many functions have it, and how many have nothing else. So it is clear which one is worth to be solved first. The tool cannot judge what a function does with a value that it could not read, so a reason may only show up once another one is gone.
+A table above that counts for each reason how many functions have it, and how many have nothing else. So it is clear which one is worth to be solved first. The tool cannot judge what a function does with a value that it could not read, so a reason may only show up once another one is gone. The work for one function is limited, so that the tool always finishes. A function that reaches the limit has the reason "takes too many steps to convert, so reasons can be missing".
 
 Write the body, name the argument and remove the comment. Keep the name of the function. The tool can run again at any time: it leaves every function alone that differs from what it wrote, and updates the others. A function that you deleted stays away.
 
