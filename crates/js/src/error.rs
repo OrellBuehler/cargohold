@@ -127,7 +127,7 @@ pub fn error_from(reason: impl Js) -> Error {
         }
     }
     error.data = reason.prop("data").cloned();
-    for part in ["cause", "code"] {
+    for part in ["cause", "code", "constraint", "detail", "table"] {
         if let Some(value) = reason.prop(part) {
             error.set_part(part, value);
         }

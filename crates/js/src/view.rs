@@ -10,7 +10,7 @@ use unicode_normalization::UnicodeNormalization;
 use crate::{
     Collator, cases,
     pattern::{self, Found, Pattern, Search},
-    sort::sort,
+    sort::{sort, try_sort},
 };
 
 #[derive(Clone, Debug)]
@@ -509,6 +509,14 @@ pub trait Js {
             sort(&mut items, &order);
             items.into()
         })
+    }
+
+    fn try_sorted(&self, order: impl Fn(&Value, &Value) -> Result<f64>) -> Result<Option<Value>> {
+        let Some(mut items) = self.list().cloned() else {
+            return Ok(None);
+        };
+        try_sort(&mut items, &order)?;
+        Ok(Some(items.into()))
     }
 
     fn sorted_as_texts(&self) -> Option<Value> {

@@ -3,7 +3,11 @@ use cargohold_contracts::{Document, Result, Value, js_number, json};
 use serde::Serialize;
 use serde_json::{Serializer, ser::PrettyFormatter};
 
-use crate::{Js, View, sort::sort, syntax::json_of};
+use crate::{
+    Js, View,
+    sort::{sort, try_sort},
+    syntax::json_of,
+};
 
 fn joined(left: &impl Js, right: &impl Js) -> Option<String> {
     let is_text = |view: View| matches!(view, View::Text(_) | View::Array(_) | View::Object(_));
@@ -179,6 +183,13 @@ pub fn without(object: impl Js, names: &[&str]) -> Document {
 pub fn objects_mut(list: Option<&mut Value>) -> impl Iterator<Item = &mut Document> {
     let items = list.and_then(Value::as_array_mut);
     items.into_iter().flatten().filter_map(Value::as_object_mut)
+}
+
+pub fn try_sort_documents(
+    list: &mut Vec<Document>,
+    order: impl Fn(&Document, &Document) -> Result<f64>,
+) -> Result<()> {
+    try_sort(list, &order)
 }
 
 pub fn sort_documents(list: &mut Vec<Document>, order: impl Fn(&Document, &Document) -> f64) {

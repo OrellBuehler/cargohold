@@ -134,6 +134,18 @@ pub fn sign(number: f64) -> f64 {
     }
 }
 
+pub fn clz32(number: f64) -> f64 {
+    f64::from(to_int32(number).leading_zeros())
+}
+
+pub fn fround(number: f64) -> f64 {
+    f64::from(number as f32)
+}
+
+pub fn imul(one: f64, two: f64) -> f64 {
+    f64::from(to_int32(one).wrapping_mul(to_int32(two)))
+}
+
 pub fn letters_of<const N: usize>(codes: [f64; N]) -> String {
     let units: Vec<u16> = codes.map(|code| to_int32(code) as u16).into();
     String::from_utf16_lossy(&units)

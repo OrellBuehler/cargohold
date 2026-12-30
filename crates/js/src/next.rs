@@ -102,7 +102,7 @@ impl Drop for Waiting {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::sync::Arc;
 
     use cargohold_contracts::{
@@ -117,7 +117,7 @@ mod tests {
 
     use super::*;
 
-    async fn request() -> Req {
+    pub async fn request() -> Req {
         let config = Arc::new(SanitizedConfig {
             settings: Config::new("secret", Memory).settings,
             collections: Vec::new(),

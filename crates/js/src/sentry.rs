@@ -68,6 +68,12 @@ pub fn capture_exception(error: &impl ErrorPart, context: impl Js) -> String {
     send(Some(&error.name), &text, context, "error")
 }
 
+pub fn add_breadcrumb(breadcrumb: impl Js) {
+    let breadcrumb = breadcrumb.to_json().unwrap_or_default();
+    let text = breadcrumb.prop("message").string().unwrap_or_default();
+    info!(target: PRINTED, { "sentry.breadcrumb" = %breadcrumb }, "{text}");
+}
+
 pub fn capture_message(message: impl Js, context: impl Js) -> String {
     let message = message.to_text();
     match context.string() {

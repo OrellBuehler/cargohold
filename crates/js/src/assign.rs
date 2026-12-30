@@ -69,6 +69,9 @@ impl Assign for Value {
     fn assign_at(&mut self, path: &[&str], value: impl Js) {
         match (self, path) {
             (Self::Object(object), path) => object.assign_at(path, value),
+            (Self::Array(items), ["length"]) => {
+                items.resize(value.to_number() as usize, Self::Null);
+            }
             (Self::Array(items), [key, rest @ ..]) => {
                 let Ok(index) = key.parse::<usize>() else {
                     return;

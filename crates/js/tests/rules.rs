@@ -5,12 +5,13 @@ use cargohold_contracts::{
 };
 use cargohold_js::{
     Append, Assign, AssignShared, Collator, ErrorPart, Found, Header, Js, Map, Pattern, Prop,
-    Query, Set, Take, Url, When, add, date_text, entries, field_errors, from_entries, get_date,
-    get_day, get_full_year, get_hours, get_timezone_offset, get_utc_hours, in_radix, iso_date,
-    join_lists, keys, largest, list_of, local_time, numbers, parse_float, parse_int, pattern,
-    random, random_uuid, recode, run, run_async, set_date, set_full_year, set_hours, set_month,
-    set_utc_hours, settled, sleep, smallest, status_code, stringify, sum_of, time_of, to_fixed,
-    to_int32, utc_time, values, without,
+    Query, Set, Take, Url, When, add, byte_at, byte_list, byte_part, bytes_of, clz32, date_text,
+    entries, field_errors, from_entries, fround, get_date, get_day, get_full_year, get_hours,
+    get_timezone_offset, get_utc_hours, imul, in_radix, iso_date, join_bytes, join_lists, keys,
+    largest, list_of, local_time, numbers, parse_float, parse_int, pattern, random, random_uuid,
+    recode, run, run_async, set_date, set_full_year, set_hours, set_month, set_utc_hours, settled,
+    sleep, smallest, status_code, stringify, sum_of, text_of, time_of, to_fixed, to_int32,
+    try_sort_documents, utc_time, values, without,
 };
 use http::{HeaderMap, HeaderValue};
 
@@ -169,6 +170,10 @@ fn nested_values_are_assigned() {
         data,
         Some(json!({ "group": { "a": 2 }, "list": [{ "b": "x" }, null, true] }))
     );
+    data.assign_at(&["list", "length"], 1);
+    assert_eq!(data.prop("list"), Some(&json!([{ "b": "x" }])));
+    data.assign_at(&["list", "length"], 3);
+    assert_eq!(data.prop("list"), Some(&json!([{ "b": "x" }, null, null])));
 }
 
 #[test]
@@ -487,6 +492,25 @@ fn texts_are_encoded_like_node() {
 }
 
 #[test]
+fn bytes_are_read_and_cut_like_in_node() {
+    let bytes = join_bytes([
+        bytes_of(json!([1, 2, 255, 256, -1, "7", null]), "utf8"),
+        bytes_of("ü", "utf8"),
+    ]);
+    assert_eq!(text_of(&bytes, "hex"), "0102ff00ff0700c3bc");
+    assert_eq!(byte_at(&bytes, 2), Some(json!(255)));
+    assert_eq!(byte_at(&bytes, -1), None);
+    assert_eq!(byte_at(&bytes, 0.5), None);
+    assert_eq!(byte_at(&bytes, 9), None);
+    let part = |from: f64, until: Option<f64>| byte_list(&byte_part(&bytes, from, until));
+    assert_eq!(part(-2.0, None), json!([195, 188]));
+    assert_eq!(part(1.0, Some(3.0)), json!([2, 255]));
+    assert_eq!(part(3.0, Some(1.0)), json!([]));
+    assert_eq!(text_of(&bytes_of("aü", "utf8"), "ascii"), "aC<");
+    assert_eq!(text_of(&bytes_of("aü", "ascii"), "hex"), "61fc");
+}
+
+#[test]
 fn keys_that_are_numbers_come_first() {
     let own = Document::new()
         .with("b", 1)
@@ -542,6 +566,10 @@ fn items_are_taken_out_of_lists() {
 
 #[test]
 fn numbers_are_cut_to_32_bits() {
+    assert_eq!(imul(2_166_136_261.0, 16_777_619.0), 84_696_351.0);
+    assert_eq!(imul(f64::NAN, 3.0), 0.0);
+    assert_eq!((clz32(1.0), clz32(0.0), clz32(-1.0)), (31.0, 32.0, 0.0));
+    assert_eq!(fround(5.05), 5.050_000_190_734_863);
     assert_eq!(
         [to_int32(4294967301.5), to_int32(-1.9), to_int32("7")],
         [5, -1, 7]
@@ -740,6 +768,24 @@ fn a_callback_of_a_list_can_fail() {
     assert!(json!([]).try_all(is_below(0)).unwrap());
     assert!(json!([1, 9]).try_all(is_below(3)).is_err());
     assert!(json!([1, 9]).try_any(is_below(3)).unwrap());
+}
+
+#[test]
+fn an_order_can_fail() {
+    let order = |one: &Value, two: &Value| match one.is(9) || two.is(9) {
+        true => Err(Error::internal("nine")),
+        false => Ok(one.to_number() - two.to_number()),
+    };
+    let sorted = json!([3, 1, 2]).try_sorted(order).unwrap();
+    assert_eq!(sorted, Some(json!([1, 2, 3])));
+    assert!(json!([3, 9, 2]).try_sorted(order).is_err());
+    assert_eq!(json!("a").try_sorted(order).unwrap(), None);
+    let by_id = |one: &Document, two: &Document| order(&one["id"], &two["id"]);
+    let mut documents = vec![document! { "id": 2 }, document! { "id": 1 }];
+    try_sort_documents(&mut documents, by_id).unwrap();
+    assert_eq!(documents[0]["id"], 1);
+    documents.push(document! { "id": 9 });
+    assert!(try_sort_documents(&mut documents, by_id).is_err());
 }
 
 #[test]

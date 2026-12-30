@@ -1,4 +1,6 @@
-use std::mem;
+use std::{cell::OnceCell, mem};
+
+use cargohold_contracts::Result;
 
 const RUN: usize = 64;
 
@@ -16,6 +18,21 @@ pub(crate) fn sort<T>(items: &mut Vec<T>, order: &impl Fn(&T, &T) -> f64) {
         items.extend(if is_later { last.next() } else { first.next() });
     }
     items.extend(first.chain(last));
+}
+
+pub(crate) fn try_sort<T>(
+    items: &mut Vec<T>,
+    order: &impl Fn(&T, &T) -> Result<f64>,
+) -> Result<()> {
+    let failure = OnceCell::new();
+    sort(items, &|one, two| match failure.get() {
+        Some(_) => 0.0,
+        None => order(one, two).unwrap_or_else(|error| {
+            let _ = failure.set(error);
+            0.0
+        }),
+    });
+    failure.into_inner().map_or(Ok(()), Err)
 }
 
 fn insert<T>(items: &mut [T], order: &impl Fn(&T, &T) -> f64) {

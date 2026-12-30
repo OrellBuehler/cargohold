@@ -4,7 +4,7 @@ use cargohold_contracts::{
     json,
 };
 
-use crate::Js;
+use crate::{ErrorPart, Js, error_from};
 
 #[derive(Clone, Debug, Default)]
 pub struct Sql {
@@ -99,6 +99,21 @@ pub struct Drizzle {
 }
 
 impl Drizzle {
+    pub async fn query(&self, text: impl Js, values: impl Js) -> Result<Value> {
+        let values = values.list().cloned().unwrap_or_default();
+        let query = Query::new(text.to_text()).params(values);
+        let context = DbContext {
+            transaction: self.transaction.clone(),
+            ..DbContext::default()
+        };
+        let result = self.cms.db.query(&context, query).await;
+        let result = result.map_err(|error| match error.part("cause") {
+            Some(cause) => error_from(cause),
+            None => error,
+        })?;
+        Ok(json!({ "rowCount": result.row_count, "rows": result.rows }))
+    }
+
     pub async fn execute(&self, query: Sql) -> Result<Value> {
         let (statement, params) = query.written();
         let context = DbContext {

@@ -29,6 +29,10 @@ pub async fn kill_transaction(req: &mut Req) -> Result<()> {
     Ok(())
 }
 
+pub fn open_transaction(req: &Req) -> Option<TransactionId> {
+    req.transaction.clone().filter(TransactionId::is_open)
+}
+
 pub async fn commit_if_open(cms: &Cms, id: Option<&TransactionId>) -> Result<()> {
     match id {
         Some(id) => cms.commit_transaction(id).await,
