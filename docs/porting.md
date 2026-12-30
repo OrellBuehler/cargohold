@@ -201,7 +201,7 @@ Start the original on one copy of the database and the port on another. List the
 my-app compare --original http://localhost:3100 --ported http://localhost:3001 --plan compare.json --writes
 ```
 
-This sends the same requests to both as a visitor and as each user: every collection, global, version, file and page of the panel, filters and sorting on every field, and a GraphQL query for every field. With `--writes` it also copies, changes, publishes and deletes documents, which changes both databases. The report groups what differs. Add a pattern to `ignore` only with the reason why the difference is fine.
+This sends the same requests to both as a visitor and as each user: every collection, global, version, file and page of the panel, filters and sorting on every field, and a GraphQL query for every field. With `--writes` it also copies, changes, publishes and deletes documents, which changes both databases. The report groups what differs. Two things it leaves out, because Payload's answers on SQL databases are no use there: it does not ask for `not_equals` and `exists` on `blockType` and `relationTo` ([what differs](areas/postgres.md#what-differs-from-payload-on-purpose)), and an empty page may say `limit: 0` where Payload leaves out `limit`. Add a pattern to `ignore` only with the reason why the difference is fine.
 
 Run the app's own browser tests too, and click through the panel once.
 

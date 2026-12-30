@@ -495,10 +495,103 @@ fn asks_every_type_of_block() {
             ("heading", "exists", json!("false"), &["footer"]),
             ("id", "exists", json!(true), &["quote", "grid", "both"]),
             ("id", "exists", json!(false), &["footer"]),
+            (
+                "blockType",
+                "exists",
+                json!("true"),
+                &["quote", "grid", "both"],
+            ),
+            ("blockType", "exists", json!(false), &["footer"]),
+            (
+                "blockType",
+                "not_equals",
+                json!("quote"),
+                &["grid", "footer"],
+            ),
+            ("rows.blockType", "exists", json!(true), &["grid"]),
+            ("cells.blockType", "exists", json!(true), &["both"]),
+            (
+                "cells.blockType",
+                "exists",
+                json!("false"),
+                &["quote", "grid", "footer"],
+            ),
             ("rows.heading", "equals", json!("b"), &["grid"]),
             ("cells.note", "equals", json!("a"), &["both"]),
         ] {
             let filter = json!({ format!("layout.{path}"): { operator: value } });
+            let found = titles(&cms, filter.clone()).await;
+            assert_eq!(found, expected, "{filter}");
+        }
+    });
+}
+
+#[test]
+fn finds_blocks_inside_translated_blocks() {
+    with_database("translated_blocks", async |db| {
+        let words = || Block::new("text").field(text("body"));
+        let image = Block::new("image").field(text("alt"));
+        let columns = blocks("columns").block(words()).block(image);
+        let content = blocks("content")
+            .block(words())
+            .block(Block::new("gallery").field(number("columns")))
+            .block(Block::new("grid").field(columns));
+        let items = Collection::new("items")
+            .versions(false)
+            .field(text("title"))
+            .field(content.localized());
+        let config = Config::new("secret", db)
+            .localization(Localization::new(["en", "de"].map(Into::into), "en"))
+            .collection(items);
+        let cms = start_app(config).await.unwrap();
+        let grid = |slug: &str| json!({ "blockType": "grid", "columns": [{ "blockType": slug }] });
+        let gallery = json!({ "blockType": "gallery", "columns": 3 });
+        for (title, locale, content) in [
+            ("text", "en", json!([{ "blockType": "text" }, grid("text")])),
+            ("image", "en", json!([gallery, grid("image")])),
+            ("gallery", "en", json!([gallery])),
+            (
+                "empty",
+                "en",
+                json!([{ "blockType": "grid", "columns": [] }]),
+            ),
+            ("german", "de", json!([grid("text")])),
+            ("none", "en", json!(null)),
+        ] {
+            let item = document! { "title": title, "content": content };
+            let args = Create::new("items", item);
+            let args = args.locale(locale).override_access(true);
+            cms.create(args).await.unwrap();
+        }
+        for (path, operator, value, expected) in [
+            (
+                "columns.blockType",
+                "exists",
+                json!("true"),
+                &["text", "image"][..],
+            ),
+            (
+                "columns.blockType",
+                "exists",
+                json!(false),
+                &["gallery", "empty", "german", "none"],
+            ),
+            ("columns.blockType", "equals", json!("text"), &["text"]),
+            (
+                "blockType",
+                "exists",
+                json!(true),
+                &["text", "image", "gallery", "empty"],
+            ),
+            ("blockType", "exists", json!("false"), &["german", "none"]),
+            (
+                "blockType",
+                "not_equals",
+                json!("grid"),
+                &["gallery", "german", "none"],
+            ),
+        ] {
+            let filter = json!({ format!("content.{path}"): { operator: value } });
             let found = titles(&cms, filter.clone()).await;
             assert_eq!(found, expected, "{filter}");
         }

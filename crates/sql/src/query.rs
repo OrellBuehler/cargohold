@@ -996,6 +996,18 @@ impl<'a> Builder<'a> {
             path: &condition.path,
             dialect: self.store.schema.options.dialect,
         };
+        if operator == Operator::Exists
+            && let Some((name, blocks)) = path.split_last()
+            && name == "blockType"
+            && self.nested().resolve(at, &path, &Value::Null).is_err()
+        {
+            let path = [blocks, &["id".into()]].concat();
+            let choices = self.block_choices(at, &path, value);
+            if !choices.is_empty() {
+                self.has_unused_joins = true;
+                return self.in_any_block(&choices, &path, operator, value, rules);
+            }
+        }
         if !value.is_object() && !matches!(operator, Operator::All | Operator::Near) {
             let choices = self.block_choices(at, &path, value);
             if choices.len() > 1 {
