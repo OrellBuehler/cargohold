@@ -34,6 +34,8 @@ model! {
         modify_response_headers: fn(HeaderMap) -> HeaderMap,
         #[serde(rename = "pasteURL")]
         paste_url: Toggle<PasteUrl>,
+        #[serde(skip)]
+        remove_metadata: bool,
         skip_safe_fetch: Option<SkipSafeFetch>,
         static_dir: Option<String>,
         #[serde(skip_serializing_if = "Document::is_empty")]
