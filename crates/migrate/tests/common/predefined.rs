@@ -137,12 +137,17 @@ pub fn drafts(db: impl DatabaseAdapter + 'static) -> Config {
             Collection::new("posts")
                 .authorship(false)
                 .versions(CollectionVersions::default().drafts(per_language()))
-                .field(text("title").localized()),
+                .field(text("title").localized())
+                .field(text("badge").localized().default_value("New")),
         )
         .collection(
             Collection::new("notes")
                 .authorship(false)
-                .versions(CollectionVersions::default().drafts(per_language()))
+                .versions(
+                    CollectionVersions::default()
+                        .drafts(per_language())
+                        .max_per_doc(3),
+                )
                 .field(text("title"))
                 .field(text("summary").localized()),
         )

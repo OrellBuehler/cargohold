@@ -418,31 +418,41 @@ async fn status_becomes_one_per_language() {
     let cms = set_up(&directory, drafts, &url, to_one_status).await;
     run(
         &cms,
-        "insert into posts (id, _status) values (1, 'published'), (2, 'published');
+        "insert into posts (id, _status) values
+            (1, 'published'), (2, 'published'), (3, 'published'), (4, 'published'), (5, 'draft');
          insert into posts_locales (_locale, _parent_id, title)
-            values ('en', 1, 'One'), ('de', 1, 'Eins'), ('en', 2, 'Two');
+            values ('en', 1, 'One'), ('de', 1, 'Eins'), ('en', 2, 'Two'), ('en', 3, 'Three'), ('en', 4, 'Four');
          insert into _posts_v (id, parent_id, version__status, published_locale, snapshot, created_at) values
             (1, 1, 'published', null, null, '2025-01-01'),
             (2, 1, 'draft', null, null, '2025-01-02'),
             (3, 1, 'published', 'en', null, '2025-01-03'),
-            (4, 1, 'draft', null, true, '2025-01-04');
+            (4, 1, 'draft', null, true, '2025-01-04'),
+            (5, 3, 'published', null, null, '2025-01-01'),
+            (6, 3, 'draft', null, null, '2025-01-02'),
+            (7, 4, 'published', 'en', null, '2025-01-01'),
+            (8, 4, 'draft', null, null, '2025-01-02'),
+            (9, 5, 'published', null, null, '2025-01-01'),
+            (10, 5, 'draft', null, null, '2025-01-02');
          insert into _posts_v_locales (_locale, _parent_id, version_title)
             select l::_locales, v, 'title' from generate_series(1, 4) v, unnest(array['en', 'de']) l;
-         insert into notes (id, title, _status) values (1, 'Note', 'published'), (2, 'Other', 'draft');
-         insert into _notes_v (id, parent_id, version_title, version__status) values
-            (1, 1, 'Note', 'published');
+         insert into notes (id, title, _status) values
+            (1, 'Note', 'published'), (2, 'Other', 'draft'), (3, 'Third', 'published'), (4, 'Fourth', 'published');
+         insert into _notes_v (id, parent_id, version_title, version__status, published_locale) values
+            (1, 1, 'Note', 'published', null),
+            (2, 3, 'Third', 'published', 'de'), (3, 3, 'Third', 'draft', null),
+            (4, 4, 'Fourth', 'published', 'de'), (5, 4, 'Fourth', 'draft', null), (6, 4, 'Fourth', 'draft', null);
          insert into site (id, _status) values (1, 'published');
          insert into site_locales (_locale, _parent_id, title) values ('en', 1, 'Site'), ('de', 1, 'Seite');
          insert into _site_v (id, version__status, published_locale, created_at) values
-            (1, 'published', 'de', '2025-01-01');
+            (1, 'published', 'de', '2025-01-01'), (2, 'draft', null, '2025-01-02');
          insert into _site_v_locales (_locale, _parent_id) values ('en', 1), ('de', 1);",
     )
     .await;
     let source = create(&directory, drafts, "localize-status").await;
     assert!(source.contains("PredefinedMigration::LocalizeStatus"));
     let missing = [
-        ("_notes_v_locales", "version_summary"),
         ("notes_locales", "summary"),
+        ("_notes_v_locales", "version_summary"),
     ];
     let missing = missing.map(|(name, column)| {
         let table = table(name);
@@ -471,17 +481,30 @@ async fn status_becomes_one_per_language() {
                 status(1, "published", "published"),
                 status(2, "draft", "draft"),
                 status(3, "published", "draft"),
+                status(5, "published", "published"),
+                status(6, "draft", "draft"),
+                status(7, "published", "draft"),
+                status(8, "draft", "draft"),
+                status(9, "published", "published"),
+                status(10, "draft", "draft"),
             ]
             .concat()
         )
     );
     let ctx = DbContext::default();
-    let one = find(&cms, "posts", 1).await;
-    assert_eq!(one["_status"], json!({ "en": "published", "de": "draft" }));
-    assert_eq!(
-        find(&cms, "posts", 2).await["_status"],
-        json!({ "en": "published" })
-    );
+    for (id, en, de) in [
+        (1, "published", "published"),
+        (2, "published", "published"),
+        (3, "published", "published"),
+        (4, "published", "draft"),
+        (5, "draft", "draft"),
+    ] {
+        let post = find(&cms, "posts", id).await;
+        assert_eq!(post["_status"], json!({ "en": en, "de": de }), "{id}");
+    }
+    let badges =
+        "select _locale::text as locale from posts_locales where _parent_id = 2 and badge is null";
+    assert_eq!(json!(rows(&cms, badges).await), json!([{ "locale": "de" }]));
     let notes = "select _parent_id as id, _locale::text as locale, _status::text as status
         from notes_locales order by 1, 2 desc";
     assert_eq!(
@@ -490,6 +513,8 @@ async fn status_becomes_one_per_language() {
             [
                 status(1, "published", "published"),
                 status(2, "draft", "draft"),
+                status(3, "draft", "published"),
+                status(4, "published", "published"),
             ]
             .concat()
         )

@@ -203,13 +203,21 @@ fn drafts(db: MongoDb) -> Config {
                 .versions(GlobalVersions::default().drafts(per_language()))
                 .field(text("title").localized()),
         )
+        .global(
+            Global::new("menu")
+                .versions(GlobalVersions::default().drafts(per_language()))
+                .field(text("title").localized()),
+        )
 }
 
 #[tokio::test]
 async fn status_becomes_one_per_language() {
     with_database("status", async |db, database| {
-        let (post, other) = (ObjectId::new(), ObjectId::new());
-        let posts = [post, other].map(|id| doc! { "_id": id, "_status": "published" });
+        let [post, without_versions, changed, only_english, unpublished] =
+            [(); 5].map(|()| ObjectId::new());
+        let mut posts = [post, without_versions, changed, only_english, unpublished]
+            .map(|id| doc! { "_id": id, "_status": "published" });
+        posts[4].insert("_status", "draft");
         insert(&database, "posts", posts.to_vec()).await;
         let day = |day: i64| mongodb::bson::DateTime::from_millis(day * 86_400_000);
         let version = |at: i64, status: &str, more: Document| {
@@ -219,6 +227,7 @@ async fn status_becomes_one_per_language() {
             version.extend(more);
             version
         };
+        let of = |id: ObjectId| doc! { "parent": id };
         let versions = vec![
             version(1, "published", doc! {}),
             version(2, "draft", doc! {}),
@@ -229,10 +238,21 @@ async fn status_becomes_one_per_language() {
                 "published",
                 doc! { "publishedLocale": "de", "snapshot": false },
             ),
+            version(1, "published", of(changed)),
+            version(2, "draft", of(changed)),
+            version(
+                1,
+                "published",
+                doc! { "parent": only_english, "publishedLocale": "en" },
+            ),
+            version(2, "draft", of(only_english)),
+            version(1, "published", of(unpublished)),
+            version(2, "draft", of(unpublished)),
         ];
         insert(&database, "_posts_versions", versions).await;
-        let site = doc! { "globalType": "site", "_status": "published" };
-        insert(&database, "globals", vec![site]).await;
+        let globals =
+            ["site", "menu"].map(|slug| doc! { "globalType": slug, "_status": "published" });
+        insert(&database, "globals", globals.to_vec()).await;
         let version = doc! { "createdAt": day(1), "version": { "_status": "draft" } };
         insert(&database, "_site_versions", vec![version]).await;
 
@@ -260,6 +280,12 @@ async fn status_becomes_one_per_language() {
                 both("draft", "draft"),
                 both("published", "draft"),
                 both("published", "published"),
+                both("published", "published"),
+                both("draft", "draft"),
+                both("published", "draft"),
+                both("draft", "draft"),
+                both("published", "published"),
+                both("draft", "draft"),
             ]
         );
         assert!(
@@ -267,14 +293,27 @@ async fn status_becomes_one_per_language() {
                 .iter()
                 .all(|version| !version.contains_key("snapshot"))
         );
-        for document in stored(&database, "posts").await {
-            assert_eq!(
-                json!(document.get("_status").unwrap()),
+        let posts = stored(&database, "posts").await;
+        let statuses = posts.iter().map(|post| json!(post.get("_status").unwrap()));
+        assert_eq!(
+            statuses.collect::<Vec<_>>(),
+            [
+                both("published", "published"),
+                both("published", "published"),
+                both("published", "published"),
+                both("published", "draft"),
+                both("draft", "draft"),
+            ]
+        );
+        let globals = stored(&database, "globals").await;
+        let statuses = globals.iter().map(|it| json!(it.get("_status").unwrap()));
+        assert_eq!(
+            statuses.collect::<Vec<_>>(),
+            [
+                both("published", "published"),
                 both("published", "published")
-            );
-        }
-        let site = &stored(&database, "globals").await[0];
-        assert_eq!(json!(site.get("_status").unwrap()), both("draft", "draft"));
+            ]
+        );
 
         let cms = start(drafts(db)).await;
         let ctx = DbContext::default();

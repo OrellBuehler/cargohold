@@ -4,9 +4,7 @@ use tracing::info;
 
 use super::run;
 use crate::{
-    predefined::localize_status::{
-        Added, Localized, STATUS, VERSION_STATUS, localized, without_status,
-    },
+    predefined::localize_status::{Localized, STATUS, VERSION_STATUS, localized, without_status},
     sqlite::{
         change::{Change, quote},
         read::read,
@@ -51,14 +49,14 @@ impl Script<'_> {
         self.sql.extend(drop.sql());
     }
 
-    fn add_status(&mut self, main: &str, column: &str) -> Result<Added> {
+    fn add_status(&mut self, main: &str, column: &str) -> Result<()> {
         let name = format!("{main}{}", self.suffix);
         let missing = || Error::internal(format!("There is no column {column} in {name}."));
         let wanted = self.wanted.tables.get(&name).ok_or_else(missing)?;
         let status = wanted.columns.get(column).ok_or_else(missing)?;
         if let Some(existing) = self.snapshot.tables.get_mut(&name) {
             if existing.columns.contains_key(column) {
-                return Ok(Added::Nothing);
+                return Ok(());
             }
             existing.columns.insert(column.into(), status.clone());
             let is_added = |index: &&Index| {
@@ -80,7 +78,7 @@ impl Script<'_> {
                 reference: None,
             };
             self.sql.extend(add.sql());
-            return Ok(Added::Column);
+            return Ok(());
         }
         let mut created = wanted.clone();
         let keys = ["id", "_locale", "_parent_id", column];
@@ -100,17 +98,29 @@ impl Script<'_> {
                 index,
             }));
         self.snapshot.tables.insert(name, created);
-        Ok(Added::Table)
+        Ok(())
     }
 
     fn insert(&mut self, main: &str, column: &str, status: &str) {
+        let name = format!("{main}{}", self.suffix);
+        let keys = ["id", "_locale", "_parent_id", column];
+        let columns = self.snapshot.tables[&name].columns.values();
+        let defaults: Vec<_> = columns
+            .filter(|it| it.default.is_some() && !keys.contains(&it.name.as_str()))
+            .map(|it| format!(", {}", quote(&it.name)))
+            .collect();
         self.sql.push(format!(
-            "insert into {} (_locale, _parent_id, {column})\n\
-             select locale.value, doc.id, {status}\n\
-             from {} doc cross join json_each({}) locale;",
-            quote(&format!("{main}{}", self.suffix)),
-            quote(main),
-            self.locales,
+            "insert into {table} (_locale, _parent_id, {column}{defaults})\n\
+             select own._locale, own._parent_id, {status}{nulls}\n\
+             from (select locale.value as _locale, doc.id as _parent_id\n\
+             from {main} doc cross join json_each({locales}) locale) own\n\
+             where not exists (select 1 from {table} it\n\
+             where it._parent_id = own._parent_id and it._locale = own._locale);",
+            table = quote(&name),
+            main = quote(main),
+            locales = self.locales,
+            nulls = ", null".repeat(defaults.len()),
+            defaults = defaults.concat(),
         ));
     }
 
@@ -147,50 +157,46 @@ impl Script<'_> {
              order by event.created_at desc, event.id desc limit 1), 'draft')",
             versions = quote(versions)
         );
-        match self.add_status(versions, VERSION_STATUS)? {
-            Added::Table => self.insert(versions, VERSION_STATUS, "doc.version__status"),
-            Added::Column => self.update(versions, VERSION_STATUS, &latest),
-            Added::Nothing => {}
-        }
-        self.drop_column(versions, VERSION_STATUS);
-        Ok(())
+        self.fill(versions, VERSION_STATUS, &latest)
     }
 
     fn main(&mut self, entity: &Localized) -> Result<()> {
         let (main, versions) = (&entity.main, &entity.versions);
-        let has_status = self.has(main, STATUS);
-        let added = self.add_status(main, STATUS)?;
-        let (id, locale) = match added {
-            Added::Table => ("doc.id", "locale.value"),
-            _ => ("own._parent_id", "own._locale"),
-        };
-        let old = match (has_status, &added) {
-            (false, _) => "'draft'".into(),
-            (true, Added::Table) => "coalesce(doc._status, 'draft')".into(),
-            (true, _) => format!(
-                "coalesce((select doc._status from {} doc where doc.id = {id}), 'draft')",
-                quote(main)
-            ),
-        };
-        let same_document = match entity.is_global {
-            true => "true".into(),
-            false => format!("version.parent_id = {id}"),
-        };
-        let status = format!(
-            "case when exists (select 1 from {versions} version where {same_document})\n\
-             then coalesce((select status.version__status\n\
-             from {versions} version join {statuses} status on status._parent_id = version.id\n\
-             where {same_document} and status._locale = {locale}\n\
-             order by version.created_at desc, version.id desc limit 1), 'draft')\n\
-             else {old} end",
-            statuses = quote(&format!("{versions}{}", self.suffix)),
-            versions = quote(versions),
-        );
-        match added {
-            Added::Table => self.insert(main, STATUS, &status),
-            _ => self.update(main, STATUS, &status),
+        if !self.has(main, STATUS) {
+            return Err(without_status(STATUS, main));
         }
-        self.drop_column(main, STATUS);
+        let mut status = format!(
+            "(select doc._status from {} doc where doc.id = own._parent_id) = 'published'",
+            quote(main)
+        );
+        if self.has(versions, "published_locale") {
+            let versions = quote(versions);
+            let same_document = match entity.is_global {
+                true => "true",
+                false => "version.parent_id = own._parent_id",
+            };
+            let is_history_cut = match entity.max_versions {
+                0 => String::new(),
+                max => format!(
+                    "\nor (select count(*) from {versions} version where {same_document}) >= {max}"
+                ),
+            };
+            status = format!(
+                "{status} and (coalesce((select max(version.published_locale is null\n\
+                 or version.published_locale = own._locale)\n\
+                 from {versions} version\n\
+                 where {same_document} and version.version__status = 'published'), 1)\
+                 {is_history_cut})"
+            );
+        }
+        let status = format!("case when {status} then 'published' else 'draft' end");
+        self.fill(main, STATUS, &status)
+    }
+
+    fn fill(&mut self, main: &str, column: &str, status: &str) -> Result<()> {
+        self.add_status(main, column)?;
+        self.update(main, column, status);
+        self.insert(main, column, status);
         Ok(())
     }
 
@@ -232,10 +238,12 @@ pub fn localize(
                 info!("Skipping {versions}, which has a status per language already");
                 continue;
             }
-            return Err(without_status(versions));
+            return Err(without_status(VERSION_STATUS, versions));
         }
-        script.versions(&entity)?;
         script.main(&entity)?;
+        script.versions(&entity)?;
+        script.drop_column(&entity.main, STATUS);
+        script.drop_column(versions, VERSION_STATUS);
         script.snapshots(&entity);
         let indexes = std::mem::take(&mut script.indexes);
         script.sql.extend(indexes.iter().flat_map(Change::sql));

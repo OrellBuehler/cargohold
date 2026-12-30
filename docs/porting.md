@@ -19,7 +19,58 @@ What does not carry over: community plugins, own database adapters, imports from
 
 `npx @payloadcms/codemod upgrade` installs version 4 and changes most of the code. Payload's [guide](https://github.com/payloadcms/payload/blob/main/docs/migration-guide/v4.mdx) has the rest, also in which order the database has to be migrated. Start the upgraded app on a copy of the database before you port it.
 
-The guide does not mention folders. `folders` in the config and `folders: true` in a collection became a collection of the app and a field. With the names that version 3 used, the folders in the database stay as they are:
+The guide leaves out three things: the publish status, locks and folders.
+
+**Publish status.** In version 4 a document has a status for each language when its collection or global has translated fields. The migrations of the guide make all these documents drafts, so they go offline. The predefined migration `localize-status`, created after `row-ids` and before the ordinary migration, keeps the status of each version. But it still makes a published document a draft when there is a newer draft of it, or in languages without a translation, and it fails when a global has drafts and translated fields.
+
+So note what is published before the first migration. On Postgres:
+
+```sql
+create schema was_published;
+do $$
+declare name text;
+begin
+  for name in select table_name from information_schema.columns
+    where table_schema = 'public' and column_name = '_status'
+  loop
+    execute format('create table was_published.%I as
+      select id from public.%1$I where _status = ''published''', name);
+  end loop;
+end $$;
+```
+
+And publish it again after the last one:
+
+```sql
+do $$
+declare name text;
+begin
+  for name in select kept.table_name from information_schema.tables kept
+    join information_schema.columns status on status.table_schema = 'public'
+      and status.table_name = kept.table_name || '_locales' and status.column_name = '_status'
+    where kept.table_schema = 'was_published'
+  loop
+    execute format('insert into public.%I (_locale, _parent_id, _status)
+      select locale, id, ''published''
+      from was_published.%I, unnest(enum_range(null::public._locales)) locale
+      on conflict (_locale, _parent_id) do update set _status = excluded._status',
+      name || '_locales', name);
+  end loop;
+end $$;
+drop schema was_published cascade;
+```
+
+A document that was published in only one language is then published in all of them, which is what visitors saw in version 3. Other databases need the same two steps. Cargohold's own `localize-status` keeps published documents online without them.
+
+**Locks.** On Postgres `row-ids` converts all tables of arrays and blocks in one transaction, and holds its locks until the end. An app with 648 tables needed 11,229 locks. A server with default settings has room for 6,400 and a bit more. Beyond that the migration fails with "out of shared memory" and changes nothing. Raise the limit before you migrate, and restart the server:
+
+```sql
+alter system set max_locks_per_transaction = 512;
+```
+
+The room is this number times `max_connections`. Hosted databases have it among their parameters. After the migration it can go back to 64.
+
+**Folders.** `folders` in the config and `folders: true` in a collection became a collection of the app and a field. With the names that version 3 used, the folders in the database stay as they are:
 
 ```ts
 import { createFolderField, type CollectionConfig } from 'payload'

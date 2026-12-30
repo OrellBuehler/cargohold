@@ -86,7 +86,7 @@ Writing:
 Start and migrations:
 
 - The app waits up to ten seconds for its indexes and goes on while they are being created. `ensure_indexes(true)` waits until they are there and does not start when one fails.
-- `localize-status` keeps the status of documents without versions. Payload makes them drafts.
+- `localize-status` keeps each published document online, like our version for Postgres. Payload makes it a draft when it has a newer draft or no versions.
 - `relationships-v2-v3` only writes documents in which an id changes.
 - `blocks-as-json` and `row-ids` are for SQL databases, `execute_script` too.
 
