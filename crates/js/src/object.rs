@@ -105,6 +105,52 @@ pub fn entries(object: impl Js) -> Value {
     pairs(object, |key, value| json!([key, value]))
 }
 
+pub trait Entries {
+    fn entries(&mut self) -> Vec<(String, &mut Value)>;
+}
+
+impl Entries for Document {
+    fn entries(&mut self) -> Vec<(String, &mut Value)> {
+        let own = self.iter_mut().map(|(key, value)| (key.clone(), value));
+        let mut own: Vec<_> = own.collect();
+        own.sort_by_key(|(key, _)| place_of(key));
+        own
+    }
+}
+
+impl Entries for Value {
+    fn entries(&mut self) -> Vec<(String, &mut Value)> {
+        match self {
+            Self::Object(object) => Entries::entries(object),
+            Self::Array(items) => {
+                let items = items.iter_mut().enumerate();
+                items.map(|(at, item)| (at.to_string(), item)).collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+}
+
+impl<T: Entries> Entries for Option<T> {
+    fn entries(&mut self) -> Vec<(String, &mut Value)> {
+        self.as_mut().map(Entries::entries).unwrap_or_default()
+    }
+}
+
+impl<T: Entries> Entries for &mut T {
+    fn entries(&mut self) -> Vec<(String, &mut Value)> {
+        T::entries(self)
+    }
+}
+
+pub fn entries_mut(object: &mut impl Entries) -> impl Iterator<Item = (String, &mut Value)> {
+    object.entries().into_iter()
+}
+
+pub fn values_mut(object: &mut impl Entries) -> impl Iterator<Item = &mut Value> {
+    entries_mut(object).map(|(_, value)| value)
+}
+
 pub fn join_lists(lists: impl IntoIterator<Item = Option<Value>>) -> Value {
     lists
         .into_iter()

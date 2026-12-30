@@ -1,6 +1,9 @@
 use std::{
+    future::poll_fn,
     io::{self, ErrorKind},
+    pin::pin,
     sync::{Arc, LazyLock},
+    task::Poll,
     time::Duration,
 };
 
@@ -25,7 +28,12 @@ use tokio_rustls::TlsConnector;
 use tracing::Instrument;
 use url::Url;
 
-use crate::{Header, Js, SearchParams, WithParts, syntax::json_of};
+use crate::{
+    Aborter, Header, Js, SearchParams, View, WithParts,
+    aborter::{aborted, timed_out},
+    run::duration,
+    syntax::json_of,
+};
 
 const ANSWER_LIMIT: usize = 64 * 1024 * 1024;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -53,7 +61,9 @@ pub struct Fetch {
     method: String,
     headers: Vec<(String, String)>,
     body: Bytes,
-    timeout: Duration,
+    body_type: Option<&'static str>,
+    signal: Option<Aborter>,
+    timeout: Option<Duration>,
 }
 
 impl Fetch {
@@ -63,12 +73,16 @@ impl Fetch {
             method: "GET".into(),
             headers: Vec::new(),
             body: Bytes::new(),
-            timeout: DEFAULT_TIMEOUT,
+            body_type: None,
+            signal: None,
+            timeout: None,
         }
     }
 
     pub fn method(mut self, method: impl Js) -> Self {
-        self.method = method.to_text().to_ascii_uppercase();
+        if !method.is_undefined() {
+            self.method = method.to_text().to_ascii_uppercase();
+        }
         self
     }
 
@@ -77,30 +91,71 @@ impl Fetch {
         self
     }
 
+    pub fn headers(mut self, headers: impl Js) -> Self {
+        self.headers = match headers.view() {
+            View::Object(headers) => headers
+                .iter()
+                .map(|(name, value)| (name.clone(), value.to_text()))
+                .collect(),
+            _ => Vec::new(),
+        };
+        self
+    }
+
+    pub fn header_map(mut self, headers: &HeaderMap) -> Self {
+        self.headers = headers
+            .iter()
+            .map(|(name, value)| {
+                let value = String::from_utf8_lossy(value.as_bytes());
+                (name.to_string(), value.into_owned())
+            })
+            .collect();
+        self
+    }
+
     pub fn body(mut self, body: impl Js) -> Self {
-        self.body = body.to_text().into();
-        self.with_type("text/plain;charset=UTF-8")
+        self.body = Bytes::new();
+        self.body_type = None;
+        if !body.is_nullish() {
+            self.body = body.to_text().into();
+            self.body_type = Some("text/plain;charset=UTF-8");
+        }
+        self
     }
 
     pub fn form(mut self, body: &SearchParams) -> Self {
         self.body = body.to_string().into();
-        self.with_type("application/x-www-form-urlencoded;charset=UTF-8")
-    }
-
-    pub fn timeout(mut self, milliseconds: impl Js) -> Self {
-        let milliseconds = milliseconds.to_number().max(0.0);
-        self.timeout = Duration::from_millis(milliseconds as u64);
+        self.body_type = Some("application/x-www-form-urlencoded;charset=UTF-8");
         self
     }
 
-    fn with_type(mut self, content_type: &str) -> Self {
-        let first = (CONTENT_TYPE.to_string(), content_type.into());
-        self.headers.insert(0, first);
+    pub fn timeout(mut self, milliseconds: impl Js) -> Self {
+        self.timeout = Some(duration(milliseconds));
+        self
+    }
+
+    pub fn signal(mut self, signal: &Aborter) -> Self {
+        self.signal = Some(signal.clone());
+        self
+    }
+
+    pub fn options(mut self, options: impl Js) -> Self {
+        if let View::Object(options) = options.view() {
+            if let Some(method) = options.get("method") {
+                self = self.method(method);
+            }
+            if let Some(headers) = options.get("headers") {
+                self = self.headers(headers);
+            }
+            if let Some(body) = options.get("body") {
+                self = self.body(body);
+            }
+        }
         self
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Fetched {
     pub headers: HeaderMap,
     pub status: u16,
@@ -127,13 +182,30 @@ impl Fetched {
     }
 }
 
-pub async fn fetch(request: Fetch) -> Result<Fetched> {
-    match timeout(request.timeout, follow(request)).await {
+pub async fn fetch(mut request: Fetch) -> Result<Fetched> {
+    let own_timeout = request.timeout;
+    let signal = request.signal.take();
+    let answer = timeout(own_timeout.unwrap_or(DEFAULT_TIMEOUT), follow(request));
+    let answer = match signal {
+        Some(signal) => unless(signal, answer).await?,
+        None => answer.await,
+    };
+    match answer {
         Ok(fetched) => fetched.map_err(|cause| failed(&cause)),
+        Err(_) if own_timeout.is_some() => Err(timed_out()),
         Err(_) => Err(failed(&Error::internal(
             "the server did not answer in time",
         ))),
     }
+}
+
+async fn unless<T>(signal: Aborter, work: impl Future<Output = T>) -> Result<T> {
+    let (mut end, mut work) = (pin!(signal.aborted()), pin!(work));
+    poll_fn(|context| match end.as_mut().poll(context) {
+        Poll::Ready(()) => Poll::Ready(Err(aborted())),
+        Poll::Pending => work.as_mut().poll(context).map(Ok),
+    })
+    .await
 }
 
 fn failed(cause: &Error) -> Error {
@@ -158,6 +230,9 @@ async fn follow(request: Fetch) -> Result<Fetched> {
     let mut headers = HeaderMap::new();
     headers.insert(ACCEPT, HeaderValue::from_static("*/*"));
     headers.insert(USER_AGENT, HeaderValue::from_static("cargohold"));
+    if let Some(content_type) = request.body_type {
+        headers.insert(CONTENT_TYPE, HeaderValue::from_static(content_type));
+    }
     for (name, value) in request.headers {
         headers.set_header(name, value)?;
     }
@@ -280,6 +355,7 @@ mod tests {
     };
 
     use super::*;
+    use crate::{clear_timer, set_timeout, sleep, within};
 
     async fn serve(answers: Vec<String>) -> (String, JoinHandle<Vec<String>>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -331,10 +407,52 @@ mod tests {
         assert!(error.message.starts_with("fetch failed: "));
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
-        let error = fetch(Fetch::new(address).timeout(50)).await.unwrap_err();
-        assert_eq!(
-            error.message,
-            "fetch failed: the server did not answer in time"
-        );
+        let error = fetch(Fetch::new(&address).timeout(50)).await.unwrap_err();
+        assert_eq!(error.message, "The operation was aborted due to timeout");
+        assert_eq!(error.name, "TimeoutError");
+    }
+
+    #[tokio::test]
+    async fn a_request_is_aborted_like_in_node() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let controller = Aborter::new();
+        let timer = set_timeout(50, {
+            let controller = controller.clone();
+            async move {
+                controller.abort();
+                Ok(())
+            }
+        });
+        let options = json!({ "method": "post", "headers": { "a": 1 }, "body": "{}" });
+        let request = Fetch::new(&address).options(&options).signal(&controller);
+        assert_eq!(request.method, "POST");
+        assert_eq!(request.headers, [("a".to_string(), "1".to_string())]);
+        let error = fetch(request).await.unwrap_err();
+        assert_eq!(error.message, "This operation was aborted");
+        assert_eq!(error.name, "AbortError");
+        assert!(controller.is_aborted());
+        clear_timer(timer);
+        let request = Fetch::new(&address).signal(&controller);
+        assert_eq!(fetch(request).await.unwrap_err().name, "AbortError");
+    }
+
+    #[tokio::test]
+    async fn work_that_takes_too_long_goes_on() {
+        let done = Aborter::new();
+        let work = |time: i64| {
+            let done = done.clone();
+            async move {
+                sleep(time).await;
+                done.abort();
+                Ok(time)
+            }
+        };
+        assert_eq!(within(20, work(60)).await.unwrap(), None);
+        assert!(!done.is_aborted());
+        done.aborted().await;
+        assert_eq!(within(1000, work(1)).await.unwrap(), Some(1));
+        let failing = async { Err::<(), _>(Error::internal("No")) };
+        assert_eq!(within(1000, failing).await.unwrap_err().message, "No");
     }
 }

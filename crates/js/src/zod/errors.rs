@@ -8,11 +8,6 @@ const NAME: &str = "ZodError";
 pub trait ZodError {
     fn issues(&self) -> Option<&Value>;
 
-    fn error_json(&self) -> Option<Value> {
-        self.issues()
-            .map(|issues| json!({ "name": NAME, "message": stringify_with(issues, 2) }))
-    }
-
     fn flatten_error(&self) -> Option<Value> {
         self.issues().map(|issues| {
             let (mut form, mut fields) = (Vec::new(), Document::new());

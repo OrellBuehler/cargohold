@@ -60,6 +60,11 @@ impl Pattern {
         &self.source
     }
 
+    pub fn place_in(&self, text: &str) -> Option<usize> {
+        let found = self.search(text, 0)?;
+        Some(text[..found.range.start].encode_utf16().count())
+    }
+
     pub fn test(&self, text: impl Js) -> bool {
         self.regex.find(&text.to_text()).is_some()
     }
