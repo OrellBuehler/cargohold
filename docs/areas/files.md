@@ -53,17 +53,18 @@ With cloud storage:
 - **Vercel Blob:** a request that fails is not repeated. A file that disappears while it is read answers 404, other failures 500. Payload answers 204 to both.
 - **R2:** Cargohold does not run as a Worker, so R2 is used through its S3 interface, with credentials instead of a binding. Files and segments from the browser go straight to the bucket, which needs a CORS rule.
 
-### Photos without metadata
+### Photos and videos without metadata
 
-Phones write into a photo where it was taken. Cargohold and Payload keep the original as it was uploaded, and everyone who may read the document can download it. `Upload::remove_metadata(true)` on an upload collection removes this data before anything is stored. Payload has no such setting, so it is off by default.
+Phones and cameras write into a photo or video where it was taken. Cargohold and Payload keep the original as it was uploaded, and everyone who may read the document can download it. `Upload::remove_metadata(true)` on an upload collection removes this data before anything is stored. Payload has no such setting, so it is off by default.
 
-- **Removed:** Exif with GPS data, XMP, IPTC, comments, thumbnails, and everything behind the end of the picture, such as the video of a motion photo. The picture is not encoded again, so every pixel stays the same (`crates/files/src/metadata`).
-- **Kept:** the colour profile and how the photo is turned.
-- **Lost with it:** the extra brightness that some phones store for HDR screens, and the resolution for printing if only Exif names it.
-- **Formats:** JPEG, PNG, WebP, GIF, TIFF, HEIC and AVIF. SVG, BMP and icon files stay as they are. Other images, such as PSD or raw photos, and broken ones are refused with 400, so nothing gets through unnoticed.
-- **Not covered:** videos, PDFs and other files that are not images. They are stored unchanged, also when they hold a place.
-- **Every way of uploading** is covered: forms, two steps, URLs, the Local API and copies of older documents. Browsers do not send files of such a collection straight to the storage provider, also not in segments, because then the provider would hold the original. A reference to a file at the provider is refused with 400. Keep large videos in a collection of their own.
-- **Photos from before** the setting was turned on stay as they are until someone uploads them again.
+Nothing is encoded again, so every pixel and every sound stays the same (`crates/files/src/metadata`).
+
+- **Photos:** JPEG, PNG, WebP, GIF, TIFF, HEIC and AVIF. Exif with GPS data, XMP, IPTC, comments, thumbnails, and everything behind the end of the picture go away, such as the video of a motion photo. The colour profile and how the photo is turned stay. The extra brightness that some phones store for HDR screens is lost, and the resolution for printing if only Exif names it.
+- **Videos:** MP4, MOV, M4V, 3GP, WebM and MKV. The place, dates, camera, titles and cover pictures go away, and in MP4 and MOV all tracks that are neither picture nor sound, because GoPros, drones and iPhones write the route into such tracks. So subtitles, chapters and timecodes in the file are lost. How the video is turned and the marks of 360° videos stay. The file keeps its size: zeros take the place of the removed data.
+- **Refused with 400,** so nothing gets through unnoticed: other formats of images and videos, such as PSD, raw photos, AVI and MPEG-TS, broken files, WebM and MKV with subtitles, and live recordings in pieces (fragmented MP4) with such an extra track.
+- **Not covered:** SVG, BMP and icon files, sound files, PDFs and all other files are stored unchanged, also when they hold a place. Some dash cams hide the place inside of the picture or sound data of a video. It stays there.
+- **Every way of uploading** is covered: forms, two steps, URLs, the Local API and copies of older documents. Browsers do not send files of such a collection straight to the storage provider, also not in segments, because then the provider would hold the original. A reference to a file at the provider is refused with 400. With `use_temp_files` in the settings for uploads, large videos wait on the disk instead of in memory, and a cleaned copy lies next to them until the upload has ended.
+- **Files from before** the setting was turned on stay as they are until someone uploads them again.
 - A `beforeOperation` hook still sees the file as it was sent. Transformers and later hooks see it without metadata.
 
 ## Work, in this order
