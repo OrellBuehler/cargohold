@@ -71,6 +71,8 @@ Check the code that looks for errors of the database. Payload 4 has the database
 
 Be careful when you repair such a check. On Postgres, a refused statement has already cancelled the whole transaction, with everything that the request wrote before. Payload can then still answer with success although all of that is lost. Cargohold answers with an error instead. So look for the value first, write it with `ON CONFLICT DO NOTHING`, or give the call no `req`, then it has a transaction of its own that can fail alone.
 
+A function that reads a file finds it in the folder of the Rust app, without the original's `src`. The report lists these files under "Files". Copy them.
+
 For an npm package that a hook uses, look for a Rust library or call the service over HTTP. Add no library that brings C code.
 
 To check a function against the original, wrap the original's config with the [recorder](../packages/recorder), use the app for a while, and let [`cargohold-replay`](../crates/replay) repeat what it saved.

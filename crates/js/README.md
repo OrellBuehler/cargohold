@@ -87,6 +87,14 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `await initTransaction(req)`, `await commitTransaction(req)` | `init_transaction(&mut req).await?`, `commit_transaction(&mut req).await?` |
 | `randomBytes(20).toString('hex')`, `createHash('sha256').update(a).digest('hex')` | `random_hex(20)`, `sha256_hex(a)`, also `hmac_sha256_hex(key, a)` |
 | `createHmac('sha512', key).update(a).digest('base64')`, `timingSafeEqual(Buffer.from(a), Buffer.from(b))` | `text_of(&hmac_sha512(key, a), "base64")`, `is_same_secret(a, b)` |
+| `const hash = createHash('sha256')`, `hash.update(a)`, `hash.digest('hex')` | `let mut hash = Hash::sha256()`, `hash.add(a)`, `text_of(&hash.digest(), "hex")` |
+| `BigInt(id) * 3n`, `key.toString(16)`, `BigInt.asUintN(64, key)` | `big_multiply(big_int(id)?, 3)?`, `big_text(key, 16)`, `as_uint_n(64, key)?`, all with an `i128` |
+| `Promise.race` of some work and a time limit, `AbortSignal.timeout(5000)`, `new AbortController()` | `within(500, work).await?`, which gives `None` when it was too late, `Fetch::new(url).timeout(5000)`, `Aborter::new()` |
+| `await readFile(file, 'utf8')`, `fs.existsSync(file)`, `path.resolve('data')` | `text_of(&fs::read_file(&file).await?, "utf8")`, `fs::exists_sync(&file)`, `resolved_path(["data".string()])?`, and `app_path("data")` for a fixed path |
+| `error.status = 404`, `value.constructor.name`, `error.constructor.name` | `error.set_part("status", 404)`, `value.constructor_name()`, `error.class_name()` |
+| `Object.values(groups)`, `Object.entries(groups)` in a loop that changes the groups | `values_mut(&mut groups)`, `entries_mut(&mut groups)` |
+| `let total = 0`, changed in a function that another one calls while it waits | `let total_lock: Common<Option<Value>> = Common::new(Some(json!(0)))`, `total_lock.lock()` |
+| `payload.db.commitTransaction(id)`, `req: { payload, transactionID: id }` | `commit_if_open(cms, id.as_ref()).await?`, `request_in(cms, id.as_ref())` |
 
 These methods work on every type that can stand for a JavaScript value: `Value`, `Document`, `User`, `Id`, texts, numbers, booleans, and `Option` or `Arc` of them.
 
@@ -130,6 +138,8 @@ They do not write names of time zones, shortened numbers such as `1.2M`, units, 
 - `sin`, `cos`, `exp`, `log` and their relatives can differ from Node in the last of 16 digits.
 - `iso_date` of a date that is not valid gives `undefined`. `toISOString` throws an error, and so does `valid_iso_date`, which the port tool writes in functions that can fail.
 - `date_fns::parse_iso` of a value that is not a text gives `NaN`. In JavaScript it throws an error.
+- An integer such as `5n` has 128 bits at most. One that is larger is a `RangeError`.
+- `fetch` reads the whole answer before it returns, so its time limit covers the body too. `within` lets the work go on after the time limit, as `Promise.race` does, but its result is lost.
 - `create_auth_token` stores the new session of the user it gets. Payload writes all fields of that user back, also those that were changed in the meantime.
 - A request is not shared like in JavaScript. `init_transaction` changes the `req` it gets, so pass that one on.
 - `revalidatePath` and `revalidateTag` belong to the cache of Next.js, which is not part of the server any more. `revalidate_path` and `revalidate_tag` tell the website with a request to `REVALIDATE_URL`, [as the port tool's README describes](../port/README.md#a-website-with-nextjs).
