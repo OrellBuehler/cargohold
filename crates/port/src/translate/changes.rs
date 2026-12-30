@@ -19,6 +19,7 @@ use serde_json::Value;
 use super::{
     CONSTANT, Capture, Kind, Local, OUTER_JOB, Part, Result, Stop, Term, Translator,
     callbacks::{FAILS_IN_CALLBACK, only_expressions},
+    copies::KEPT,
     maybe::{self, optional},
     mentions,
     operations::{changeable, owner},
@@ -375,7 +376,15 @@ impl<'a> Translator<'_, 'a> {
             Expression::CallExpression(_) | Expression::ChainExpression(_) => match part(value) {
                 Some(Part::Call(call)) => match part(&call.callee) {
                     Some(Part::Static(callee)) => {
-                        COPYING_METHODS.contains(&callee.property.name.as_str())
+                        let is_given_new = |at: usize| {
+                            let given = call.arguments.get(at).and_then(Argument::as_expression);
+                            given.is_some_and(|own| self.is_new(own))
+                        };
+                        match callee.property.name.as_str() {
+                            "assign" => self.is_global(&callee.object) && is_given_new(0),
+                            "reduce" | "reduceRight" => is_given_new(1),
+                            method => COPYING_METHODS.contains(&method),
+                        }
                     }
                     _ => {
                         self.snippet(&call.callee) == "`structuredClone`" || self.returns_new(call)
@@ -520,13 +529,6 @@ impl<'a> Translator<'_, 'a> {
             self.locals.insert(symbol, Local::Term(term));
             return Ok(());
         }
-        if let Some(init) = init
-            && let Some(list) = self.items_shared_with(init)
-            && !self.changes_from(symbol, true, 0).is_empty()
-            && !self.is_only_copy(list, init.span().end, (0, false))
-        {
-            return stop("changes a value that is also kept elsewhere");
-        }
         let changes = self.changes_of(symbol);
         if let Some(init) = init
             && is_reassigned
@@ -557,9 +559,12 @@ impl<'a> Translator<'_, 'a> {
                 self.aliases.insert(symbol, target);
                 return Ok(());
             }
-            let is_own = self.is_only_copy(init, init.span().end, (0, false));
-            if is_reassigned || !is_own && !self.is_stored_back(symbol, init) {
-                return stop("changes a value that is also kept elsewhere");
+            if is_reassigned {
+                self.check_replaced(symbol, init)?;
+            } else if !self.is_only_copy(init, init.span().end, (0, false))
+                && !self.is_stored_back(symbol, init)
+            {
+                return stop(KEPT);
             }
             term.is_place = false;
         }
@@ -582,7 +587,7 @@ impl<'a> Translator<'_, 'a> {
                 Kind::Constant => format!("Some({})", constant_value(&term.constant)),
                 _ => self.json_option(&term, true)?,
             };
-            lines.push(format!("let {name}: Option<Value> = {code};"));
+            lines.push(format!("let {name}: Option<Value> = {};", bare(&code)));
             self.variables.insert(name.clone());
             if is_reassigned {
                 self.reassigned.insert(name.clone());

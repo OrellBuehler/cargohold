@@ -201,7 +201,15 @@ Other requests wait while a function holds a value of the whole app. In JavaScri
 
 A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that changes nothing becomes `Ok(None)`.
 
-Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package without a counterpart, or that waits in the middle of a statement that uses a value kept in memory. The report says for each one what stopped it.
+Rust copies a value where JavaScript shares it. So a function stays a stub when the copy and the original would differ. The report calls it:
+
+- "changes a value that is also kept elsewhere": `const own = { ...data }`, then `own.meta.size = 1`, and `data.meta` is read later. The same goes for an item of `new Map(items.map((item) => [item.id, item]))`, a list after `filter`, and a helper that gives back a part of what it got.
+- "reads `best` after it changed": `let best = items[0]`, then a loop that sets `sum` on every item, and `best.sum` is read later.
+- "compares two copies of an object": `const last = items.at(-1)`, then `item === last`. `item.id === last.id` is converted.
+
+A variable that is put back is fine: `let list = data.list ?? []`, `list = list.filter(…)`, `list.push(…)`, `data.list = list`.
+
+A function that calls a package without a counterpart, or that waits in the middle of a statement that uses a value kept in memory, stays a stub too.
 
 These stay by hand too:
 

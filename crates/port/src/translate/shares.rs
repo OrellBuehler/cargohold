@@ -10,15 +10,15 @@ use oxc::{
     span::GetSpan,
 };
 
-use super::{Part, Result, Translator, part, stop};
+use super::{Part, Result, Translator, copies::KEPT, part, stop};
 use crate::json;
 
 const ITEM_METHODS: &[&str] = &["at", "find", "findLast", "get", "pop", "shift"];
 const VISITING_METHODS: &[&str] = &["every", "filter", "flatMap", "forEach", "map", "some"];
 const MAX_STEPS: usize = 6;
 
-#[derive(Clone, Debug, PartialEq)]
-enum Step {
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub enum Step {
     Any,
     Key(String),
 }
@@ -29,11 +29,11 @@ struct Kept {
     name: SymbolId,
 }
 
-fn step(key: Option<String>) -> Step {
+pub fn step(key: Option<String>) -> Step {
     key.map_or(Step::Any, Step::Key)
 }
 
-fn literal_key(key: &Expression<'_>) -> Option<String> {
+pub fn literal_key(key: &Expression<'_>) -> Option<String> {
     match key.get_inner_expression() {
         Expression::StringLiteral(key) => Some(key.value.as_str()?.into()),
         Expression::NumericLiteral(key) => Some(key.value.to_string()),
@@ -89,7 +89,7 @@ impl<'a> Translator<'_, 'a> {
                         }))
         });
         match is_shared {
-            true => stop("changes a value that is also kept elsewhere"),
+            true => stop(KEPT),
             false => Ok(()),
         }
     }

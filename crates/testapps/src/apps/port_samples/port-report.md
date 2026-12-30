@@ -5,14 +5,14 @@ Written by `cargohold-port`, do not edit.
 | | Converted |
 | --- | --- |
 | Apps | 1 |
-| Collections | 28 |
+| Collections | 29 |
 | Globals | 0 |
 | Blocks | 0 |
 | Fields | 0 |
 | Endpoints | 0 |
-| Functions | 395 of 395 |
+| Functions | 425 of 425 |
 | Others that are written by hand | 0 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 340 of 340 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 370 of 370 |
 
 ## Left to do
 

@@ -3,7 +3,7 @@ use oxc::{
         AstKind,
         ast::{
             ArrayExpressionElement, AssignmentOperator, AssignmentTarget, BindingPattern,
-            Expression, ObjectPropertyKind,
+            Expression, LogicalOperator, ObjectPropertyKind,
         },
     },
     semantic::{NodeId, SymbolId},
@@ -34,7 +34,14 @@ impl<'a> Translator<'_, 'a> {
         let mut node = node;
         loop {
             let parent = nodes.parent_id(node);
+            let inner = nodes.kind(node).span();
             match nodes.kind(parent) {
+                AstKind::ConditionalExpression(own) if own.test.span() == inner => return None,
+                AstKind::LogicalExpression(own)
+                    if own.operator == LogicalOperator::And && own.left.span() == inner =>
+                {
+                    return None;
+                }
                 AstKind::ObjectProperty(_)
                 | AstKind::ObjectExpression(_)
                 | AstKind::ArrayExpression(_)
@@ -56,6 +63,11 @@ impl<'a> Translator<'_, 'a> {
                 _ => return None,
             }
         }
+    }
+
+    pub fn is_moved(&self, symbol: SymbolId) -> bool {
+        let mut moved = self.moved.values().flatten();
+        moved.any(|own| own.symbol == symbol)
     }
 
     pub fn moves(&mut self, symbol: SymbolId, changes: &[u32]) -> bool {

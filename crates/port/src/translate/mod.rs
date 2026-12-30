@@ -8,12 +8,14 @@ mod classes;
 mod closures;
 mod collections;
 mod conditions;
+mod copies;
 mod dates;
 mod definitions;
 mod errors;
 mod files;
 mod functions;
 mod hashes;
+mod identity;
 mod intl;
 mod latest;
 mod limits;
@@ -84,6 +86,7 @@ use crate::{
 };
 pub use calls::VALIDATORS;
 use changes::Target;
+pub use copies::Losses;
 use dates::is_fixed_date;
 pub use definitions::Definitions;
 use definitions::Functions;
@@ -1414,8 +1417,10 @@ impl<'t, 'a> Translator<'t, 'a> {
                 let symbol = identifier.symbol_id();
                 let scoping = self.project.files[self.file].semantic.scoping();
                 let local = match term {
-                    Ok(term) if scoping.symbol_is_mutated(symbol) => {
-                        match self.own_variable(identifier.name.as_str(), &term) {
+                    Ok(term) if scoping.symbol_is_mutated(symbol) || self.is_fresh_part(symbol) => {
+                        let checked = self.check_bound(symbol);
+                        let name = identifier.name.as_str();
+                        match checked.and_then(|()| self.own_variable(name, &term)) {
                             Ok(term) => Local::Term(term),
                             Err(stop) => Local::Unavailable(stop.reason()),
                         }

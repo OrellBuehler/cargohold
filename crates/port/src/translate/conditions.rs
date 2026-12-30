@@ -542,6 +542,7 @@ impl<'a> Translator<'_, 'a> {
         if let Some(condition) = self.class_test(left, right)? {
             return Ok(condition);
         }
+        self.check_identity(left, right)?;
         let left = self.value(left)?;
         let right = self.value(right)?;
         let is_empty = |term: &Term| {

@@ -14,6 +14,7 @@ use super::{
     changes::{Target, is_storing_in},
     collections::has_pairs,
     conditions::Condition,
+    copies::KEPT,
     ends, is_whole, mentions,
     operations::{DOCS, RESULT, TOTAL, changeable},
     outputs::Output,
@@ -38,7 +39,9 @@ const UNUSUAL_COUNT: &str = "counts in an unusual way";
 pub const CONTINUE_EACH: &str = "continue '\0;";
 const CHANGES: &[&str] = &[
     "append",
+    "as_mut",
     "assign",
+    "place_at",
     "rearrange",
     "shift_remove",
     "splice",
@@ -647,9 +650,7 @@ impl<'a> Translator<'_, 'a> {
         if !all.is_place {
             let end = list.span().end;
             return match self.items_shared_with(list) {
-                Some(own) if !self.is_only_copy(own, end, (0, false)) => {
-                    stop("changes a value that is also kept elsewhere")
-                }
+                Some(own) if !self.is_only_copy(own, end, (0, false)) => stop(KEPT),
                 _ => Ok(None),
             };
         }
