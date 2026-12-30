@@ -12,6 +12,7 @@ use super::{
     definitions::digest,
     fmt,
     intl::intl_name,
+    lost::NOTHING,
     part,
     responses::Answers,
     statements::branch,
@@ -37,20 +38,6 @@ fn is_optional(callee: &Expression<'_>) -> bool {
         Some(Part::Static(member)) => member.optional || is_optional(&member.object),
         _ => false,
     }
-}
-
-fn happens_once(term: &Term) -> bool {
-    const STEPS: [&str; 7] = [
-        ".parse(",
-        ".safe_parse(",
-        "Document::new()",
-        "random",
-        ".splice",
-        ".take_first(",
-        ".take_last(",
-    ];
-    !term.is_place
-        && (super::waits(&term.code) || STEPS.iter().any(|step| term.code.contains(step)))
 }
 
 impl<'t, 'a> Translator<'t, 'a> {
@@ -768,7 +755,7 @@ impl<'a> Translator<'_, 'a> {
             (Some(body), _) if inner.is_boolean(body) => {
                 inner.condition(body).map(Inlined::Condition)
             }
-            (Some(body), _) => inner.value(body).map(Inlined::Value),
+            (Some(body), _) => inner.any_value(body).map(Inlined::Value),
             (None, Body::Statements(statements)) => match inner.guarded(statements)? {
                 Some(condition) => Ok(Inlined::Condition(condition)),
                 None => return Ok(None),
@@ -979,7 +966,12 @@ impl<'a> Translator<'_, 'a> {
             code = inner.body(source.body, output);
         }
         let code = code.map_err(|stop| self.inside_of(call, stop))?;
-        let code = inner.with_first(code);
+        let mut code = inner.with_first(code);
+        if (output, source.gives()) == (Output::FieldValue, Output::Unit)
+            && let Some(start) = code.rfind("None")
+        {
+            code.replace_range(start..start + 4, NOTHING);
+        }
         let answers = std::mem::take(&mut inner.answers);
         self.absorb(inner);
         let kind = match (output, answers.key.is_some(), answers.is_whole) {
@@ -1051,6 +1043,7 @@ impl<'a> Translator<'_, 'a> {
             Some(_) => return unknown(),
             None => self.helper_at(&call.callee)?,
         };
+        self.uses_all(call, &source)?;
         if let Some(rest) = &source.parameters.rest {
             let start = source.parameters.items.len().min(call.arguments.len());
             let mut lists = Vec::new();
@@ -1082,7 +1075,7 @@ impl<'a> Translator<'_, 'a> {
                 && let Some(Expression::ObjectExpression(object)) =
                     argument.map(Expression::get_inner_expression)
                 && self.literal(object.span).is_none()
-                && self.bind_properties(&mut inner, pattern, object)
+                && self.bind_properties(&mut inner, pattern, object)?
             {
                 continue;
             }
@@ -1104,7 +1097,11 @@ impl<'a> Translator<'_, 'a> {
                 }
                 None => term,
             };
-            let term = inner.once(&parameter.pattern, term);
+            let term = match argument {
+                Some(argument) => self.unless_lost((&inner, &parameter.pattern), argument, term)?,
+                None => term,
+            };
+            let term = term.and_then(|term| inner.once(&parameter.pattern, term));
             inner.bind(&parameter.pattern, term);
             if let (Some(argument), BindingPattern::BindingIdentifier(name)) =
                 (argument, &parameter.pattern)
@@ -1115,25 +1112,6 @@ impl<'a> Translator<'_, 'a> {
             }
         }
         Ok((inner, source))
-    }
-
-    fn once(&mut self, pattern: &BindingPattern<'a>, term: Result<Term>) -> Result<Term> {
-        let is_used_once = match pattern {
-            BindingPattern::BindingIdentifier(name) => {
-                let semantic = &self.project.files[self.file].semantic;
-                semantic.symbol_references(name.symbol_id()).count() < 2
-            }
-            _ => false,
-        };
-        match term {
-            Ok(term) if !is_used_once && happens_once(&term) => {
-                let mut first = std::mem::take(&mut self.first);
-                let term = self.declare(pattern, Ok(term), &mut first);
-                self.first = first;
-                term
-            }
-            term => term,
-        }
     }
 
     pub fn with_first(&self, code: String) -> String {
@@ -1148,9 +1126,9 @@ impl<'a> Translator<'_, 'a> {
         inner: &mut Self,
         pattern: &ObjectPattern<'a>,
         object: &ObjectExpression<'a>,
-    ) -> bool {
+    ) -> Result<bool> {
         let Ok(properties) = self.properties(object) else {
-            return false;
+            return Ok(false);
         };
         let has_spread = |property: &Property| matches!(property, Property::Spread(_));
         let is_known = |property: &BindingProperty| json::key(&property.key).is_some();
@@ -1158,7 +1136,7 @@ impl<'a> Translator<'_, 'a> {
             || properties.iter().any(has_spread)
             || !pattern.properties.iter().all(is_known)
         {
-            return false;
+            return Ok(false);
         }
         for property in &pattern.properties {
             let key = json::key(&property.key);
@@ -1175,13 +1153,16 @@ impl<'a> Translator<'_, 'a> {
                 continue;
             }
             let term = match value {
-                Some(value) => self.value(value),
+                Some(value) => {
+                    let term = self.value(value);
+                    self.unless_lost((inner, &property.value), value, term)?
+                }
                 None => Ok(Term::undefined()),
             };
-            let term = inner.once(&property.value, term);
+            let term = term.and_then(|term| inner.once(&property.value, term));
             inner.bind(&property.value, term);
         }
-        true
+        Ok(true)
     }
 }
 

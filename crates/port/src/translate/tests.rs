@@ -2871,3 +2871,62 @@ fn the_context_of_a_request_is_read_by_computed_names() {
          args.req.context.assign_at(&[\"seen\", &key], true);\nNone"
     );
 }
+#[test]
+fn calls_stay_when_nothing_uses_their_result() {
+    let answer = |line: &str| {
+        port(
+            &ENDPOINT,
+            &format!(
+                "import {{ track }} from 'somewhere'
+                const save = async (req) => {{
+                    await req.payload.create({{ collection: 'posts', data: {{}}, req }})
+                }}
+                const make = async (req) => {{
+                    const made = await req.payload.create({{ collection: 'posts', data: {{}}, req }})
+                    return made.title
+                }}
+                const greet = (_name) => {{ console.log('hello') }}
+                const card = ({{ a, b }}) => {{
+                    if (!a) return b
+                    return {{ a, b }}
+                }}
+                const rule = async (req) => {{
+                    {line}
+                    return Response.json({{ ok: true }})
+                }}"
+            ),
+        )
+    };
+    for line in [
+        "const saved = await save(req)",
+        "const made = await make(req)",
+        "const { made } = await make(req)",
+        "const [one] = await Promise.all([1, make(req)])",
+        "const [one, two] = await Promise.all([1, save(req)])",
+        "const both = { a: await save(req) }",
+        "const saved = (await save(req)) ?? 1",
+        "const made = await make(req), other = made.title",
+        "greet(await make(req))",
+        "return Response.json(card(await make(req)))",
+        "return Response.json({ saved: await save(req) })",
+    ] {
+        let (_, body) = answer(line).unwrap();
+        let (_, last) = body.rsplit_once("\n}\n").unwrap();
+        let calls = last.matches("make(&req)").count() + last.matches("save(&req)").count();
+        assert_eq!(calls, 1, "{line}\n{last}");
+    }
+    for line in [
+        "const a = track(req)",
+        "const a = await track(req)",
+        "const a = await track(req), b = a.b, c = { b }",
+        "const [a, b] = [1, track(req)]",
+        "const [a] = await Promise.all([1, track(req)])",
+        "const a = req.query.a.map((x) => track(x))",
+        "const a = new Track(req)",
+        "greet(track(req))",
+        "return Response.json(card({ a: 1, b: 2, c: track(req) }))",
+        "try { const a = await track(req) } catch {}",
+    ] {
+        assert!(answer(line).is_err(), "{line}");
+    }
+}

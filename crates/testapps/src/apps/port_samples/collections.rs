@@ -405,4 +405,5 @@ fn waiting() -> Collection {
         .before_change(waiting::waiting_before_change_9)
         .before_change(waiting::waiting_before_change_10)
         .before_change(waiting::waiting_before_change_11)
+        .before_change(waiting::waiting_before_change_12)
 }
