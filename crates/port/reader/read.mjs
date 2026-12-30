@@ -2,15 +2,17 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import module from 'node:module'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { types } from 'node:util'
+import { parseEnv, types } from 'node:util'
 
 const { entries, files, root } = JSON.parse(readFileSync(process.argv[2], 'utf8'))
 
 const mode = process.env.NODE_ENV || 'development'
+const variables = []
 for (const name of [`.env.${mode}.local`, '.env.local', `.env.${mode}`, '.env']) {
   const file = join(root, name)
   if (existsSync(file)) {
     process.loadEnvFile(file)
+    variables.push(...Object.keys(parseEnv(readFileSync(file, 'utf8'))))
   }
 }
 const environment = Object.entries(process.env)
@@ -980,6 +982,7 @@ const graph = {
   nodes,
   schemas: inline,
   used,
+  variables,
 }
 
 writeFileSync(process.argv[3], JSON.stringify(graph))

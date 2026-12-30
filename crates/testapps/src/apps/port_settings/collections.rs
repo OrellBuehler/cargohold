@@ -1,9 +1,10 @@
 use std::env;
 
 use cargohold::{
-    Auth, AuthCookies, Collection, CollectionAdmin, CollectionVersions, Drafts, SameSite, UrlArgs,
+    Auth, AuthCookies, Collection, CollectionAdmin, CollectionVersions, Drafts, FieldAdmin,
+    SameSite, UrlArgs,
     js::{Js, Prop, When, node_env},
-    number, text, textarea,
+    number, select, text, textarea,
 };
 
 pub fn users() -> Collection {
@@ -40,27 +41,39 @@ pub fn users() -> Collection {
 
 pub fn posts() -> Collection {
     Collection::new("posts")
-        .admin(CollectionAdmin::new().use_as_title("title").when(
-            env::var("PREVIEW_SECRET").ok().is_truthy(),
-            |options| {
-                options.preview(|args: UrlArgs| {
-                    Some(format!(
-                        "{}/preview/{}",
-                        env::var("SERVER_URL")
-                            .ok()
-                            .truthy_or("http://localhost:3000")
-                            .to_text(),
-                        args.data.prop("slug").to_text()
-                    ))
-                })
-            },
-        ))
+        .admin(
+            CollectionAdmin::new()
+                .description("News of the Corner shop")
+                .use_as_title("title")
+                .when(env::var("PREVIEW_SECRET").ok().is_truthy(), |options| {
+                    options.preview(|args: UrlArgs| {
+                        Some(format!(
+                            "{}/preview/{}",
+                            env::var("SERVER_URL")
+                                .ok()
+                                .truthy_or("http://localhost:3000")
+                                .to_text(),
+                            args.data.prop("slug").to_text()
+                        ))
+                    })
+                }),
+        )
         .field(
             text("title").when_some(env::var("DEFAULT_TITLE").ok(), |options, value| {
                 options.default_value(value)
             }),
         )
-        .field(text("slug"))
+        .field(
+            text("slug")
+                .admin(FieldAdmin::new().description("Part of the address of the Corner shop.")),
+        )
+        .field(
+            select(
+                "place",
+                [("page", "Page of the Corner shop"), ("letter", "Letter")],
+            )
+            .admin(FieldAdmin::new().description("Where the Corner shop shows it.")),
+        )
         .when(env::var("WITH_PRICES").ok().is_truthy(), |options| {
             options.field(number("price"))
         })

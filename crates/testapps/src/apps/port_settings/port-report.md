@@ -8,7 +8,7 @@ Written by `cargohold-port`, do not edit.
 | Collections | 5 |
 | Globals | 1 |
 | Blocks | 0 |
-| Fields | 9 |
+| Fields | 10 |
 | Endpoints | 0 |
 | Functions | 1 of 1 |
 | Others that are written by hand | 0 |

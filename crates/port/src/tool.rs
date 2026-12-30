@@ -76,6 +76,7 @@ pub fn port(port: &Port) -> Result<Ported> {
         false => root.clone(),
     };
     let mut graph = Graph::read(&root, &configs, files, &start)?;
+    graph.find_written(&project.texts());
     crate::literals::add(&mut graph, &project);
     for config in &graph.configs {
         if let Some(error) = &config.error {
