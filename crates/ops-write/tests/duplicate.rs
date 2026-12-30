@@ -134,6 +134,50 @@ fn a_copy_starts_from_the_newest_draft() {
 }
 
 #[test]
+fn a_copy_stays_published_in_other_locales() {
+    run(async {
+        let drafts = || CollectionVersions::new().drafts(Drafts::new());
+        let posts = Collection::new("posts").field(text("title").localized());
+        let pages = Collection::new("pages").field(text("title"));
+        let locales = ["en", "de"].map(Into::into).to_vec();
+        let config = Config::new("secret", Memory)
+            .localization(Localization::new(locales, "en"))
+            .collection(posts.versions(drafts()))
+            .collection(pages.versions(drafts()));
+        let cms = start(config).await.unwrap();
+        for (collection, published, copied) in [
+            (
+                "posts",
+                json!({ "en": "published", "de": "published" }),
+                json!({ "en": "published", "de": "draft" }),
+            ),
+            ("pages", json!("published"), json!("draft")),
+        ] {
+            let data = document! { "title": "a", "_status": "published" };
+            create(&cms, collection, data.clone()).await;
+            let args = UpdateById::new(collection, 1, data)
+                .override_access(true)
+                .locale(Locale::Code("de".into()));
+            cms.update_by_id(args).await.unwrap();
+            let args = || Duplicate::new(collection, 1).override_access(true);
+            let copy = cms.duplicate(args()).await.unwrap();
+            assert_eq!(copy["_status"], "published");
+            let args = args().draft(true).locale(Locale::Code("de".into()));
+            let copy = cms.duplicate(args).await.unwrap();
+            assert_eq!(copy["_status"], "draft");
+            for (id, status) in [(1, &published), (2, &published), (3, &copied)] {
+                let args = cargohold::db::FindOne {
+                    filter: field("id").equals(id),
+                    ..cargohold::db::FindOne::new(collection)
+                };
+                let doc = cms.db.find_one(&Default::default(), args).await;
+                assert_eq!(doc.unwrap().unwrap()["_status"], *status);
+            }
+        }
+    });
+}
+
+#[test]
 fn a_copy_can_take_some_locales() {
     run(async {
         let posts = Collection::new("posts")
