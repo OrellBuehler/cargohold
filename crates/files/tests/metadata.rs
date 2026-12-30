@@ -289,7 +289,8 @@ fn heic(kinds: [&[u8; 4]; 3], picture: &[u8]) -> Vec<u8> {
     };
     let first = head.len() + meta(0).len() + 8;
     let id = part(b"uuid", &[&[7; 16], SECRET]);
-    [head, meta(first), part(b"mdat", &contents), id].concat()
+    let motion = part(b"mpvd", &[SECRET]);
+    [head, meta(first), part(b"mdat", &contents), id, motion].concat()
 }
 
 #[tokio::test]
@@ -351,10 +352,17 @@ async fn photos_of_phones_keep_their_picture() {
     let doc = media.create("clean", file("b.heif", "application/octet-stream", data));
     assert!(!is_secret_in(&media.read("clean", &doc.await.unwrap())));
 
-    let data = heic([b"hvc1", b"Exif", b"new!"], picture);
-    let refused = media.create("clean", file("c.heic", "image/heic", data));
-    let refused = refused.await.unwrap_err();
-    assert_eq!(refused.status, StatusCode::BAD_REQUEST);
+    let unknown = heic([b"hvc1", b"Exif", b"new!"], picture);
+    let small = [
+        part(b"ftyp", &[b"mif3\0\0\0\0heic"]),
+        part(b"mini", &[SECRET]),
+    ]
+    .concat();
+    for data in [unknown, small] {
+        let refused = media.create("clean", file("c.heic", "image/heic", data));
+        let refused = refused.await.unwrap_err();
+        assert_eq!(refused.status, StatusCode::BAD_REQUEST);
+    }
 }
 
 #[tokio::test]

@@ -171,13 +171,18 @@ fn clean_tracks(
 
 pub fn clean(data: &[u8]) -> Option<Vec<u8>> {
     let mut output = data.to_vec();
+    let mut has_picture = false;
     for part in parts(data, 0..data.len())? {
         match part.kind {
             b"meta" => clean_items(data, &mut output, part.body)?,
             b"moov" => clean_tracks(data, &mut output, part.body, &[b"trak", b"mdia"])?,
-            b"uuid" => erase(&mut output, &part),
-            _ => {}
+            b"ftyp" | b"mdat" => continue,
+            _ => {
+                erase(&mut output, &part);
+                continue;
+            }
         }
+        has_picture = true;
     }
-    Some(output)
+    has_picture.then_some(output)
 }
