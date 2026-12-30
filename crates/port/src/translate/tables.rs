@@ -30,7 +30,13 @@ const OBJECT_KEYS: &[&str] = &[
     "valueOf",
 ];
 
-impl<'a> Translator<'_, 'a> {
+pub struct Called<'t, 'a> {
+    pub file: FileId,
+    pub source: Source<'a>,
+    pub environment: Option<&'t [(String, Value)]>,
+}
+
+impl<'t, 'a> Translator<'t, 'a> {
     pub fn graph_value(&self, expression: &Expression<'a>) -> Option<Value> {
         if let Some((span, value)) = &self.chosen
             && *span == expression.span()
@@ -114,33 +120,42 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    pub fn helper_at(&mut self, callee: &Expression<'a>) -> Result<(Self, Source<'a>)> {
-        let unknown = || stop(format!("calls {}", self.snippet(callee)));
-        let Some(index) = self.node_called(callee) else {
-            return unknown();
-        };
+    pub fn site_called(&self, callee: &Expression<'a>) -> Option<Called<'t, 'a>> {
+        let index = self.node_called(callee)?;
         let node = &self.graph.nodes[index];
         let (Some(site), NodeKind::Function { environment, .. }) = (node.site, &node.kind) else {
-            return unknown();
+            return None;
         };
-        let Some(source) = source(self.project, site) else {
-            return unknown();
-        };
-        if self.depth >= MAX_DEPTH {
-            return unknown();
-        }
+        let source = source(self.project, site)?;
         let file = self.project.sites[site].file;
-        let mut inner = match self.graph.captured.get(&index) {
-            None => self.outside(file, environment),
-            Some(captured)
-                if file == self.file
-                    && captured
-                        .iter()
-                        .all(|symbol| self.locals.contains_key(symbol)) =>
-            {
-                self.nested()
-            }
-            Some(_) => return unknown(),
+        let captured = self.graph.captured.get(&index);
+        let can_reach = captured.is_none_or(|captured| {
+            let is_known = |symbol| self.locals.contains_key(symbol);
+            file == self.file && captured.iter().all(is_known)
+        });
+        can_reach.then(|| Called {
+            file,
+            source,
+            environment: captured.is_none().then_some(environment.as_slice()),
+        })
+    }
+
+    pub fn helper_at(&mut self, callee: &Expression<'a>) -> Result<(Self, Source<'a>)> {
+        let calls = format!("calls {}", self.snippet(callee));
+        let Some(called) = self.site_called(callee) else {
+            return stop(calls);
+        };
+        let source = called.source;
+        if self.depth >= MAX_DEPTH {
+            let key = (called.file, source.span.start);
+            return stop(match self.mode.inlined.get(&key) {
+                Some(reason) => reason.clone().through(calls),
+                None => calls.into(),
+            });
+        }
+        let mut inner = match called.environment {
+            Some(environment) => self.outside(called.file, environment),
+            None => self.nested(),
         };
         inner.owner = match part(callee) {
             Some(Part::Static(member)) => self.graph_value(&member.object),

@@ -9,7 +9,7 @@ use oxc::{
 use serde_json::Value;
 
 use super::{
-    COLLECTION_IN, HELPER, INFINITY, Kind, Part, Result, Term, Translator,
+    COLLECTION_IN, HELPER, INFINITY, Kind, MAX_WORK, Part, Result, TOO_MUCH_WORK, Term, Translator,
     changes::is_field_data,
     conditions::Condition,
     intl::intl_name,
@@ -65,11 +65,25 @@ pub fn is_only_for_need(code: &str) -> bool {
 
 impl<'a> Translator<'_, 'a> {
     pub fn value(&mut self, expression: &Expression<'a>) -> Result<Term> {
+        let work = &self.project.work;
+        work.set(work.get() + 1);
+        if work.get() > MAX_WORK {
+            return stop(TOO_MUCH_WORK);
+        }
         if self.is_gap(expression) {
             return Ok(Term::new("unknown", Kind::Json));
         }
+        let place = (self.file, expression.span(), self.state_now());
+        let known = self.tried.get(&place).filter(|_| self.chosen.is_none());
+        if let Some(known) = known.filter(|own| self.tries > 0 || own.is_err()) {
+            return known.clone();
+        }
         let value = self.value_of(expression);
-        value.map_err(|stop| self.placed(stop, expression))
+        let value = value.map_err(|stop| self.placed(stop, expression));
+        if self.chosen.is_none() && (self.tries > 0 || value.is_err()) {
+            self.tried.insert(place, value.clone());
+        }
+        value
     }
 
     fn value_of(&mut self, expression: &Expression<'a>) -> Result<Term> {

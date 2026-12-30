@@ -2688,6 +2688,93 @@ fn every_blocker_of_a_function_is_named() {
     );
 }
 
+fn levels(level: impl Fn(usize, usize) -> String) -> String {
+    (1..=25).map(|at| level(at, at - 1) + "\n").collect()
+}
+
+#[test]
+fn helpers_that_call_each_other_take_few_steps() {
+    let steps = levels(|at, next| {
+        format!(
+            "const step{at} = (x) => {{ const y = step{next}(x.next); return {{ y, at: {at} }} }}"
+        )
+    });
+    let checks = levels(|at, next| {
+        format!(
+            "const check{at} = (x) => {{
+                if (!x) throw new Error('level {at}')
+                const own = check{next}(x.next)
+                if (!own.at) return check{next}(x.other)
+                return {{ own, at: {at} }}
+            }}"
+        )
+    });
+    let wraps = levels(|at, next| {
+        format!(
+            "const wrap{at} = (x) => {{ const y = wrap{next}(x); return [y, wrap{next}(x.b)] }}"
+        )
+    });
+    let wraps = format!(
+        "const fill = (x) => x.items.map((item) => fillOne(item))
+        const fillOne = (x) => {{ if (x.items) return fill(x); return wrap25(x) }}
+        const wrap0 = (x) => {{ if (x.a) return fill(x.a); return track(x) }}
+        {wraps}"
+    );
+    let nested = |level: fn(usize, String) -> String| {
+        (1..=25).fold("track(data)".to_string(), |all, at| level(at, all))
+    };
+    let texts = nested(|at, all| format!("String({all}).replace('{at}', '').trim()"));
+    let functions = nested(|at, all| {
+        format!("apply(data, (x{at}) => {{ const y{at} = {all}; return y{at} }})")
+    });
+    for (helpers, value) in [
+        (
+            format!("const step0 = (x) => track(x)\n{steps}"),
+            "step25(data)",
+        ),
+        (
+            format!("const check0 = (x) => track(x)\n{checks}"),
+            "check25(data)",
+        ),
+        (wraps, "fill(data)"),
+        (String::new(), &texts),
+        (
+            "const apply = (x, own) => { const y = own(x); return { y } }".into(),
+            &functions,
+        ),
+    ] {
+        let source = format!(
+            "{helpers}
+            const rule = async (req) => {{
+                const data = await req.json()
+                return Response.json({{ value: {value} }})
+            }}"
+        );
+        let thread = std::thread::Builder::new().stack_size(64 << 20);
+        let work = thread.spawn(move || reasons(&ENDPOINT, &source)).unwrap();
+        let given = work.join().unwrap();
+        assert_eq!(given.len(), 1, "{given:?}");
+        assert!(given[0].ends_with("calls `track`"), "{given:?}");
+    }
+}
+
+#[test]
+fn functions_that_take_too_many_steps_stay_by_hand() {
+    let values: String = (0..90)
+        .map(|at| {
+            format!("a{at}: [track{at}(req.query.a), req.query.b + req.query.c + req.query.d], ")
+        })
+        .collect();
+    let given = reasons(
+        &ENDPOINT,
+        &format!("const rule = async (req) => Response.json({{ {values} }})"),
+    );
+    assert_eq!(given[..2], ["calls `track0`", "calls `track1`"]);
+    assert!(given.len() < 90);
+    let last = "takes too many steps to convert, so reasons can be missing";
+    assert_eq!(given.last().unwrap(), last);
+}
+
 #[test]
 fn hooks_before_an_operation_change_its_arguments() {
     let body =

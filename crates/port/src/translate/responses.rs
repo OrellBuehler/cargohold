@@ -22,7 +22,7 @@ use super::{
 };
 use crate::rust::quote;
 
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq)]
 pub struct Answers {
     pub key: Option<String>,
     pub has_values: bool,

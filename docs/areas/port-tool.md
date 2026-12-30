@@ -65,6 +65,7 @@ The migrations of Payload's templates and test suites are converted too, and eve
 - A function that is not converted answers 501 and names its original, so a test that needs it fails with a clear reason. The original stands above it as a comment.
 - A function is converted as a whole or not at all, so nobody has to look for a gap inside of one.
 - The report lists every reason why a function was not converted. After the first one the tool goes on with a value of which it knows nothing, and says nothing about what depends on that value. So each reason counts, but one can hide another.
+- What the tool found out about a function of the app is kept and used again wherever that function is called in the same way. A function that failed four times for the same reason is not tried again. The steps for one function are counted, not timed, so the result is the same on every machine.
 - SQL of the app stays text with parameters, and is not checked. An error of the database looks like the one that Drizzle throws, with the database's own error in `cause`, because apps read `cause.code`.
 - `Promise.all` runs its calls one after the other. Rust would need every one of them to own its data, and calls in one transaction wait for each other anyway.
 - A hook that changes `data` and returns nothing returns the changed document in Rust, because Payload goes on with the object that the hook changed.

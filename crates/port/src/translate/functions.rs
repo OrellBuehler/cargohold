@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use oxc::{
     ast::{
         AstKind,
@@ -7,10 +9,11 @@ use oxc::{
 };
 
 use super::{
-    Body, Kind, Local, Mode, Output, Reason, Result, Source, Stop, Term, Translation, Translator,
-    attempts,
-    calls::single,
+    Body, Kind, LOOP, Local, Mode, Output, Reason, Result, Source, Stop, Term, Translation,
+    Translator, attempts,
+    calls::{MAX_DEPTH, single},
     closures::Work,
+    definitions::digest,
     is_whole, locks,
     locks::Access,
     maybe::{LINK_OUTPUTS, SQL_OUTPUTS},
@@ -31,7 +34,7 @@ const MAX_ATTEMPTS: usize = 4;
 const MIN_LINES: usize = 4;
 pub const HELPER: &str = "helper_of_the_app_";
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub struct Function {
     pub name: String,
     pub is_shared: bool,
@@ -119,7 +122,7 @@ pub struct Helper {
     pub is_async: bool,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 struct Outer {
     name: String,
     code: String,
@@ -235,7 +238,7 @@ impl<'a> Translator<'_, 'a> {
 
     fn is_shared(&self, file: FileId, source: &Source<'a>) -> bool {
         if self.mode.is_inline
-            || self.mode.inlined.contains(&(file, source.span.start))
+            || self.mode.inlined.contains_key(&(file, source.span.start))
             || source.parameters.rest.is_some()
         {
             return false;
@@ -243,7 +246,8 @@ impl<'a> Translator<'_, 'a> {
         let text = source.span.source_text(self.project.files[file].source);
         self.place_names(file, source).is_some()
             && (!text.contains("this") || self.has_one_owner(file, source))
-            && (single(source.body).is_none()
+            && (self.depth >= MAX_DEPTH
+                || single(source.body).is_none()
                 || text.lines().count() >= MIN_LINES
                 || self.repeats_parameter(file, source)
                 || self.takes_function(file, source)
@@ -285,15 +289,22 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn is_condition(&mut self, call: &CallExpression<'a>) -> bool {
-        self.try_out(|own| match own.helper(call) {
-            Ok((mut inner, source)) => match (single(source.body), source.body) {
+        self.try_out(|own| {
+            let Ok((mut inner, source)) = own.helper(call) else {
+                return false;
+            };
+            let place = inner.place(source.span, "condition");
+            if let Some(Ok(known)) = own.recalled(place) {
+                return known;
+            }
+            let is_condition = |_: &mut Self| match (single(source.body), source.body) {
                 (Some(body), _) => inner.is_boolean(body),
                 (None, Body::Statements(statements)) => {
                     matches!(inner.guarded(statements), Ok(Some(_)))
                 }
                 _ => false,
-            },
-            Err(_) => false,
+            };
+            own.remembered(place, is_condition, |known| Some(Ok(*known)))
         })
     }
 
@@ -303,8 +314,8 @@ impl<'a> Translator<'_, 'a> {
         result: Result<T>,
     ) -> Result<T> {
         match (result, called) {
-            (Err(Stop::Reason(_)), Some((file, source))) if self.is_shared(file, &source) => {
-                Err(Stop::Inlines((file, source.span.start)))
+            (Err(Stop::Reason(reason)), Some((file, source))) if self.is_shared(file, &source) => {
+                Err(Stop::Inlines((file, source.span.start), reason))
             }
             (result, _) => result,
         }
@@ -324,11 +335,8 @@ impl<'a> Translator<'_, 'a> {
         if let Some(source) = self.local_function(callee) {
             return Some((self.file, source));
         }
-        let depth = std::mem::take(&mut self.depth);
-        let helper = self.helper_at(callee);
-        self.depth = depth;
-        let (inner, source) = helper.ok()?;
-        Some((inner.file, source))
+        let called = self.site_called(callee)?;
+        Some((called.file, called.source))
     }
 
     pub fn call_own(&mut self, call: &CallExpression<'a>) -> Result<Option<Term>> {
@@ -430,7 +438,9 @@ impl<'a> Translator<'_, 'a> {
             return stop(format!("calls {}", self.snippet(callee)));
         };
         let key = (file, source.span.start);
-        if !self.functions.contains_key(&key) {
+        if let Some(function) = self.functions.get(&key) {
+            self.project.definitions.uses(key, function);
+        } else {
             let is_shared = self.is_shared(file, &source);
             let kinds = given.iter().map(|term| match self.given_as(term) {
                 own @ (Given::Cms
@@ -464,8 +474,9 @@ impl<'a> Translator<'_, 'a> {
             });
         }
         let is_inside = function.code.is_empty();
-        if is_inside && function.is_shared && !self.names.contains(&function.name) {
-            return stop("calls a function that calls it");
+        let is_in_circle = is_inside && function.is_shared && !self.names.contains(&function.name);
+        if is_in_circle && function.output == Output::Answer {
+            return stop(LOOP);
         }
         let is_around = |outer: &Outer| !outer.is_state;
         if !is_inside && self.captures.is_some() && function.outer.iter().any(is_around) {
@@ -483,7 +494,7 @@ impl<'a> Translator<'_, 'a> {
             });
         }
         all.extend(arguments);
-        let mark = if is_inside {
+        let mark = if is_inside && !is_in_circle {
             format!("{MARK}")
         } else {
             String::new()
@@ -518,9 +529,9 @@ impl<'a> Translator<'_, 'a> {
                 self.lose(&term.code);
             }
         }
-        Ok(match function.answers.key {
+        Ok(match &function.answers.key {
             Some(key) if kind == Kind::Answer => Term {
-                constant: key.into(),
+                constant: key.as_str().into(),
                 ..term
             },
             _ => term,
@@ -623,7 +634,7 @@ impl<'a> Translator<'_, 'a> {
         };
         let names = self.names.clone();
         for _ in 0..MAX_ATTEMPTS {
-            self.functions.insert(key, function.clone());
+            self.functions.insert(key, function.clone().into());
             self.names = names.clone();
             let mode = Mode {
                 throws: function.throws,
@@ -634,7 +645,7 @@ impl<'a> Translator<'_, 'a> {
             match self.defined(callee, key, source, &function, mode) {
                 Ok(defined) => {
                     if defined.waits == function.waits {
-                        self.functions.insert(key, defined);
+                        self.functions.insert(key, defined.into());
                         return Ok(());
                     }
                     function.waits = defined.waits;
@@ -668,8 +679,30 @@ impl<'a> Translator<'_, 'a> {
         source: &Source<'a>,
         kinds: Vec<Given>,
     ) -> Result<()> {
+        let place = digest((key, self.root, &kinds));
+        let definitions = &self.project.definitions;
+        if let Some(known) = definitions.known(place, &mut self.functions) {
+            return known.map(|_| ());
+        }
+        let before = self.functions.clone();
+        let start = definitions.start();
+        let result = self.define_new(callee, key, source, &kinds);
+        let result = result.map_err(Stop::Reason);
+        let functions = (&before, &self.functions);
+        let known = Some(result.clone().map(|()| true));
+        definitions.finish(start, place, Some(key), functions, known);
+        result
+    }
+
+    fn define_new(
+        &mut self,
+        callee: &Expression<'a>,
+        key: Key,
+        source: &Source<'a>,
+        kinds: &[Given],
+    ) -> std::result::Result<(), Reason> {
         let Some(called) = self.name_of(callee) else {
-            return stop("calls an unnamed function");
+            return Err("calls an unnamed function".into());
         };
         let function = |output| Function {
             name: format!("{HELPER}{}_{}", key.0, key.1),
@@ -678,7 +711,7 @@ impl<'a> Translator<'_, 'a> {
             code: String::new(),
             signature: String::new(),
             body: String::new(),
-            kinds: kinds.clone(),
+            kinds: kinds.to_vec(),
             skipped: Vec::new(),
             outer: Vec::new(),
             output,
@@ -699,7 +732,7 @@ impl<'a> Translator<'_, 'a> {
         for output in self.shared_outputs(key.0, source) {
             match self.define_as(callee, key, source, function(output)) {
                 Ok(defined) => {
-                    self.functions.insert(key, defined);
+                    self.functions.insert(key, defined.into());
                     return Ok(());
                 }
                 Err(reason) => last = reason,
@@ -710,11 +743,11 @@ impl<'a> Translator<'_, 'a> {
         }
         for output in self.own_outputs(key.0, source) {
             if let Ok(defined) = self.define_as(callee, key, source, function(output)) {
-                self.functions.insert(key, defined);
+                self.functions.insert(key, defined.into());
                 return Ok(());
             }
         }
-        Err(Stop::Reason(reason.unwrap_or(last)))
+        Err(reason.unwrap_or(last))
     }
 
     fn define_answer(
@@ -724,7 +757,9 @@ impl<'a> Translator<'_, 'a> {
         source: &Source<'a>,
         function: &impl Fn(Output) -> Function,
     ) -> std::result::Result<bool, Reason> {
+        let before = self.functions.clone();
         let answer = self.define_as(callee, key, source, function(Output::Answer))?;
+        let after = std::mem::replace(&mut self.functions, before);
         let found = &answer.answers;
         if found.key.is_none() && !found.is_whole {
             return Ok(false);
@@ -738,7 +773,11 @@ impl<'a> Translator<'_, 'a> {
                 .define_as(callee, key, source, function(Output::Response))
                 .or_else(|_| self.define_as(callee, key, source, function(Output::MaybeResponse)));
         }
-        self.functions.insert(key, defined.unwrap_or(answer));
+        let defined = defined.unwrap_or_else(|_| {
+            self.functions = after;
+            answer
+        });
+        self.functions.insert(key, defined.into());
         Ok(true)
     }
 
@@ -751,11 +790,13 @@ impl<'a> Translator<'_, 'a> {
     ) -> std::result::Result<Function, Reason> {
         let mut done = None;
         let names = self.names.clone();
+        let before = self.functions.clone();
         let result = attempts((true, true), false, |mode| {
             function.throws = mode.throws;
             loop {
                 self.names.clone_from(&names);
-                self.functions.insert(key, function.clone());
+                self.functions.clone_from(&before);
+                self.functions.insert(key, function.clone().into());
                 let defined = self.defined(callee, key, source, &function, mode.clone())?;
                 if defined.waits && !function.waits {
                     function.waits = true;
@@ -779,6 +820,9 @@ impl<'a> Translator<'_, 'a> {
             }
         });
         self.functions.remove(&key);
+        if result.is_err() {
+            self.functions = before;
+        }
         result?;
         done.ok_or_else(|| "calls a function".into())
     }
@@ -827,7 +871,7 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn helpers(&self, body: &str) -> Vec<Helper> {
-        let shared: Vec<(&Key, &Function)> = self
+        let shared: Vec<_> = self
             .functions
             .iter()
             .filter(|(_, function)| function.is_shared)
@@ -891,8 +935,12 @@ impl<'a> Translator<'_, 'a> {
             inner.names.insert(inner.root.into());
             inner.functions.retain(|_, function| function.is_shared);
             inner.filled.clear();
+            inner.copies.clear();
+            inner.origins.clear();
             inner.changes = false;
             inner.is_in_loop = false;
+            inner.owns_file = false;
+            inner.tries = 0;
         }
         if let Some(captures) = &mut inner.captures {
             captures.can_change = true;
@@ -963,7 +1011,10 @@ impl<'a> Translator<'_, 'a> {
             true => inner.with_locks(code)?,
             false => locks::given(&code, &states)?,
         };
-        let is_boxed = is_waiting && (!function.is_shared || code.contains(MARK));
+        let calls_it = |own: &Rc<Function>| own.is_shared && mentions(&own.body, &function.name);
+        let is_in_circle = function.is_shared && inner.functions.values().any(calls_it);
+        let calls_itself = is_in_circle || code.contains(MARK);
+        let is_boxed = is_waiting && (!function.is_shared || calls_itself);
         let mut outer = Vec::new();
         let mut types = Vec::new();
         let taken = inner
@@ -1011,6 +1062,9 @@ impl<'a> Translator<'_, 'a> {
                 is_state: true,
             });
         }
+        if is_in_circle && !outer.is_empty() {
+            return stop(LOOP);
+        }
         let mut shared: Vec<&str> = outer
             .iter()
             .filter(|own| !own.is_changed && !own.is_state)
@@ -1019,7 +1073,7 @@ impl<'a> Translator<'_, 'a> {
         let mut skipped = Vec::new();
         for (at, (name, kind)) in parameters.iter().zip(&function.kinds).enumerate() {
             let is_lent = !matches!(kind, Given::Date | Given::Json);
-            if function.is_shared && is_lent && !mentions(&code, name) && !code.contains(MARK) {
+            if function.is_shared && is_lent && !mentions(&code, name) && !calls_itself {
                 skipped.push(at);
                 continue;
             }

@@ -218,6 +218,9 @@ impl<'a> Translator<'_, 'a> {
             jumps: Jumps::default(),
             answers: Answers::default(),
             depth: self.depth,
+            tries: self.tries,
+            tried: HashMap::new(),
+            open_call: None,
         }
     }
 

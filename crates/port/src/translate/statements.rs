@@ -40,6 +40,18 @@ impl<'a> Translator<'_, 'a> {
         output: Option<Output>,
         tail: Option<Output>,
     ) -> Result<String> {
+        let tried = std::mem::take(&mut self.tried);
+        let lines = self.lines(statements, output, tail);
+        self.tried = tried;
+        lines
+    }
+
+    fn lines(
+        &mut self,
+        statements: &'a [Statement<'a>],
+        output: Option<Output>,
+        tail: Option<Output>,
+    ) -> Result<String> {
         let mut lines = Vec::new();
         self.declare_functions(statements);
         let end = tail;
@@ -48,6 +60,7 @@ impl<'a> Translator<'_, 'a> {
             if std::mem::take(&mut is_done) {
                 continue;
             }
+            self.tried.clear();
             let is_last = at + 1 == statements.len();
             let tail = end.filter(|_| is_last);
             match statement {
@@ -585,6 +598,14 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn own_effect(
+        &mut self,
+        call: &CallExpression<'a>,
+        is_awaited: bool,
+    ) -> Result<Option<String>> {
+        self.while_called(call, |own| own.effect_of_own(call, is_awaited))
+    }
+
+    fn effect_of_own(
         &mut self,
         call: &CallExpression<'a>,
         is_awaited: bool,

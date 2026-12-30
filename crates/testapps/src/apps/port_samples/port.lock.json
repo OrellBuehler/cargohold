@@ -53,7 +53,7 @@
     "lists": "9fb26430",
     "order": "faa72217",
     "packages": "87370849",
-    "recursion": "ef331f5a",
+    "recursion": "30f74bfe",
     "schemas": "e166715e",
     "services": "810c5f09",
     "shared": "7ac0c55b",
@@ -280,11 +280,20 @@
     "config": "286bff40"
   },
   "recursion.rs": {
+    "check_node": "1e58f455",
+    "check_nodes": "bd739ae5",
     "extract_text": "469ef37a",
     "factorial": "e7db5787",
     "find_block": "a2948a8c",
     "flatten": "eb2e946e",
+    "is_even": "79036fea",
+    "is_odd": "61fa2add",
+    "outline": "6eac0b14",
+    "outline_all": "78577ea1",
     "recursion_before_change": "856fe31d",
+    "recursion_before_change_10": "5aef23e3",
+    "recursion_before_change_11": "e9e82b86",
+    "recursion_before_change_12": "c5e9d88d",
     "recursion_before_change_2": "6c5ac15f",
     "recursion_before_change_3": "029820e1",
     "recursion_before_change_4": "efadff7e",
@@ -292,7 +301,9 @@
     "recursion_before_change_6": "f65e665d",
     "recursion_before_change_7": "1daaaf7b",
     "recursion_before_change_8": "b3e58718",
-    "recursion_before_change_9": "488b4d47"
+    "recursion_before_change_9": "488b4d47",
+    "weigh": "5ca3052a",
+    "weigh_all": "a258921b"
   },
   "schemas.rs": {
     "amount": "21978b05",
