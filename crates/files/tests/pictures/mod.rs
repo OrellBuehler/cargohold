@@ -34,6 +34,7 @@ pub fn turned_with(extension: &str, turn: u8, exif: Vec<u8>) -> Bytes {
     match extension {
         "jpg" => write(JpegEncoder::new_with_quality(&mut data, 95), &picture, exif),
         "png" => write(PngEncoder::new(&mut data), &picture, exif),
+        "tiff" => data = tiff_with_jpeg(&picture, turn),
         _ => write(WebPEncoder::new_lossless(&mut data), &picture, exif),
     }
     data.into()
@@ -42,6 +43,34 @@ pub fn turned_with(extension: &str, turn: u8, exif: Vec<u8>) -> Bytes {
 fn write(mut encoder: impl ImageEncoder, picture: &DynamicImage, exif: Vec<u8>) {
     encoder.set_exif_metadata(exif).unwrap();
     picture.write_with_encoder(encoder).unwrap();
+}
+
+fn tiff_with_jpeg(picture: &DynamicImage, turn: u8) -> Vec<u8> {
+    let mut photo = Vec::new();
+    let encoder = JpegEncoder::new_with_quality(&mut photo, 95);
+    picture.write_with_encoder(encoder).unwrap();
+    let fields = [
+        (256, picture.width()),
+        (257, picture.height()),
+        (258, 8),
+        (259, 7),
+        (262, 6),
+        (273, 8),
+        (274, turn.into()),
+        (277, 3),
+        (279, photo.len() as u32),
+    ];
+    let mut data = b"II*\0".to_vec();
+    data.extend((8 + photo.len() as u32).to_le_bytes());
+    data.extend(photo);
+    data.extend((fields.len() as u16).to_le_bytes());
+    for (tag, value) in fields {
+        data.extend(u16::to_le_bytes(tag));
+        data.extend(b"\x04\0\x01\0\0\0");
+        data.extend(value.to_le_bytes());
+    }
+    data.extend([0; 4]);
+    data
 }
 
 pub fn corners(data: &[u8]) -> [&'static str; 4] {

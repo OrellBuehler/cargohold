@@ -127,3 +127,48 @@ fn avif_halves_the_colours_when_asked() {
     let difference = largest_difference(&picture.to_rgba8(), &read_back.to_rgba8());
     assert!(difference <= 12, "{difference}");
 }
+
+fn grey_tiff(bits: &[u16], interpretation: u16, picture: &[u8]) -> Bytes {
+    let fields = [
+        (256, 4),
+        (257, 2),
+        (258, bits[0]),
+        (259, 1),
+        (262, interpretation),
+        (273, 8),
+        (277, bits.len() as u16),
+        (279, picture.len() as u16),
+    ];
+    let mut data = b"MM\0*".to_vec();
+    data.extend((8 + picture.len() as u32).to_be_bytes());
+    data.extend(picture);
+    data.extend((fields.len() as u16).to_be_bytes());
+    for (tag, value) in fields {
+        let count = if tag == 258 { bits.len() as u32 } else { 1 };
+        data.extend(u16::to_be_bytes(tag));
+        data.extend(b"\0\x03");
+        data.extend(count.to_be_bytes());
+        data.extend(value.to_be_bytes());
+        data.extend(if count == 2 { value } else { 0 }.to_be_bytes());
+    }
+    data.extend([0; 4]);
+    data.into()
+}
+
+#[test]
+fn grey_tiff_files_are_read() {
+    let steps = [0, 17, 34, 51, 255, 238, 221, 204];
+    let nibbles = [0x01, 0x23, 0xfe, 0xdc];
+    let turned = nibbles.map(|pair: u8| !pair);
+    for (name, data) in [
+        ("black is zero", grey_tiff(&[4], 1, &nibbles)),
+        ("white is zero", grey_tiff(&[4], 0, &turned)),
+    ] {
+        let grey = steps.map(|step| [step; 3]).concat();
+        assert_eq!(read(data).to_rgb8().into_raw(), grey, "{name}");
+    }
+    let samples = steps.map(|step| [step, 255 - step]).concat();
+    let picture = read(grey_tiff(&[8, 8], 1, &samples)).to_rgba8().into_raw();
+    let expected = steps.map(|step| [step, step, step, 255 - step]).concat();
+    assert_eq!(picture, expected);
+}
