@@ -153,6 +153,7 @@ fn codes() -> Collection {
         .before_change(codes::codes_before_change_4)
         .before_change(codes::codes_before_change_5)
         .before_change(codes::codes_before_change_6)
+        .before_change(codes::codes_before_change_7)
 }
 
 fn counters() -> Collection {
