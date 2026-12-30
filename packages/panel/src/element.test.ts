@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { Fragment, isValidElement } from 'react'
 
+import { getComponent, setAppComponents } from './components.ts'
 import { toReact } from './element.ts'
 
 test('elements become React elements, also inside props', async () => {
@@ -39,4 +40,37 @@ test('data that looks like an element stays data', async () => {
   expect(answer).toEqual({
     value: { $component: 'div', $$map: 1, props: { dangerouslySetInnerHTML: html } },
   })
+})
+
+test('a missing component leaves its place to the standard one', async () => {
+  const { DefaultEditView } = await import('@payloadcms/ui')
+  const missing = { $component: '/components/Own#default', props: { own: true } }
+  const standard = { $component: '@payloadcms/ui#DefaultEditView', props: { viewType: 'document' } }
+  const answer = await toReact<any>({
+    customComponents: {
+      Field: { $component: '@payloadcms/ui#WatchCondition', props: { children: missing } },
+      Label: missing,
+    },
+    link: { ...missing, fallback: { href: '/api' } },
+    list: { Component: { $reference: '/components/Own#default' } },
+    provider: { ...missing, props: { children: { $component: 'b' } } },
+    view: { ...missing, fallback: standard },
+  })
+  expect(Object.keys(answer.customComponents)).toEqual([])
+  expect(answer.link).toEqual({ href: '/api' })
+  expect(Object.keys(answer.list)).toEqual([])
+  expect(answer.provider.type).toBe('b')
+  expect(answer.view).toMatchObject({ props: { viewType: 'document' }, type: DefaultEditView })
+})
+
+test('a component of the app is used instead of the standard one', async () => {
+  const Own = () => null
+  setAppComponents({ '/components/Own#default': async () => Own })
+  const view = await toReact<any>({
+    $component: '/components/Own#default',
+    fallback: { $component: '@payloadcms/richtext-lexical/client#RichTextField' },
+  })
+  setAppComponents({})
+  expect(view.type).toBe(Own)
+  expect(getComponent('@payloadcms/richtext-lexical/client#RichTextField')).toBeUndefined()
 })

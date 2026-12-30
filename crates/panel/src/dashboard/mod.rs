@@ -300,15 +300,16 @@ pub(crate) async fn view(context: &Context) -> Result<Node> {
             props.insert(name.into(), rendered);
         }
     }
+    let dashboard = panel("DefaultDashboard").props(props.clone()).into();
     let content = match views.and_then(component::parse) {
         Some(custom) => {
             let locales = req.cms.config.localization.as_ref();
             let locale = locales.zip(req.locale.as_ref());
             let locale = locale.and_then(|(locales, locale)| locales.locale(locale.as_str()));
             props.extend(component::props([("locale", json!(locale).into())]));
-            component::node(&custom, &props)
+            component::node_or(&custom, &props, dashboard)
         }
-        None => panel("DefaultDashboard").props(props).into(),
+        None => dashboard,
     };
     let hydrate = ui("HydrateAuthProvider").prop("permissions", json!(context.permissions));
     let step_nav = ui("SetStepNav").prop("nav", json!([]));

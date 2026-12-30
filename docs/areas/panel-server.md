@@ -44,6 +44,7 @@ During development the same variable at run time serves the folder directly, wit
 - The client config leaves out `importMap`, the root `auth` settings and `loggingLevels`, which the panel does not read. It never contains a function, only a mark where one is set.
 - `serverProps` of a component stay on the server. The browser gets `clientProps`. Payload's own folder button and field for allowed types are the exception, their props are known.
 - A server component of the app becomes a browser component. It gets the props that Payload's client components get. A row label also gets `rowLabel`, `rowNumber` and `blockType`.
+- A component of the app that is not in the built panel leaves its place to the standard one everywhere. Payload does this for the navigation, the dashboard, descriptions, lists and a few more, and shows nothing in the other places: buttons, labels, fields and views of documents. A page of the app that replaces no standard one says "Nothing found".
 - Form state shows a private error as "Something went wrong.", as the REST API does. Payload shows its text.
 - `switch-language` accepts only letters, digits, `-` and `_`, because the value ends up in a cookie.
 - The label of an option can be an `Element` where Payload takes JSX: `("ship", Element::new("svg"))`. Its HTML tags and props go to the browser as they are.

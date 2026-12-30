@@ -167,6 +167,8 @@ A component that loads data or uses a secret needs a change first. Put that part
 
 `cargohold dev` and `cargohold build` find the folder and build the panel with it. This needs Bun.
 
+Until then the panel shows Payload's standard component in place of each of the app's own. The browser's console names the missing ones.
+
 ## 5. Connect the website
 
 A website in Next.js that used the Local API keeps running as its own app. It gets its content over REST:

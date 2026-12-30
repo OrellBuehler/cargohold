@@ -1,12 +1,13 @@
 use cargohold_contracts::{
-    BlockRef, Component, Document, EntityConfig, Field, FieldKind, FilterLocalesArgs,
-    FindGlobalVersionById, FindGlobalVersions, FindVersionById, FindVersions, Id, Locale, Node,
-    Page, Req, Result, SanitizedConfig, Select, Sort, Value, Where, field, json,
+    BlockRef, Document, EntityConfig, Field, FieldKind, FilterLocalesArgs, FindGlobalVersionById,
+    FindGlobalVersions, FindVersionById, FindVersions, Id, Locale, Node, Page, Req, Result,
+    SanitizedConfig, Select, Sort, Value, Where, field, json,
 };
 use cargohold_fields::js::to_number;
 use tracing::error;
 
 use crate::{
+    columns::editor,
     component::{self, Props, panel},
     entity::{collection, has_drafts},
     join::both,
@@ -262,24 +263,22 @@ impl Versions<'_> {
     }
 }
 
-fn diff_of(field: &Field) -> Option<Component> {
-    if let Some(own) = &field.admin.components.diff {
-        return Some(own.clone());
-    }
-    match &field.kind {
-        FieldKind::RichText(kind) => kind.editor.as_ref()?.components().diff,
-        _ => None,
+fn diff_of(field: &Field) -> Node {
+    let standard = editor(field).and_then(|editor| editor.diff);
+    let standard = standard.map(|diff| component::node(&diff, &Props::new()));
+    let standard = standard.unwrap_or_default();
+    match &field.admin.components.diff {
+        Some(own) => component::node_or(own, &Props::new(), standard),
+        None => standard,
     }
 }
 
 fn custom_diffs(config: &SanitizedConfig, fields: &[Field], parent: &Paths, diffs: &mut Props) {
     for (index, field) in fields.iter().enumerate() {
         let own = parent.of(field, index);
-        if let Some(diff) = diff_of(field) {
-            let diff = component::node(&diff, &Props::new());
-            if !component::is_empty(&diff) {
-                diffs.insert(own.schema.clone(), diff);
-            }
+        let diff = diff_of(field);
+        if !component::is_empty(&diff) {
+            diffs.insert(own.schema.clone(), diff);
         }
         if let FieldKind::Blocks(kind) = &field.kind {
             for block in &kind.blocks {

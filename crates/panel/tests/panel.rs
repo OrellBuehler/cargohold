@@ -419,6 +419,75 @@ fn components_get_data_from_the_server() {
     });
 }
 
+#[test]
+fn own_components_come_with_the_standard_ones() {
+    let own = "/Own#Own";
+    let view = json!({ "Component": own });
+    let admin = AdminConfig::new().components(document! {
+        "Nav": own,
+        "views": { "account": view, "dashboard": view, "login": view },
+    });
+    let more = json!({ "path": "/more", "Component": own });
+    let components = document! {
+        "Description": own,
+        "views": { "edit": { "default": view, "versions": view, "more": more } },
+    };
+    let mut body = FieldAdmin::new();
+    body.components.field = Some(own.into());
+    body.components.cell = Some(own.into());
+    let posts = posts()
+        .versions(true)
+        .admin(CollectionAdmin::new().components(components))
+        .field(rich_text("body").editor(Notes).admin(body));
+    run_with(admin, vec![posts], async |client| {
+        let standard = |own: &Value| {
+            assert_eq!(own["$component"], "/Own#Own");
+            own["fallback"]["$component"].clone()
+        };
+        let mut client = client.login().await;
+        let token = client.token.take();
+        let login = client.page(&["login"]).await;
+        client.token = token;
+        assert_eq!(standard(&login["view"]), "@cargohold/panel#LoginView");
+
+        let page = client.page(&[]).await;
+        let nav = &page["templateProps"]["nav"];
+        assert_eq!(standard(nav), "@cargohold/panel#DefaultNav");
+        let dashboard = standard(&page["view"][2]);
+        assert_eq!(dashboard, "@cargohold/panel#DefaultDashboard");
+        let account = client.page(&["account"]).await;
+        let account = standard(&account["view"]);
+        assert_eq!(account, "@payloadcms/ui#DocumentInfoProvider");
+        let list = client.page(&["collections", "posts"]).await;
+        let cell = &list["view"]["props"]["customCells"]["body"];
+        assert_eq!(standard(cell), "@cargohold/panel#RscEntryLexicalCell");
+
+        let post = document! { "title": "One" };
+        let post = Create::new("posts", post).override_access(true);
+        let post = client.cms.create(post).await.unwrap();
+        let id = &Id::from_value(&post["id"]).unwrap().to_string();
+        let view_of = async |rest: &[&str]| {
+            let segments = [&["collections", "posts", id], rest].concat();
+            let page = client.page(&segments).await;
+            let live = page["view"]["props"]["children"]["props"]["children"].clone();
+            let state = page["view"]["props"]["initialState"].clone();
+            (live[2]["props"]["children"].clone(), state)
+        };
+        let (edit, state) = view_of(&[]).await;
+        assert_eq!(standard(&edit), "@payloadcms/ui#DefaultEditView");
+        assert!(edit["props"]["formState"].is_object());
+        assert_eq!(edit["fallback"]["props"]["formState"], Value::Null);
+        let description = &edit["props"]["Description"];
+        assert_eq!(standard(description), "@payloadcms/ui#ViewDescription");
+        let field = &state["body"]["customComponents"]["Field"]["props"]["children"];
+        assert_eq!(standard(field), "@payloadcms/ui#WatchCondition");
+        let (versions, _) = view_of(&["versions"]).await;
+        assert_eq!(standard(&versions), "@cargohold/panel#VersionsView");
+        let (more, _) = view_of(&["more"]).await;
+        assert_eq!(standard(&more), "@payloadcms/ui#NotFoundClient");
+    });
+}
+
 struct Notes;
 
 #[async_trait]

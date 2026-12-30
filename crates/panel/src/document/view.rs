@@ -9,9 +9,18 @@ pub(crate) enum View {
     Api,
     Versions,
     Version,
-    Custom(Component),
+    Custom(Component, Box<View>),
     Missing,
     Unauthorized,
+}
+
+impl View {
+    fn or(custom: Option<Component>, standard: Self) -> Self {
+        match custom {
+            Some(custom) => Self::Custom(custom, Box::new(standard)),
+            None => standard,
+        }
+    }
 }
 
 fn custom(edit: Option<&Value>, key: &str) -> Option<Component> {
@@ -26,7 +35,7 @@ pub(crate) fn view(
 ) -> View {
     let views = components(entity).get("views");
     let edit = views.and_then(|views| views.get("edit"));
-    let own = |key: &str, fallback: View| custom(edit, key).map_or(fallback, View::Custom);
+    let own = |key: &str, standard: View| View::or(custom(edit, key), standard);
     let guarded = |view: View| {
         if is_permitted(&permissions.read_versions) {
             view
@@ -40,7 +49,7 @@ pub(crate) fn view(
         let base = format!("/{}", segments[..base_length].join("/"));
         let route = url::admin(config, &format!("/{}", segments.join("/")));
         let found = edit_view(config, views, &base, &route)?;
-        component::parse(found.config.get("Component")?).map(View::Custom)
+        component::parse(found.config.get("Component")?)
     };
     let tail: Vec<&str> = segments.iter().skip(2).map(String::as_str).collect();
     let tail = match tail[..] {
@@ -50,7 +59,7 @@ pub(crate) fn view(
                 ["versions"] => guarded(own("versions", View::Versions)),
                 ["versions", ..] => guarded(own("version", View::Version)),
                 [] | [_] => own("default", View::Default),
-                _ => by_route().unwrap_or(View::Missing),
+                _ => View::or(by_route(), View::Missing),
             };
         }
         ["create"] if is_collection => {
@@ -64,14 +73,17 @@ pub(crate) fn view(
         ref rest => rest,
     };
     match tail {
-        [] if is_collection => by_route().unwrap_or_else(|| own("default", View::Default)),
+        [] if is_collection => match by_route() {
+            None => own("default", View::Default),
+            custom => View::or(custom, View::Default),
+        },
         [] => own("default", View::Default),
         ["api"] => own("api", View::Api),
         ["versions"] => guarded(own("versions", View::Versions)),
         ["versions", _] => guarded(own("version", View::Version)),
         ["versions", ..] if !is_collection => guarded(own("version", View::Version)),
-        [_] if !is_collection => by_route().unwrap_or(View::Default),
-        _ => by_route().unwrap_or(View::Missing),
+        [_] if !is_collection => View::or(by_route(), View::Default),
+        _ => View::or(by_route(), View::Missing),
     }
 }
 

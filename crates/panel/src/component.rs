@@ -124,6 +124,14 @@ pub(crate) fn node(component: &Component, props: &Props) -> Node {
     element(component, props).map_or_else(Node::default, Node::from)
 }
 
+pub(crate) fn node_or(component: &Component, props: &Props, standard: Node) -> Node {
+    match element(component, props) {
+        Some(element) if !is_empty(&standard) => element.fallback(standard).into(),
+        Some(element) => element.into(),
+        None => Node::default(),
+    }
+}
+
 pub(crate) fn nodes(components: &[Component], props: &Props) -> Node {
     let components = components.iter().enumerate();
     components

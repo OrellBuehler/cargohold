@@ -119,11 +119,10 @@ pub(crate) async fn slots(
         ),
         ("description", json!(description).into()),
     ]);
+    let standard = ui("ViewDescription").props(props.clone()).into();
     match own.get("Description").and_then(component::parse) {
-        Some(custom) => set("Description", component::node(&custom, &props)),
-        None if description.is_some() => {
-            set("Description", ui("ViewDescription").props(props).into());
-        }
+        Some(custom) => set("Description", component::node_or(&custom, &props, standard)),
+        None if description.is_some() => set("Description", standard),
         None => {}
     }
 
