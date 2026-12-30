@@ -5,9 +5,10 @@ use oxc::{
 use serde_json::Value;
 
 use super::{
-    BTreeMap, Body, Capture, Captures, HashMap, HashSet, Jumps, Kind, LATER_WAIT, Local, Mode,
-    Result, Stop, Term, Translation, Translator, WAIT, attempts, members::parameters, mentions,
-    outputs::Output, parts::is_part, responses::Answers, stop, values::Property, waits,
+    BTreeMap, Body, Capture, Captures, HashMap, HashSet, Jumps, Kind, LATER_WAIT, Local, Mode, OWN,
+    Result, Stop, TAKEN, Term, Translation, Translator, WAIT, attempts, blocks::statements,
+    members::parameters, mentions, outputs::Output, parts::is_part, responses::Answers, stop,
+    values::Property, waits,
 };
 use crate::rust::{Before, Token, names, quote};
 
@@ -16,6 +17,14 @@ struct Copy {
     code: String,
     is_changed: bool,
     is_plain: bool,
+}
+
+fn kept(code: &str, name: &str) -> String {
+    let mut code = code.to_string();
+    for end in [")", ","] {
+        code = code.replace(&format!("&{name}{end}"), &format!("&{OWN}{name}{end}"));
+    }
+    code
 }
 
 fn copied(copies: &[Copy]) -> String {
@@ -206,6 +215,7 @@ impl<'a> Translator<'_, 'a> {
             reassigned: self.reassigned.clone(),
             changed: HashSet::new(),
             captures: Some(Captures {
+                is_late: self.captures.as_ref().is_some_and(|own| own.is_late),
                 outer: self.outer_symbols(),
                 ..Captures::default()
             }),
@@ -216,6 +226,7 @@ impl<'a> Translator<'_, 'a> {
             ran_task: false,
             is_in_loop: false,
             is_in_callback: false,
+            again: None,
             is_nested: false,
             keeps_values: false,
             sink: None,
@@ -235,6 +246,10 @@ impl<'a> Translator<'_, 'a> {
         let mut copies = Vec::new();
         for (name, capture) in taken.iter().filter(|(name, _)| mentions(work, name)) {
             let code = self.outer_place(capture)?;
+            let is_moved = matches!(capture.kind, Some(Kind::Function(work)) if work.is_later);
+            if is_moved && code == *name {
+                continue;
+            }
             let is_lent = capture.kind == Some(Kind::Json);
             let clone = match self.locals.get(&capture.symbol) {
                 Some(Local::Term(own)) if own.kind == Kind::Error => "rethrown",
@@ -284,7 +299,12 @@ impl<'a> Translator<'_, 'a> {
             Ok(code)
         })?;
         let copies = copied(&copies);
-        let code = format!("in_background(async move {{\n{code}\nOk(())\n}});");
+        let steps = statements(&code);
+        let is_endless = steps
+            .last()
+            .is_some_and(|own| own.starts_with("loop {") && !own.contains("break"));
+        let end = if is_endless { "" } else { "\nOk(())" };
+        let code = format!("in_background(async move {{\n{code}{end}\n}});");
         Ok(match copies.is_empty() {
             true => code,
             false => format!("{{\n{copies}{code}\n}}"),
@@ -374,7 +394,12 @@ impl<'a> Translator<'_, 'a> {
             throws: true,
             ..Mode::default()
         });
+        if let Some(captures) = &mut inner.captures {
+            captures.is_late = true;
+            captures.later = Some(span);
+        }
         let code = work(&mut inner)?;
+        let again = inner.again;
         let code = inner.with_first(code);
         if self.is_shared_in(&code) {
             return stop("starts work that changes a value which is read later");
@@ -385,16 +410,24 @@ impl<'a> Translator<'_, 'a> {
         let mut code = code;
         for copy in &mut copies {
             copy.is_changed = inner.changed.contains(&copy.name);
+            if copy.is_changed && self.is_private(taken[&copy.name].symbol, span, again) {
+                copy.code = format!("{TAKEN}{}", taken[&copy.name].code);
+            }
             let is_given = |token: &&Token<'_>| {
                 token.text == copy.name && token.before != Before::Dot && token.after != Some('.')
             };
             let given = names(&code).iter().filter(is_given).count();
             code = match taken[&copy.name].kind {
                 Some(Kind::Item) if given > 1 => format!("let {0} = &{0};\n{code}", copy.name),
+                Some(Kind::Item) => code.replace(
+                    &format!("Some(&{})", copy.name),
+                    &format!("Some(&{OWN}{})", copy.name),
+                ),
                 Some(Kind::Json) if given > 0 => {
                     format!("let {0} = {0}.as_ref();\n{code}", copy.name)
                 }
-                _ => code,
+                _ if !self.given.contains_key(&copy.name) => code,
+                _ => kept(&code, &copy.name),
             };
         }
         self.changed.extend(inner.changed);

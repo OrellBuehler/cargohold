@@ -144,19 +144,18 @@ impl<'a> Translator<'_, 'a> {
         let mut root = owner.as_str();
         let mut is_kept = true;
         loop {
-            is_kept &=
-                !rest.contains(&format!("{root} = ")) && !rest.contains(&format!("delete {root}"));
+            is_kept &= !has_place(&rest, &format!("{root} = "))
+                && !rest.contains(&format!("delete {root}"));
             match root.rfind(['.', '[']) {
                 Some(end) => root = &root[..end],
                 None => break,
             }
         }
         let list = owner.as_str();
-        let changes_order = MOVING_METHODS
+        let has_entries = ["clear", "delete", "set"]
             .iter()
-            .chain(&["clear", "delete", "set"])
-            .any(|method| rest.contains(&format!("{list}.{method}(")));
-        if !is_kept || changes_order || rest.contains(&format!("{list}.length = ")) {
+            .any(|method| has_place(&rest, &format!("{list}.{method}(")));
+        if !is_kept || has_entries || changes_order(&rest, list) {
             return None;
         }
         let moved = Moved {
@@ -245,6 +244,21 @@ impl<'a> Translator<'_, 'a> {
             self.aliases.insert(own.symbol, target);
         }
     }
+}
+
+pub fn changes_order(text: &str, list: &str) -> bool {
+    let mut methods = MOVING_METHODS.iter();
+    methods.any(|method| has_place(text, &format!("{list}.{method}(")))
+        || has_place(text, &format!("{list}.length = "))
+        || has_place(text, &format!("{list} = "))
+}
+
+pub fn has_place(text: &str, place: &str) -> bool {
+    text.match_indices(place).any(|(at, _)| {
+        let before = &text[..at];
+        let is_inside = |own: char| own.is_alphanumeric() || matches!(own, '$' | '.' | '_');
+        before.ends_with("...") || !before.ends_with(is_inside)
+    })
 }
 
 fn path_to(value: &Expression<'_>, at: u32) -> Option<Vec<String>> {

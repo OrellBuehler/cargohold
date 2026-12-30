@@ -63,16 +63,19 @@
     "callers": "fed1ad72",
     "changes": "c2055506",
     "codes": "497e9341",
-    "collections": "9e41b767",
+    "collections": "9fbdf70f",
     "counters": "9708d1dc",
     "country": "7a26b656",
     "everyday": "e68b3979",
     "failures": "4410e79a",
     "given": "32927560",
+    "growing": "564fe500",
     "integers": "ef4bc745",
     "kept": "5ab6d0b7",
+    "known": "488cd94e",
     "later": "6433fd4c",
     "lists": "9fb26430",
+    "makers": "5e0a9d68",
     "moments": "2da0896e",
     "moves": "75268679",
     "order": "faa72217",
@@ -224,6 +227,18 @@
   "greetings.rs": {
     "later": "40acb9c7"
   },
+  "growing.rs": {
+    "growing_before_change": "d789cf64",
+    "growing_before_change_2": "23c25b25",
+    "growing_before_change_3": "d6b9ccf2",
+    "growing_before_change_4": "4a609a0d",
+    "growing_before_change_5": "90a7b70f",
+    "growing_before_change_6": "1c59a115",
+    "growing_before_change_7": "4fd8717f",
+    "growing_before_change_8": "54a4f89e",
+    "pages": "3b23dde8",
+    "wrap": "aaeadc2d"
+  },
   "integers.rs": {
     "checksum": "1408a5e1",
     "integers_before_change": "80aec6ea",
@@ -265,6 +280,20 @@
     "read": "55d9b89a",
     "remember": "dbe931a6"
   },
+  "known.rs": {
+    "known_before_change": "b1a3727f",
+    "known_before_change_2": "f431a0c0",
+    "known_before_change_3": "fa6edd92",
+    "known_before_change_4": "b6f48aff",
+    "known_before_change_5": "7fdb9d15",
+    "known_before_change_6": "d6f91810",
+    "known_before_change_7": "962d484f",
+    "levels": "dc5d6aba",
+    "nested": "6df07356",
+    "pairs": "827f12f5",
+    "prices": "4abbd2c4",
+    "prices_left": "3f7637c7"
+  },
   "later.rs": {
     "check": "a4d8d6d1",
     "known": "837f049e",
@@ -293,6 +322,22 @@
     "lists_before_change_8": "f75365e8",
     "lists_before_change_9": "bc2a8bd6",
     "problems_of": "99a9b900"
+  },
+  "makers.rs": {
+    "attempts": "90ea2ead",
+    "checked": "e88168a5",
+    "each_of": "0a439726",
+    "makers_before_change": "386c8030",
+    "makers_before_change_2": "484a969e",
+    "makers_before_change_3": "9d90242c",
+    "makers_before_change_4": "4ed2fde3",
+    "makers_before_change_5": "58a59e15",
+    "makers_before_change_6": "972446c9",
+    "makers_before_change_7": "ce1a8f73",
+    "makers_before_change_8": "6e276cbe",
+    "makers_before_change_9": "8a9cb385",
+    "mix": "d2ba9e1c",
+    "sorted_keys": "7af5b574"
   },
   "memory.rs": {
     "lock_count": "f278824a",

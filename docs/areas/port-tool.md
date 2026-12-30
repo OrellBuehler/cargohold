@@ -10,7 +10,7 @@ Translates an existing Payload 4 app into a Rust project.
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context) |
 | Needed by | The first release |
 
-**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 994 collections, 5,648 fields and 1,375 of 1,570 functions. Of the 1,395 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,282 convert. Of all that the tool left, 181 were written by hand. Their settings match the originals, except for storages that an app wrote itself, plugins that the test of `plugin-mcp` adds, and one name on a `tabs` field. The suites of the official plugins run on the options that the tool wrote, and pass all 693 tests on their list. The finished configs, with the editors of rich text fields, are the same as Payload's in all test apps. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
+**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 994 collections, 5,649 fields and 1,378 of 1,570 functions. Of the 1,395 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,284 convert. Of all that the tool left, 179 were written by hand. Their settings match the originals, except for storages that an app wrote itself, plugins that the test of `plugin-mcp` adds, and one name on a `tabs` field. The suites of the official plugins run on the options that the tool wrote, and pass all 693 tests on their list. The finished configs, with the editors of rich text fields, are the same as Payload's in all test apps. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
 
 Four of Payload's templates are ported next to them, in `templates`:
 
@@ -25,7 +25,7 @@ The test configs contain few functions like those of real apps. So four small ap
 
 The ported website template was started on MongoDB as `cargohold port` writes it, without a change by hand. These were tried: signing up, pages, posts in the search, forms with their email, redirects, and the calls that refresh the website.
 
-Three of the small apps were also compared as a whole. `crates/port/check.sh` starts the original in Node and the port next to each other and sends both the same requests: 188 to `booking` on SQLite, 117 to `store` on MongoDB and 206 to `club` on Postgres, including emails and requests to other servers. All answers are the same.
+Three of the small apps were also compared as a whole. `crates/port/check.sh` starts the original in Node and the port next to each other and sends both the same requests: 188 to `booking` on SQLite, 117 to `store` on MongoDB and 213 to `club` on Postgres, including emails and requests to other servers. All answers are the same.
 
 The components of the templates for the admin panel are listed in `components.json`, and the panel builds with those of the website template.
 
@@ -69,6 +69,10 @@ The migrations of Payload's templates and test suites are converted too, and eve
 - SQL of the app stays text with parameters, and is not checked. An error of the database looks like the one that Drizzle throws, with the database's own error in `cause`, because apps read `cause.code`.
 - `BigInt` becomes Rust's `i128`. JavaScript has no limit, but the numbers of real apps, such as keys for locks of the database, fit into 64 bits. A larger one is an error and never a wrong number.
 - A `Promise.race` of some work and a time limit goes on with the work after the limit, as in Node, and its result is lost. A race of anything else is left to do by hand.
+- A function that starts itself again with `setTimeout` becomes a loop in the background that sleeps. Rust has no function that can be given to a timer again and again and still owns its data.
+- `req.transactionID` in work that goes on after the request asks the transaction itself whether it is still open. In Payload the request loses its number at the end, but a copy of a request in Rust does not see that.
+- An object of functions that a helper makes, such as a typed client around `payload`, disappears. Each call of it becomes the call that its function makes, so nothing has to hold functions while the app runs.
+- The host in `new URL(req.url)` is the one of `serverURL`, or of the `Host` header without it. A server behind a proxy does not know its own address, and Next.js reads the same header.
 - An error of the app keeps its own properties and its cause, also what `JSON.stringify` shows of it. The numbers in `errno` differ between systems, so a function that reads them is not converted.
 - A date that can be missing is an `Option<f64>`, the milliseconds. A comparison takes `null` as 0 and `undefined` as `NaN`, as in JavaScript.
 - A copy of a request, `{ ...req, transactionID }`, shares the user and the context with the original. It has no headers and no method, because JavaScript does not copy those either.

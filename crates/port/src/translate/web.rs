@@ -187,13 +187,20 @@ impl<'a> Translator<'_, 'a> {
         let name = match (&name.constant, own) {
             (Value::String(name), "header") => quote(&name.to_ascii_lowercase()),
             (Value::String(name), _) => quote(name),
-            (_, "header") => return stop("reads a header by a computed name"),
             _ => self.name_text(&name)?,
         };
         Ok(Some(Term::new(
             format!("{}.{own}({name})", object.code),
             kind,
         )))
+    }
+
+    pub fn request_url(&self, address: &Term) -> Result<Term> {
+        let Some(req) = address.code.strip_suffix(".uri") else {
+            return stop(format!("uses `{}` as a value", address.code));
+        };
+        self.must_throw()?;
+        Ok(Term::new(format!("request_url(&{req})?"), Kind::Link))
     }
 
     pub fn new_web_value(&mut self, new: &NewExpression<'a>) -> Result<Option<Term>> {

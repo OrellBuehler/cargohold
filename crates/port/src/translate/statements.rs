@@ -181,8 +181,7 @@ impl<'a> Translator<'_, 'a> {
                         return Err(Stop::Reason(self.at("uses `var`", declaration.span)));
                     }
                     let next = statements.get(at + 1);
-                    if let Some(code) = self.tried_link(declaration, next, output)? {
-                        lines.push(code);
+                    if self.tried_value(declaration, next, output, &mut lines)? {
                         is_done = true;
                         continue;
                     }
@@ -202,7 +201,11 @@ impl<'a> Translator<'_, 'a> {
                                 continue;
                             }
                             let scoping = self.project.files[self.file].semantic.scoping();
-                            if scoping.symbol_is_mutated(symbol) || self.is_changed(symbol) {
+                            if scoping.symbol_is_mutated(symbol)
+                                || self.is_changed(symbol)
+                                || self.is_address_changed(symbol)
+                                || self.moved.contains_key(&declaration.span.start)
+                            {
                                 self.declare_variable(
                                     identifier,
                                     declarator.init.as_ref(),
@@ -215,7 +218,9 @@ impl<'a> Translator<'_, 'a> {
                                 continue;
                             }
                             if let Some(init) = &declarator.init
-                                && self.declare_options(identifier, init, &mut lines)?
+                                && (self.project.uses_sql
+                                    && self.declare_sql_parts(identifier, init, &mut lines)?
+                                    || self.declare_options(identifier, init, &mut lines)?)
                             {
                                 continue;
                             }
@@ -307,6 +312,10 @@ impl<'a> Translator<'_, 'a> {
                 Statement::ExpressionStatement(statement)
                     if self.stored.contains(&statement.span.start) => {}
                 Statement::ExpressionStatement(statement) => {
+                    if let Some(code) = self.next_run(&statement.expression)? {
+                        lines.push(code);
+                        return Ok(lines.join("\n"));
+                    }
                     let moved = self.moved.remove(&statement.span.start);
                     let targets = match &moved {
                         Some(moved) => {
@@ -742,7 +751,7 @@ impl<'a> Translator<'_, 'a> {
             return Ok(None);
         }
         if let Some((_, work)) = self.given_term(&call.callee) {
-            if work.is_async && !is_awaited {
+            if work.is_async && !work.is_later && !is_awaited {
                 return stop(format!("does not wait for {}", self.snippet(&call.callee)));
             }
             return Ok(Some(format!("{};", self.call(call)?.code)));
@@ -792,6 +801,9 @@ impl<'a> Translator<'_, 'a> {
     fn call_effect(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
         if self.is_skipped(call) {
             return Ok(None);
+        }
+        if let Some(chosen) = self.chosen_call(call) {
+            return self.call_effect(&chosen);
         }
         if self.is_made(&call.callee)
             && let Some(code) = self.own_effect(call, false)?

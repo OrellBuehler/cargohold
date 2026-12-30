@@ -4,10 +4,7 @@ use cargohold::{
     Create, Document, Endpoint, Error, Find, FindById, LocalApi, Req, Response, Result, UpdateById,
     Value, field,
     http::StatusCode,
-    js::{
-        Assign, Header, Js, Prop, add, now_ms, run, run_async, text_response, time_of,
-        valid_iso_date,
-    },
+    js::{Assign, Header, Js, Prop, add, now_ms, run, text_response, time_of, valid_iso_date},
     json, json_response, read_data,
 };
 
@@ -108,24 +105,20 @@ pub fn cancel() -> Endpoint {
 }
 
 async fn cancel_handler(req: Req) -> Result<Response> {
-    let mut order: Option<Value> = None;
-    if run_async(async {
-        order = req
-            .cms
-            .find_by_id(
-                FindById::new("orders", req.route_params.prop("id").to_id())
-                    .user(req.user.clone())
-                    .req(&req),
-            )
-            .await?
-            .to_json();
-        Ok(())
-    })
-    .await
-    .is_err()
+    let order = match req
+        .cms
+        .find_by_id(
+            FindById::new("orders", req.route_params.prop("id").to_id())
+                .user(req.user.clone())
+                .req(&req),
+        )
+        .await
     {
-        return text_response(StatusCode::NOT_FOUND, "Not found");
-    }
+        Ok(order) => order,
+        Err(_) => {
+            return text_response(StatusCode::NOT_FOUND, "Not found");
+        }
+    };
     if ["sent", "cancelled"]
         .iter()
         .any(|item| order.prop("status").is(item))

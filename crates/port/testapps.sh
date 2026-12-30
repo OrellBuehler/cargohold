@@ -62,7 +62,7 @@ mv "$data-others/data/src/payload.config.json" "$data-others/data/port-settings.
 
 cd "$root"
 cargo build --quiet -p cargohold-testapps
-crates/port/compare.py "$data" target/debug/cargohold-testapp
+PAYLOAD_DATABASE=postgres crates/port/compare.py "$data" target/debug/cargohold-testapp
 env "${others[@]}" crates/port/compare.py "$data-others/data" target/debug/cargohold-testapp
 
 cargo build --quiet -p cargohold-cli

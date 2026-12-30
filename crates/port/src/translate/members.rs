@@ -231,6 +231,7 @@ pub const DATABASE: &[Member] = &[
         Enumeration("IdType", false),
     ),
     ("drizzle", ".drizzle()", Kind::Drizzle),
+    ("pool", ".drizzle()", Kind::Drizzle),
     ("sessions", "", Kind::Sessions),
 ];
 

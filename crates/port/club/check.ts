@@ -5,6 +5,7 @@ hide('detail', (detail) => String(detail).replace(/ \d{4}-[^,)]+/g, ' at'))
 hide('changes', (changes) =>
   Array.isArray(changes) ? changes.filter(({ field, to }) => field !== 'address' || to) : changes,
 )
+hide('retries', (retries) => (typeof retries === 'number' ? { attempts: retries } : retries))
 
 await step('teams without login', { path: '/teams' })
 await step('users without login', { path: '/users' })
@@ -256,6 +257,14 @@ await step('try a wrong move', { path: '/goods/try-move?from=99&to=2' })
 await step('keys', { path: '/goods/keys?names=good:1,good:2,%C3%A4%F0%9F%98%80&number=12345678901234567' })
 await step('keys without a number', { path: '/goods/keys' })
 await step('keys with a wrong number', { path: '/goods/keys?number=1.5' })
+await step('note goods', { body: { names: ['Kiwi', 'Birnen', 'nothing'] }, method: 'POST', path: '/goods/note-all' })
+await Bun.sleep(1500)
+await step('notes', { path: '/goods/notes' })
+await step('note goods and give up', { body: { fail: true, names: ['Kiwi'] }, method: 'POST', path: '/goods/note-all' })
+await Bun.sleep(1500)
+await step('notes after giving up', { path: '/goods/notes?clear=1' })
+await step('no notes', { path: '/goods/notes' })
+await step('raw query', { path: '/goods/raw?ids=2,1&page=3' })
 await table('moved goods', 'select id, name, stock from goods order by id')
 await step('types of a query', { path: '/orders/types' })
 for (const order of [
@@ -317,6 +326,10 @@ await run(`insert into payload_jobs (input, workflow_slug, task_slug, queue) val
   ('{"to":"board@club.test"}', 'report', null, 'default'),
   ('{"days":3}', null, 'remindMembers', 'default'),
   ('{}', 'report', null, 'default')`)
+await step('schedule jobs', {
+  headers: { authorization: 'Bearer cron' },
+  path: '/payload-jobs/handle-schedules?queue=nightly',
+})
 await step('run jobs', { headers: { authorization: 'Bearer cron' }, path: '/payload-jobs/run?limit=10' })
 await step('run jobs again', {
   headers: { authorization: 'Bearer cron' },

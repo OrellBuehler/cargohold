@@ -237,6 +237,13 @@ impl<'a> Translator<'_, 'a> {
                     _ => stop("throws an unknown error"),
                 };
             }
+            Expression::AwaitExpression(_) => {
+                let term = self.value(expression)?;
+                return match term.kind {
+                    Kind::Error => Ok(term.code),
+                    _ => stop("throws an unknown error"),
+                };
+            }
             _ => {}
         }
         if let Expression::Identifier(_) = expression.get_inner_expression() {
@@ -266,6 +273,13 @@ impl<'a> Translator<'_, 'a> {
                 ),
                 false => format!("{}.unwrap_or_else(|| {other})", term.code),
             });
+        }
+        if let Expression::StaticMemberExpression(member) = expression.get_inner_expression()
+            && member.property.name == "reason"
+            && let Ok(term) = self.value(expression)
+            && matches!(term.kind, Kind::Json | Kind::Owned)
+        {
+            return Ok(format!("error_from({})", self.by_reference(&term)?));
         }
         if let Expression::StaticMemberExpression(_) = expression.get_inner_expression()
             && let Ok(term) = self.value(expression)

@@ -6,6 +6,7 @@ use cargohold::{
     js::{Header, Js},
     number, postgres,
     richtext::lexical,
+    text,
 };
 
 use crate::apps::port_club::{
@@ -50,10 +51,14 @@ pub fn config(config: Config) -> Config {
                         .input_schema([number("days")])
                         .output_schema([number("sent")])
                         .retries(2)
-                        .schedule([Schedule::new("0 6 * * *", "nightly")]),
+                        .schedule([Schedule::new("0 6 * * *", "nightly")
+                            .after_schedule(jobs::remind_members_after_schedule)]),
                     Task::new("cleanUp")
                         .handler(jobs::clean_up_handler)
                         .output_schema([number("deleted")]),
+                    Task::new("noteGood")
+                        .handler(jobs::note_good_handler)
+                        .input_schema([text("name").required()]),
                 ])
                 .workflows([Workflow::new("report")
                     .handler(jobs::report_handler)

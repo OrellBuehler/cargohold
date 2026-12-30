@@ -5,14 +5,14 @@ Written by `cargohold-port`, do not edit.
 | | Converted |
 | --- | --- |
 | Apps | 1 |
-| Collections | 25 |
+| Collections | 28 |
 | Globals | 0 |
 | Blocks | 0 |
 | Fields | 0 |
 | Endpoints | 0 |
-| Functions | 371 of 371 |
+| Functions | 395 of 395 |
 | Others that are written by hand | 0 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 322 of 322 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 340 of 340 |
 
 ## Left to do
 
@@ -26,7 +26,7 @@ Nothing.
 | `date-fns` | the most used functions are in `cargohold::js`, others are listed as left to do | `src/packages.ts` |
 | `escape-html` | the most used functions are in `cargohold::js`, others are listed as left to do | `src/packages.ts` |
 | `lodash` | the most used functions are in `cargohold::js`, others are listed as left to do | `src/packages.ts` |
-| `node:crypto` | hashes, signatures and random values are in `cargohold::js` | `src/codes.ts`, `src/given.ts`, `src/integers.ts`, `src/texts.ts` |
+| `node:crypto` | hashes, signatures and random values are in `cargohold::js` | `src/codes.ts`, `src/given.ts`, `src/integers.ts`, 2 other files |
 | `node:path` | the most used functions are in `cargohold::js`, others are listed as left to do | `src/addresses.ts` |
 | `zod` | schemas are in `cargohold::js`, the few that are not are listed as left to do | `src/schemas.ts` |
 

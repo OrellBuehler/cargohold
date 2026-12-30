@@ -10,7 +10,7 @@ use oxc::{
             StaticMemberExpression,
         },
     },
-    semantic::SymbolId,
+    semantic::{NodeId, SymbolId},
     span::{GetSpan, Span},
     syntax::operator::{AssignmentOperator, LogicalOperator, UnaryOperator},
 };
@@ -18,15 +18,16 @@ use serde_json::Value;
 
 use super::{
     CONSTANT, Capture, Kind, Local, OUTER_JOB, Part, Result, Stop, Term, Translator,
-    callbacks::only_expressions,
-    maybe::optional,
+    callbacks::{FAILS_IN_CALLBACK, only_expressions},
+    maybe::{self, optional},
     mentions,
     operations::{changeable, owner},
     part,
     parts::is_part,
+    shares::is_loop,
     states::is_state,
     stop,
-    stores::STORED,
+    stores::{STORED, has_place},
     texts::date_value,
     values::{Property, bare, constant_value, is_only_for_need},
     waits,
@@ -36,6 +37,8 @@ use crate::{json, rust::quote};
 const CHANGING_METHODS: &[&str] = &[
     "pop", "push", "reverse", "shift", "sort", "splice", "unshift",
 ];
+pub const READS_LATER: &str = "reads a value later that changes until then";
+const CHANGES: &str = "changes a variable of the function around it";
 const STORING_METHODS: &[&str] = &["add", "set"];
 pub fn is_storing(method: &str) -> bool {
     CHANGING_METHODS.contains(&method) || STORING_METHODS.contains(&method)
@@ -43,7 +46,7 @@ pub fn is_storing(method: &str) -> bool {
 
 pub fn is_storing_in(code: &str, list: &str) -> bool {
     let mut steps = CHANGING_METHODS.iter();
-    steps.any(|step| code.contains(&format!("{list}.{step}(")))
+    steps.any(|step| has_place(code, &format!("{list}.{step}(")))
 }
 
 const VISITING_METHODS: &[&str] = &["at", "filter", "find", "findLast", "forEach", "map"];
@@ -96,6 +99,27 @@ impl Target {
             Self::Variable(name) if keys.is_empty() => Self::Variable(name),
             Self::Variable(name) => Self::Property(Term::place(name, Kind::Owned), keys),
         }
+    }
+
+    pub fn with_keys(mut self, keys: Vec<String>) -> Self {
+        if let Self::Entry(_, path) | Self::Field(_, path) | Self::Property(_, path) = &mut self {
+            *path = keys;
+        }
+        self
+    }
+
+    pub fn outer(&self) -> Option<(Self, &String)> {
+        let mut outer = self.clone();
+        let (Self::Entry(_, path) | Self::Field(_, path) | Self::Property(_, path)) = &mut outer
+        else {
+            return None;
+        };
+        path.pop();
+        let last = self.keys().last()?;
+        Some(match outer {
+            Self::Property(object, path) if path.is_empty() => (Self::Variable(object.code), last),
+            outer => (outer, last),
+        })
     }
 
     pub fn keys(&self) -> &[String] {
@@ -391,7 +415,13 @@ impl<'a> Translator<'_, 'a> {
             },
             None => Term::undefined(),
         };
-        if !is_reassigned && term.is_place && matches!(term.kind, Kind::Document | Kind::Upload) {
+        if term.kind == Kind::Address && self.is_address_changed(symbol) {
+            term = self.request_url(&term)?;
+        }
+        if !is_reassigned
+            && term.is_place
+            && matches!(term.kind, Kind::Document | Kind::Request | Kind::Upload)
+        {
             self.locals.insert(symbol, Local::Term(term));
             return Ok(());
         }
@@ -408,6 +438,21 @@ impl<'a> Translator<'_, 'a> {
             lines.push(format!("let {name} = {};", term.code));
             let term = Term::place(name, term.kind);
             self.locals.insert(symbol, Local::Term(term));
+            return Ok(());
+        }
+        if is_reassigned && matches!(term.kind, Kind::Bytes | Kind::Raw) {
+            let code = self.bytes(&term)?;
+            let name = self.name(identifier.name.as_str());
+            lines.push(format!("let {name}: Bytes = {code};"));
+            self.locals
+                .insert(symbol, Local::Term(Term::place(name, Kind::Raw)));
+            return Ok(());
+        }
+        if is_reassigned && term.kind == Kind::Sql {
+            let name = self.name(identifier.name.as_str());
+            lines.push(format!("let {name}: Sql = {};", maybe::owned(&term)));
+            self.locals
+                .insert(symbol, Local::Term(Term::place(name, Kind::Sql)));
             return Ok(());
         }
         if is_reassigned && term.kind == Kind::BigInt {
@@ -494,6 +539,13 @@ impl<'a> Translator<'_, 'a> {
             self.stored.extend(twins);
             return Ok(());
         }
+        if is_reassigned
+            && !changes.is_empty()
+            && let Some(latest) = self.latest_of(symbol, init)
+        {
+            let own = (symbol, identifier.name.as_str());
+            return self.declare_latest(own, init, latest, lines);
+        }
         if let Some(init) = init
             && !changes.is_empty()
             && !self.is_new(init)
@@ -539,6 +591,27 @@ impl<'a> Translator<'_, 'a> {
         };
         self.locals.insert(symbol, Local::Term(term));
         Ok(())
+    }
+
+    pub fn is_address_changed(&self, symbol: SymbolId) -> bool {
+        let semantic = &self.project.files[self.file].semantic;
+        let nodes = semantic.nodes();
+        semantic.symbol_references(symbol).any(|reference| {
+            let member = nodes.parent_id(reference.node_id());
+            let AstKind::StaticMemberExpression(own) = nodes.kind(member) else {
+                return false;
+            };
+            match nodes.parent_kind(member) {
+                AstKind::AssignmentExpression(assignment) => {
+                    assignment.left.span() == nodes.kind(member).span()
+                }
+                AstKind::StaticMemberExpression(outer) => {
+                    own.property.name == "searchParams"
+                        && matches!(&*outer.property.name, "append" | "delete" | "set")
+                }
+                _ => false,
+            }
+        })
     }
 
     fn holds_failure(&self, symbol: SymbolId) -> bool {
@@ -640,13 +713,33 @@ impl<'a> Translator<'_, 'a> {
             let target = target.deeper(vec![format!("&{name}.to_string()")]);
             return Ok(Some((target, Term::place(place, Kind::Json))));
         }
-        let Ok(target) = self.target_of(init, Vec::new()) else {
-            return Ok(None);
+        let target = match self.last_of(init) {
+            Some(target) => target,
+            None => match self.target_of(init, Vec::new()) {
+                Ok(target) => target,
+                Err(_) => return Ok(None),
+            },
         };
-        let is_lasting = |key: &String| !self.variables.iter().any(|name| mentions(key, name));
-        if !target.keys().iter().all(is_lasting) {
+        let text = init
+            .span()
+            .source_text(self.project.files[self.file].source);
+        let symbol = identifier.symbol_id();
+        if let Some((list, _)) = text.rsplit_once('[').or_else(|| text.rsplit_once(".at("))
+            && !self.keeps_order(symbol, init, list.trim_end_matches('?'))
+        {
             return Ok(None);
         }
+        let changing = target.keys().iter().rposition(|key| {
+            let mut variables = self.variables.iter();
+            variables.any(|name| mentions(key, name))
+        });
+        let target = match changing {
+            Some(at) => match self.with_steady_key(target, (at, &identifier.name), lines) {
+                Some(target) => target,
+                None => return Ok(None),
+            },
+            None => target,
+        };
         if let Target::Entry(entry, _) = &target {
             if self
                 .reassigned
@@ -662,9 +755,12 @@ impl<'a> Translator<'_, 'a> {
                 ));
             }
         }
-        let place = Term {
-            is_place: true,
-            ..self.value(init)?
+        let place = match changing {
+            Some(_) => Term::place(self.place_of(&target), Kind::Json),
+            None => Term {
+                is_place: true,
+                ..self.value(init)?
+            },
         };
         Ok(Some((target, place)))
     }
@@ -959,9 +1055,16 @@ impl<'a> Translator<'_, 'a> {
         };
         let can_change = self.captures.as_ref().is_some_and(|own| own.can_change);
         let given = self.captures.as_ref().and_then(|own| own.given);
-        let is_variable = self.variables.contains(root) && !self.only_reads(symbol, given);
+        let later = self.captures.as_ref().and_then(|own| own.later);
+        let is_variable = self.variables.contains(root)
+            && !self.only_reads(symbol, given)
+            && !later.is_some_and(|span| {
+                self.is_settled(symbol, span) || self.is_private(symbol, span, self.again)
+            });
         if is_variable && !can_change {
-            const CHANGES: &str = "changes a variable of the function around it";
+            if later.is_some() {
+                return stop(READS_LATER);
+            }
             return match given {
                 Some(_) if root.len() == term.code.len() => {
                     Err(Stop::Shares((self.file, symbol), CHANGES))
@@ -1057,7 +1160,10 @@ impl<'a> Translator<'_, 'a> {
             Some(Part::Call(call)) => {
                 return match self.entry(call)? {
                     Some(entry) => Ok(Target::Entry(entry, path)),
-                    None => stop(format!("sets a property of {}", self.snippet(expression))),
+                    None => match self.last_of(expression) {
+                        Some(last) => Ok(last.deeper(path)),
+                        None => stop(format!("sets a property of {}", self.snippet(expression))),
+                    },
                 };
             }
             Some(Part::Static(member)) => (&member.object, quote(member.property.name.as_str())),
@@ -1301,7 +1407,7 @@ impl<'a> Translator<'_, 'a> {
         Ok(match (method, order) {
             ("reverse", _) => format!("{list}.reversed()"),
             (_, None) => format!("{list}.sorted_as_texts()"),
-            (_, Some(order)) => format!("{list}.sorted({})", self.compared_by(order, Kind::Item)?),
+            (_, Some(order)) => self.sorted(list, order)?,
         })
     }
 
@@ -1320,6 +1426,9 @@ impl<'a> Translator<'_, 'a> {
         let name = self.name("list");
         let code = self.arranged(&name, method, order)?;
         self.names.remove(&name);
+        if code.ends_with('?') {
+            return stop(FAILS_IN_CALLBACK);
+        }
         match target.call("rearrange", &format!("|{name}| {code}")) {
             Some(code) => Ok(Term::new(code, Kind::Owned)),
             None => stop("changes a list that cannot change in its place"),
@@ -1403,13 +1512,10 @@ impl<'a> Translator<'_, 'a> {
             && let ("sort", [order]) = (method, arguments.as_slice())
             && list.is_place
         {
-            let order = self.compared_by(order, Kind::Object)?;
+            let code = self.sorted_documents(&list.code, order)?;
             let root = list.code.split('.').next().unwrap_or_default();
             self.change(root)?;
-            return Ok(Some(format!(
-                "sort_documents(&mut {}, {order});",
-                list.code
-            )));
+            return Ok(Some(code));
         }
         let order = arguments.first().copied();
         let code = match (method, arguments.as_slice()) {
@@ -1420,7 +1526,14 @@ impl<'a> Translator<'_, 'a> {
                     let code = self.arranged(&own, method, order)?;
                     return self.set(target, Term::new(code, Kind::Owned)).map(Some);
                 }
-                self.rearranged(&callee.object, method, order)?.code
+                match self.rearranged(&callee.object, method, order) {
+                    Err(Stop::Reason(reason)) if reason.is(FAILS_IN_CALLBACK) => {
+                        let own = self.reference(&list)?;
+                        let code = self.arranged(&own, method, order)?;
+                        return self.set(target, Term::new(code, Kind::Owned)).map(Some);
+                    }
+                    list => list?.code,
+                }
             }
             ("unshift", [item]) => {
                 let item = self.value(item)?;
@@ -1514,6 +1627,9 @@ impl<'a> Translator<'_, 'a> {
             Expression::AssignmentExpression(own) => self.assigned(own, &own.right),
             value => {
                 let target = self.aliases[&symbol].clone();
+                if self.is_latest(&target) {
+                    return self.set_latest(&target, value);
+                }
                 self.value(value).and_then(|value| self.set(target, value))
             }
         };
@@ -1567,6 +1683,24 @@ impl<'a> Translator<'_, 'a> {
         let target = match &assignment.left {
             AssignmentTarget::AssignmentTargetIdentifier(name) => {
                 let own = self.identifier(name)?;
+                if own.kind == Kind::Raw {
+                    if assignment.operator != AssignmentOperator::Assign {
+                        return stop("keeps another value in place of bytes");
+                    }
+                    let value = self.value(right)?;
+                    let code = self.bytes(&value)?;
+                    self.change(&own.code)?;
+                    return Ok(format!("{} = {code};", own.code));
+                }
+                if own.kind == Kind::Sql {
+                    let value = self.value(right)?;
+                    if value.kind != Kind::Sql || assignment.operator != AssignmentOperator::Assign
+                    {
+                        return stop("keeps another value in place of a query");
+                    }
+                    self.change(&own.code)?;
+                    return Ok(format!("{} = {};", own.code, maybe::owned(&value)));
+                }
                 if own.kind == Kind::BigInt {
                     return self.set_big_int(&own, assignment, right);
                 }
@@ -1941,6 +2075,80 @@ impl<'a> Translator<'_, 'a> {
             .map(|reference| semantic.reference_span(reference).start)
             .chain(self.changes_of(symbol));
         !changes.any(|at| (given.start..given.end).contains(&at))
+    }
+
+    pub fn is_private(&self, symbol: SymbolId, later: Span, again: Option<SymbolId>) -> bool {
+        let semantic = &self.project.files[self.file].semantic;
+        let nodes = semantic.nodes();
+        let own = semantic.scoping().symbol_span(symbol);
+        let is_repeated = |node: NodeId| {
+            nodes.ancestor_kinds(node).any(|around| {
+                let span = around.span();
+                let is_function = matches!(
+                    around,
+                    AstKind::ArrowFunctionExpression(_) | AstKind::Function(_)
+                );
+                (is_function || is_loop(around))
+                    && !later.contains_inclusive(span)
+                    && !span.contains_inclusive(own)
+            })
+        };
+        let mut starts = again.into_iter().flat_map(|own| {
+            let starts = semantic.symbol_references(own);
+            starts.filter(|own| !later.contains_inclusive(semantic.reference_span(own)))
+        });
+        let is_once = starts.next().is_none_or(|own| !is_repeated(own.node_id()));
+        is_once
+            && starts.next().is_none()
+            && semantic.symbol_references(symbol).all(|reference| {
+                later.contains_inclusive(semantic.reference_span(reference))
+                    && !is_repeated(reference.node_id())
+            })
+    }
+
+    fn is_settled(&self, symbol: SymbolId, later: Span) -> bool {
+        let semantic = &self.project.files[self.file].semantic;
+        let nodes = semantic.nodes();
+        let own = semantic.scoping().symbol_span(symbol);
+        let is_inside = |at: u32| (later.start..later.end).contains(&at);
+        let mut changes = self.changes_of(symbol);
+        let writes = semantic.symbol_references(symbol);
+        let writes = writes.filter(|reference| reference.is_write());
+        changes.extend(writes.map(|own| semantic.reference_span(own).start));
+        if changes.iter().any(|at| is_inside(*at)) {
+            return false;
+        }
+        let is_read_now = semantic.symbol_references(symbol).all(|reference| {
+            let node = reference.node_id();
+            let ancestors = nodes.ancestor_kinds(node);
+            let mut inner = ancestors.take_while(|around| later.contains_inclusive(around.span()));
+            !is_inside(semantic.reference_span(reference).start)
+                || !inner.any(|around| {
+                    matches!(
+                        around,
+                        AstKind::ArrowFunctionExpression(_) | AstKind::Function(_)
+                    )
+                })
+        });
+        let is_done = |node: NodeId| {
+            let mut ancestors = nodes.ancestor_kinds(node);
+            !ancestors.any(|around| {
+                let span = around.span();
+                let is_function = matches!(
+                    around,
+                    AstKind::ArrowFunctionExpression(_) | AstKind::Function(_)
+                );
+                let has_change = || changes.iter().any(|at| (span.start..span.end).contains(at));
+                is_loop(around)
+                    && !span.contains_inclusive(own)
+                    && (span.contains_inclusive(later) || is_function && has_change())
+            })
+        };
+        is_read_now
+            || changes.iter().all(|at| *at < later.start)
+                && semantic
+                    .symbol_references(symbol)
+                    .all(|reference| is_done(reference.node_id()))
     }
 
     fn forget_copies(&mut self, place: &str) {

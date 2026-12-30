@@ -209,7 +209,7 @@ fn makes_date(value: &Expression) -> bool {
     }
 }
 
-fn is_nothing(value: &Expression) -> bool {
+pub fn is_nothing(value: &Expression) -> bool {
     match value.get_inner_expression() {
         Expression::NullLiteral(_) => true,
         Expression::Identifier(name) => name.name == "undefined",

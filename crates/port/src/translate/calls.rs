@@ -1,6 +1,10 @@
-use oxc::ast::ast::{
-    Argument, BindingPattern, BindingProperty, CallExpression, Expression, ObjectExpression,
-    ObjectPattern, Statement,
+use oxc::{
+    allocator::CloneIn,
+    ast::ast::{
+        Argument, BindingPattern, BindingProperty, CallExpression, Expression, ObjectExpression,
+        ObjectPattern, Statement,
+    },
+    syntax::operator::LogicalOperator,
 };
 use serde_json::Value;
 
@@ -88,6 +92,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             ran_task: false,
             is_in_loop: self.is_in_loop,
             is_in_callback: self.is_in_callback,
+            again: None,
             is_nested: false,
             keeps_values: false,
             sink: None,
@@ -232,14 +237,16 @@ impl<'a> Translator<'_, 'a> {
         let item = self.value(first)?;
         let method = match (method, object.kind) {
             ("has", Kind::Headers) => {
-                let Value::String(name) = &item.constant else {
-                    return stop("reads a header by a computed name");
+                let name = match &item.constant {
+                    Value::String(name) => quote(&name.to_ascii_lowercase()),
+                    _ => self.name_text(&item)?,
                 };
-                return Ok(Some(Condition::new(format!(
-                    "{}.contains_key({})",
-                    object.code,
-                    quote(&name.to_ascii_lowercase())
-                ))));
+                let name = match name.strip_prefix('&') {
+                    Some(own) if own.ends_with(')') => own,
+                    _ => &name,
+                };
+                let code = format!("{}.contains_key({name})", object.code);
+                return Ok(Some(Condition::new(code)));
             }
             ("has", Kind::Cookies | Kind::LinkParams | Kind::Params | Kind::Query) => {
                 let term = self.web_value(&object, "get", first)?;
@@ -343,6 +350,9 @@ impl<'a> Translator<'_, 'a> {
         if self.is_skipped(call) {
             return Ok(Term::undefined());
         }
+        if let Some(chosen) = self.chosen_call(call) {
+            return self.call(&chosen);
+        }
         let term = self.poured(None, |own| {
             own.while_called(call, |own| own.call_result(call))
         })?;
@@ -373,6 +383,26 @@ impl<'a> Translator<'_, 'a> {
         let code = term.code.replace(&object.code, &name);
         let code = format!("{}.if_present(|{name}| {})", object.code, bare(&code));
         Ok(Term::new(code, Kind::Scalar))
+    }
+
+    pub fn chosen_call(&mut self, call: &CallExpression<'a>) -> Option<CallExpression<'a>> {
+        let Expression::LogicalExpression(own) = call.callee.get_inner_expression() else {
+            return None;
+        };
+        if own.operator == LogicalOperator::And {
+            return None;
+        }
+        let is_function =
+            self.function_called(&own.left).is_some() || self.given_term(&own.left).is_some();
+        let callee = match is_function {
+            true => &own.left,
+            false if self.value(&own.left).is_ok_and(|own| own.is_nothing()) => &own.right,
+            false => return None,
+        };
+        let allocator = self.project.allocator;
+        let mut chosen = call.clone_in_with_semantic_ids(allocator);
+        chosen.callee = callee.clone_in_with_semantic_ids(allocator);
+        Some(chosen)
     }
 
     fn default_validator(&mut self, call: &CallExpression<'a>) -> Result<Option<Term>> {
@@ -1071,7 +1101,14 @@ impl<'a> Translator<'_, 'a> {
             (Output::BigInt, ..) => Kind::BigInt,
             (Output::Error, ..) => Kind::Error,
             (Output::Drizzle, ..) => Kind::Drizzle,
+            (Output::Date, ..) => Kind::Date,
             (Output::Fetched, ..) => Kind::Fetched,
+            (Output::Link, ..) => Kind::Link,
+            (Output::Map, ..) => Kind::Map,
+            (Output::MaybeDate(nothing), ..) => Kind::MaybeDate(nothing),
+            (Output::MaybeLink, ..) => Kind::MaybeLink,
+            (Output::Raw, ..) => Kind::Raw,
+            (Output::Set, ..) => Kind::Set,
             (Output::MaybeDrizzle, ..) => Kind::MaybeDrizzle,
             (Output::MaybeSql, ..) => Kind::MaybeSql,
             (Output::Sql, ..) => Kind::Sql,
@@ -1128,6 +1165,14 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn prepared(&mut self, call: &CallExpression<'a>) -> Result<(Self, Source<'a>)> {
+        self.prepared_for(call, false)
+    }
+
+    pub fn prepared_for(
+        &mut self,
+        call: &CallExpression<'a>,
+        gives_options: bool,
+    ) -> Result<(Self, Source<'a>)> {
         self.note_unclear(call);
         let callee = self.snippet(&call.callee);
         let unknown = || stop(format!("calls {callee}"));
@@ -1165,6 +1210,13 @@ impl<'a> Translator<'_, 'a> {
                 Some(None) => return unknown(),
                 None => None,
             };
+            let result = single(source.body).filter(|_| gives_options);
+            if self.project.takes_options(inner.file, parameter, result)
+                && argument.is_none_or(|argument| self.are_given_options(argument))
+            {
+                self.bind_options(&mut inner, parameter, argument)?;
+                continue;
+            }
             if let BindingPattern::ObjectPattern(pattern) = &parameter.pattern
                 && let Some(Expression::ObjectExpression(object)) =
                     argument.map(Expression::get_inner_expression)

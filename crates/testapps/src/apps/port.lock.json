@@ -918,6 +918,10 @@
     "shops": "6236a592"
   },
   "dataloader/mod.rs": {},
+  "db_adapters.rs": {
+    "db_adapters": "345c01a1",
+    "get_current_database_adapter": "28d0f170"
+  },
   "email/collections/media.rs": {
     "media_collection": "743cf97b"
   },
@@ -1557,6 +1561,9 @@
   "helpers/shared/auto_dedupe_blocks_plugin.rs": {
     "plugin": "c6517cca"
   },
+  "helpers/shared/is_mongoose.rs": {
+    "mongoose_list": "25c97fcf"
+  },
   "helpers/shared/mod.rs": {},
   "helpers/shared/prove_source_hash_transformer.rs": {
     "handle_request": "removed"
@@ -1586,7 +1593,7 @@
   "hierarchy/mod.rs": {},
   "hmr/config.rs": {
     "config": "0707aa6c",
-    "get_config_marker_handler": "e5bde6b6"
+    "get_config_marker_handler": "4a55ddfa"
   },
   "hmr/mod.rs": {},
   "hooks/collections/after_operation.rs": {
@@ -1758,7 +1765,7 @@
     "draft_join_projects": "7107a878"
   },
   "joins/collections/draft_join_workspaces.rs": {
-    "draft_join_workspaces": "9eedee64"
+    "draft_join_workspaces": "668b94bf"
   },
   "joins/collections/hidden_posts.rs": {
     "hidden_posts": "3ec88384"

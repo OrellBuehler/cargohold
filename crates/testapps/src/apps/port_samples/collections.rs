@@ -1,9 +1,9 @@
 use cargohold::Collection;
 
 use crate::apps::port_samples::{
-    addresses, callers, changes, codes, counters, country, everyday, failures, given, integers,
-    kept, later, lists, moments, moves, order, packages, recursion, schemas, services, shared,
-    stored, texts, values, waiting,
+    addresses, callers, changes, codes, counters, country, everyday, failures, given, growing,
+    integers, kept, known, later, lists, makers, moments, moves, order, packages, recursion,
+    schemas, services, shared, stored, texts, values, waiting,
 };
 
 pub fn collections() -> Vec<Collection> {
@@ -18,10 +18,13 @@ pub fn collections() -> Vec<Collection> {
         everyday(),
         failures(),
         given(),
+        growing(),
         integers(),
+        makers(),
         moments(),
         moves(),
         kept(),
+        known(),
         later(),
         lists(),
         order(),
@@ -276,6 +279,18 @@ fn given() -> Collection {
         .before_change(given::given_before_change_12)
 }
 
+fn growing() -> Collection {
+    Collection::new("growing")
+        .before_change(growing::growing_before_change)
+        .before_change(growing::growing_before_change_2)
+        .before_change(growing::growing_before_change_3)
+        .before_change(growing::growing_before_change_4)
+        .before_change(growing::growing_before_change_5)
+        .before_change(growing::growing_before_change_6)
+        .before_change(growing::growing_before_change_7)
+        .before_change(growing::growing_before_change_8)
+}
+
 fn integers() -> Collection {
     Collection::new("integers")
         .before_change(integers::integers_before_change)
@@ -287,6 +302,19 @@ fn integers() -> Collection {
         .before_change(integers::integers_before_change_7)
         .before_change(integers::integers_before_change_8)
         .before_change(integers::integers_before_change_9)
+}
+
+fn makers() -> Collection {
+    Collection::new("makers")
+        .before_change(makers::makers_before_change)
+        .before_change(makers::makers_before_change_2)
+        .before_change(makers::makers_before_change_3)
+        .before_change(makers::makers_before_change_4)
+        .before_change(makers::makers_before_change_5)
+        .before_change(makers::makers_before_change_6)
+        .before_change(makers::makers_before_change_7)
+        .before_change(makers::makers_before_change_8)
+        .before_change(makers::makers_before_change_9)
 }
 
 fn moments() -> Collection {
@@ -323,6 +351,17 @@ fn kept() -> Collection {
         .before_change(kept::kept_before_change_10)
         .before_change(kept::kept_before_change_11)
         .before_change(kept::kept_before_change_12)
+}
+
+fn known() -> Collection {
+    Collection::new("known")
+        .before_change(known::known_before_change)
+        .before_change(known::known_before_change_2)
+        .before_change(known::known_before_change_3)
+        .before_change(known::known_before_change_4)
+        .before_change(known::known_before_change_5)
+        .before_change(known::known_before_change_6)
+        .before_change(known::known_before_change_7)
 }
 
 fn later() -> Collection {

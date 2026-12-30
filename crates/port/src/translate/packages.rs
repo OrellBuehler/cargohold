@@ -252,6 +252,10 @@ impl<'a> Translator<'_, 'a> {
         arguments: &[&Expression<'a>],
     ) -> Result<Option<Term>> {
         let (first, rest) = match (name, arguments) {
+            ("addBreadcrumb", [breadcrumb]) => {
+                let code = format!("add_breadcrumb({})", self.passed_value(breadcrumb)?);
+                return Ok(Some(Term::new(code, Kind::Undefined)));
+            }
             ("close" | "flush", _) => return Ok(Some(Term::constant(true.into()))),
             ("captureException" | "captureMessage", [first, rest @ ..]) if rest.len() < 2 => {
                 (*first, rest)

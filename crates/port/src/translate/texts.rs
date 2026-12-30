@@ -84,8 +84,12 @@ fn is_now(code: &str) -> bool {
         .all(|word| matches!(word, "now_ms" | "time_of"))
 }
 
-fn calculated(number: &str, method: &str) -> String {
-    match number.contains(|letter: char| letter.is_ascii_alphabetic()) {
+pub fn has_words(code: &str) -> bool {
+    code.contains(|letter: char| letter.is_ascii_alphabetic())
+}
+
+pub fn calculated(number: &str, method: &str) -> String {
+    match has_words(number) {
         true => format!("{number}.{method}()"),
         false => format!("f64::{method}({})", bare(number)),
     }
@@ -248,6 +252,20 @@ impl<'a> Translator<'_, 'a> {
             return Ok(Some(term));
         }
         let term = match (name, terms.as_slice()) {
+            ("Buffer.concat", [list])
+                if let Expression::ArrayExpression(list) = list.get_inner_expression() =>
+            {
+                let mut parts = Vec::new();
+                for part in &list.elements {
+                    let Some(part) = part.as_expression() else {
+                        return stop("joins a computed list of bytes");
+                    };
+                    let part = self.value(part)?;
+                    parts.push(self.bytes(&part)?);
+                }
+                let code = format!("join_bytes([{}])", parts.join(", "));
+                Term::new(code, Kind::Raw)
+            }
             ("Buffer.from", arguments) => return self.buffer(arguments),
             ("Date.UTC", parts) => {
                 let time = self.date_of_parts("utc_time", parts)?;
@@ -300,7 +318,7 @@ impl<'a> Translator<'_, 'a> {
             ("crypto.randomUUID", []) => Term::new("random_uuid()", Kind::Text),
             ("isFinite", [number]) => {
                 let number = self.value(number)?;
-                boolean(format!("{}.is_finite()", self.number(&number)?))
+                boolean(calculated(&self.number(&number)?, "is_finite"))
             }
             ("Number.isFinite", [number]) => {
                 let number = self.value(number)?;
@@ -308,12 +326,12 @@ impl<'a> Translator<'_, 'a> {
             }
             ("isNaN", [number]) => {
                 let number = self.value(number)?;
-                boolean(format!("{}.is_nan()", self.number(&number)?))
+                boolean(calculated(&self.number(&number)?, "is_nan"))
             }
             ("Number.isNaN", [number]) => {
                 let number = self.value(number)?;
                 match number.kind {
-                    Kind::Number => boolean(format!("{}.is_nan()", number.code)),
+                    Kind::Number => boolean(calculated(&number.code, "is_nan")),
                     _ => boolean(format!("{}.is_nan()", self.reference(&number)?)),
                 }
             }
@@ -359,6 +377,18 @@ impl<'a> Translator<'_, 'a> {
                 let number = self.value(number)?;
                 let number = self.number(&number)?;
                 Term::new(format!("sign({})", bare(&number)), Kind::Number)
+            }
+            ("Math.clz32" | "Math.fround", [number]) => {
+                let number = self.value(number)?;
+                let number = self.number(&number)?;
+                let function = name.trim_start_matches("Math.");
+                Term::new(format!("{function}({})", bare(&number)), Kind::Number)
+            }
+            ("Math.imul", [one, two]) => {
+                let (one, two) = (self.value(one)?, self.value(two)?);
+                let (one, two) = (self.number(&one)?, self.number(&two)?);
+                let code = format!("imul({}, {})", bare(&one), bare(&two));
+                Term::new(code, Kind::Number)
             }
             ("Math.atan2" | "Math.pow", [one, two]) => {
                 let (one, two) = (self.value(one)?, self.value(two)?);
@@ -473,6 +503,10 @@ impl<'a> Translator<'_, 'a> {
                     Kind::Text,
                 )));
             }
+            (Kind::Address, "toString", []) => {
+                let link = self.request_url(object)?;
+                return Ok(Some(Term::new(format!("{}.href()", link.code), Kind::Text)));
+            }
             (Kind::Link | Kind::Params, "toString", []) => {
                 return Ok(Some(Term::new(
                     format!("{}.to_string()", object.code),
@@ -524,6 +558,7 @@ impl<'a> Translator<'_, 'a> {
                 return Ok(Some(Term::new(code, Kind::Text)));
             }
             (Kind::Constant, ..) if object.constant.is_string() => {}
+            (Kind::Documents, "toReversed" | "toSorted", _) => {}
             (kind, ..) if is_text(kind) => {}
             _ => return Ok(None),
         }
@@ -534,7 +569,8 @@ impl<'a> Translator<'_, 'a> {
                 return Ok(Some(Term::new(code, Kind::Owned)));
             }
             ("sort" | "toSorted", [order]) => {
-                return self.sorted(&text, order).map(Some);
+                let code = self.sorted(&text, order)?;
+                return Ok(Some(Term::new(code, Kind::Owned)));
             }
             ("flat", []) => {
                 return Ok(Some(Term::new(format!("{text}.flat()"), Kind::Owned)));
@@ -651,11 +687,6 @@ impl<'a> Translator<'_, 'a> {
             }
             _ => Ok(None),
         }
-    }
-
-    fn sorted(&mut self, list: &str, order: &Expression<'a>) -> Result<Term> {
-        let order = self.compared_by(order, Kind::Item)?;
-        Ok(Term::new(format!("{list}.sorted({order})"), Kind::Owned))
     }
 
     fn replacement(&mut self, pattern: &Term, by: &Expression<'a>) -> Result<String> {

@@ -8,6 +8,7 @@ pub mod instrument;
 pub mod json;
 pub mod literals;
 pub mod merge;
+pub mod methods;
 pub mod migrations;
 pub mod module;
 pub mod output;

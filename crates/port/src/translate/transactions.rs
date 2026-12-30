@@ -4,8 +4,8 @@ use oxc::{
     ast::{
         AstKind,
         ast::{
-            AssignmentExpression, AssignmentTarget, CallExpression, Expression, ObjectExpression,
-            ObjectPropertyKind, Statement, TryStatement, UnaryExpression,
+            AssignmentExpression, AssignmentTarget, CallExpression, Expression, FormalParameter,
+            ObjectExpression, ObjectPropertyKind, Statement, TryStatement, UnaryExpression,
         },
     },
     semantic::NodeId,
@@ -114,6 +114,20 @@ impl<'a> Project<'a> {
                 _ => None,
             },
             _ => None,
+        }
+    }
+
+    pub fn takes_request(
+        &self,
+        file: FileId,
+        parameter: &FormalParameter<'a>,
+        key: Option<&str>,
+    ) -> bool {
+        let text = parameter.span.source_text(self.files[file].source);
+        let name = parameter.pattern.get_identifier_name();
+        match key {
+            Some(key) => key == "req",
+            None => name.is_some_and(|name| name == "req") || text.contains("PayloadRequest"),
         }
     }
 
@@ -512,7 +526,7 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn lent_request(&self, req: &str) -> String {
-        match self.given.contains_key(req) {
+        match self.is_given(req) {
             true => req.into(),
             false => format!("&{req}"),
         }

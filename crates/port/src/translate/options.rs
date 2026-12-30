@@ -1,17 +1,13 @@
 use oxc::{
-    ast::{
-        AstKind,
-        ast::{BindingIdentifier, CallExpression, Expression},
-    },
-    span::GetSpan,
+    ast::ast::{BindingIdentifier, CallExpression, Expression},
     syntax::operator::LogicalOperator,
 };
 
 use super::{
     Kind, Local, Part, Result, Term, Translator,
     callbacks::can_fail,
-    closures::outer_of,
-    local_api::is_method,
+    calls::single,
+    part,
     parts::{PARTS, is_part},
     stop,
     values::Property,
@@ -38,59 +34,38 @@ impl<'a> Translator<'_, 'a> {
             return Ok(false);
         };
         let symbol = identifier.symbol_id();
-        if !self.are_options(identifier) {
+        if !self.project.are_options(self.file, symbol, None, 0) {
             return Ok(false);
         }
         let mut parts = Vec::new();
         for property in self.properties(object)? {
-            let Property::Value(key, value) = property else {
-                return Ok(false);
+            let (key, value) = match property {
+                Property::Value(key, value) => (key, value),
+                Property::Spread(value) => match self.known_options(value)? {
+                    Some(known) => {
+                        for option in known {
+                            let Options::One(key, Given::Known(term)) = option else {
+                                return Ok(false);
+                            };
+                            parts.retain(|(own, _)| *own != key);
+                            parts.push((key, Local::Term(*term)));
+                        }
+                        continue;
+                    }
+                    None => return Ok(false),
+                },
+                Property::Computed(..) => return Ok(false),
             };
             if self.function_at(value).is_some() {
                 return Ok(false);
             }
             let term = self.value(value)?;
+            parts.retain(|(own, _)| *own != key);
             let name = format!("{}_{key}", identifier.name);
             parts.push((key, Local::Term(self.declare_as(&name, term, lines))));
         }
         self.bind_parts(symbol, parts);
         Ok(true)
-    }
-
-    fn are_options(&self, identifier: &BindingIdentifier<'a>) -> bool {
-        let semantic = &self.project.files[self.file].semantic;
-        let nodes = semantic.nodes();
-        let is_api = |call: &CallExpression<'a>, at| {
-            matches!(super::part(&call.callee), Some(Part::Static(callee))
-                if is_method(callee.property.name.as_str()))
-                && call
-                    .arguments
-                    .first()
-                    .is_some_and(|options| options.span() == at)
-        };
-        let mut is_given = false;
-        for reference in semantic.symbol_references(identifier.symbol_id()) {
-            let node = reference.node_id();
-            let outer = outer_of(nodes, node);
-            match nodes.kind(outer) {
-                AstKind::StaticMemberExpression(_) => {}
-                AstKind::CallExpression(call) if is_api(call, nodes.kind(node).span()) => {
-                    is_given = true;
-                }
-                AstKind::SpreadElement(_) => {
-                    let object = nodes.parent_id(outer);
-                    let call = nodes.parent_kind(object);
-                    let is_spread = matches!(call, AstKind::CallExpression(call)
-                        if is_api(call, nodes.kind(object).span()));
-                    if !is_spread {
-                        return false;
-                    }
-                    is_given = true;
-                }
-                _ => return false,
-            }
-        }
-        is_given
     }
 
     pub fn options_of<'e>(
@@ -99,7 +74,7 @@ impl<'a> Translator<'_, 'a> {
         options: &'e Expression<'a>,
     ) -> Result<Vec<Options<'e, 'a>>> {
         let Expression::ObjectExpression(object) = options.get_inner_expression() else {
-            return match self.known_options(options) {
+            return match self.known_options(options)? {
                 Some(known) => Ok(known),
                 None => stop(format!("computes the options of `{name}`")),
             };
@@ -108,7 +83,7 @@ impl<'a> Translator<'_, 'a> {
         for property in self.properties(object)? {
             let new = match property {
                 Property::Value(key, value) => vec![Options::One(key, Given::Own(value))],
-                Property::Spread(value) => match self.known_options(value) {
+                Property::Spread(value) => match self.known_options(value)? {
                     Some(known) => known,
                     None => match self.options_sometimes(value)? {
                         Some(some) => some,
@@ -127,12 +102,27 @@ impl<'a> Translator<'_, 'a> {
         Ok(all)
     }
 
-    fn known_options<'e>(&self, value: &Expression<'a>) -> Option<Vec<Options<'e, 'a>>> {
+    pub fn are_given_options(&mut self, value: &Expression<'a>) -> bool {
+        match (value.get_inner_expression(), part(value)) {
+            (Expression::ObjectExpression(_), _) => true,
+            (_, Some(Part::Call(call))) => self.function_called(&call.callee).is_some(),
+            _ => matches!(self.local_of(value), Some(Local::Term(own))
+                if own.kind == Kind::Parts && own.code.starts_with(PARTS)),
+        }
+    }
+
+    fn known_options<'e>(
+        &mut self,
+        value: &Expression<'a>,
+    ) -> Result<Option<Vec<Options<'e, 'a>>>> {
+        if let Some(Part::Call(call)) = part(value) {
+            return self.options_made_by(call);
+        }
         let Some(Local::Term(object)) = self.local_of(value) else {
-            return None;
+            return Ok(None);
         };
         if object.kind != Kind::Parts || !object.code.starts_with(PARTS) {
-            return None;
+            return Ok(None);
         }
         let start = format!("{}.", object.code);
         let mut known: Vec<_> = self
@@ -141,15 +131,44 @@ impl<'a> Translator<'_, 'a> {
             .filter_map(|(place, symbol)| Some((*symbol, place.strip_prefix(&start)?)))
             .collect();
         known.sort();
-        known
+        let known = known
             .into_iter()
             .map(|(symbol, key)| match self.locals.get(&symbol) {
                 Some(Local::Term(term)) if is_part(symbol) => {
                     Some(Options::One(key.into(), Given::Known(term.clone().into())))
                 }
                 _ => None,
-            })
-            .collect()
+            });
+        Ok(known.collect())
+    }
+
+    fn options_made_by<'e>(
+        &mut self,
+        call: &CallExpression<'a>,
+    ) -> Result<Option<Vec<Options<'e, 'a>>>> {
+        let Some((_, source)) = self.function_called(&call.callee) else {
+            return Ok(None);
+        };
+        let Some(body) = single(source.body).filter(|_| !source.is_async) else {
+            return Ok(None);
+        };
+        let (mut inner, _) = self.prepared_for(call, true)?;
+        let mut all = Vec::new();
+        for option in inner.options_of("a function", body)? {
+            all.push(match option {
+                Options::One(key, Given::Known(term)) => Options::One(key, Given::Known(term)),
+                Options::One(key, Given::Own(value)) => {
+                    let term = inner.known_option(&key, value)?;
+                    Options::One(key, Given::Known(term.into()))
+                }
+                Options::Sometimes(..) => return Ok(None),
+            });
+        }
+        if !inner.first.is_empty() {
+            return Ok(None);
+        }
+        self.absorb(inner);
+        Ok(Some(all))
     }
 
     fn options_sometimes<'e>(

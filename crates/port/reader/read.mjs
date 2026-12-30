@@ -465,11 +465,11 @@ const dump = (value) => {
   return { $: index }
 }
 
-const entriesOf = (value) =>
+const entriesOf = (value, keepsUndefined = false) =>
   Object.keys(value).flatMap((key) => {
     try {
       const dumped = dump(value[key])
-      return dumped?.$undefined ? [] : [[key, dumped]]
+      return dumped?.$undefined && !keepsUndefined ? [] : [[key, dumped]]
     } catch {
       return []
     }
@@ -569,7 +569,7 @@ const describe = (value, node) => {
     if (node.site === undefined) {
       node.source = Function.prototype.toString.call(value).slice(0, 4000)
     }
-    node.environment = environments.has(value) ? entriesOf(environments.get(value)()) : []
+    node.environment = environments.has(value) ? entriesOf(environments.get(value)(), true) : []
     node.properties = entriesOf(value)
     if (classes.has(value)) {
       node.properties.push(...methodsOf(value))

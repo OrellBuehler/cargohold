@@ -13,7 +13,7 @@
     "users": "3b3b36a4"
   },
   "collections/shop.rs": {
-    "goods": "71b991a8",
+    "goods": "16de9a7c",
     "name_validate": "7aac5eeb",
     "numbers_collection": "37927099",
     "orders": "fc452435",
@@ -55,6 +55,14 @@
     "sign_up_handler": "e95d146e"
   },
   "endpoints/mod.rs": {},
+  "endpoints/notes.rs": {
+    "note_all": "53f53f31",
+    "note_all_handler": "81c3b270",
+    "notes": "04ddab1e",
+    "notes_handler": "7fa13f78",
+    "raw": "ba2f7fa3",
+    "raw_handler": "a74b8934"
+  },
   "endpoints/shop.rs": {
     "answer": "1aa2e811",
     "by_team": "e35bf975",
@@ -110,6 +118,8 @@
   "hooks/mod.rs": {},
   "jobs.rs": {
     "clean_up_handler": "cd867437",
+    "note_good_handler": "171ab57f",
+    "remind_members_after_schedule": "5765b124",
     "remind_members_handler": "5fa3d852",
     "report_handler": "44e83549"
   },
@@ -124,6 +134,13 @@
     "locked_database": "2e3e5dc3",
     "next_number": "1c6acaa8",
     "own_session_of": "eff2cd18"
+  },
+  "lib/later.rs": {
+    "after_commit": "50ca3f2f",
+    "hold_all": "59cb062c",
+    "note_later": "232e2d3b",
+    "note_later_2": "8317a220",
+    "places_of": "561716c8"
   },
   "lib/list.rs": {
     "chunk": "bfdc51b9",
@@ -141,6 +158,6 @@
     "tag": "30ccbe16"
   },
   "payload_config.rs": {
-    "config": "a3368ea2"
+    "config": "be1d8014"
   }
 }

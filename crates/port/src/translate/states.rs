@@ -14,7 +14,7 @@ use super::{
 use crate::{
     graph::Item,
     json,
-    project::FileId,
+    project::{FileId, Resolved},
     rust::{snake, value_code},
 };
 
@@ -191,7 +191,10 @@ impl<'a> Translator<'_, 'a> {
             (kind, start)
         };
         let known = match self.known(name) {
-            Some(known) if self.graph.holds_environment(known) => {
+            Some(known)
+                if self.graph.holds_environment(known)
+                    && !self.is_written(&Resolved::Local(file, symbol)) =>
+            {
                 return stop("reads the environment");
             }
             Some(known) => match (self.graph.item(known), self.graph.collection(known)) {
