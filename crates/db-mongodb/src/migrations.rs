@@ -147,6 +147,29 @@ fn statuses(versions: &[Document], locales: &[String]) -> Vec<Document> {
     found
 }
 
+fn main_status(status: &str, versions: &[&Document], max: i64, locales: &[String]) -> Document {
+    let published = versions.iter().filter(|version| {
+        let status = at_path(version, "version._status").and_then(Bson::as_str);
+        status == Some("published")
+    });
+    let published: Vec<_> = published
+        .map(|version| version.get_str("publishedLocale").unwrap_or_default())
+        .collect();
+    let is_history_cut = max > 0 && versions.len() as i64 >= max;
+    let is_unknown = published.is_empty() || published.contains(&"") || is_history_cut;
+    let status = |locale: &String| {
+        let is_published = is_unknown || published.contains(&locale.as_str());
+        match status == "published" && is_published {
+            true => "published",
+            false => "draft",
+        }
+    };
+    let locales = locales.iter();
+    locales
+        .map(|locale| (locale.clone(), status(locale).into()))
+        .collect()
+}
+
 fn rekeyed(path: &str, from: &str, to: &str) -> String {
     match path.strip_prefix(from) {
         Some(rest) if rest.is_empty() || rest.starts_with('.') => format!("{to}{rest}"),
@@ -369,22 +392,24 @@ impl Access<'_> {
         }
         let models = &self.storage.models;
         for collection in &self.config().collections {
-            let drafts = collection.versions.get().map(|versions| &versions.drafts);
-            if has_localized_status(drafts) {
+            let kept = collection.versions.get();
+            if has_localized_status(kept.map(|versions| &versions.drafts)) {
                 let slug = &collection.slug;
+                let max = kept.map_or(0, |versions| versions.max_per_doc);
                 let (model, versions) =
                     (models.collection(slug)?, models.collection_versions(slug)?);
-                self.localize_status_of(model, versions, doc! {}, Entity::Collection(slug))
+                self.localize_status_of(model, versions, max, doc! {}, Entity::Collection(slug))
                     .await?;
             }
         }
         for global in &self.config().globals {
-            let drafts = global.versions.get().map(|versions| &versions.drafts);
-            if has_localized_status(drafts) {
+            let kept = global.versions.get();
+            if has_localized_status(kept.map(|versions| &versions.drafts)) {
                 let slug = &global.slug;
+                let max = kept.map_or(0, |versions| versions.max);
                 let (model, versions) = (models.global(slug)?, models.global_versions(slug)?);
                 let filter = doc! { "globalType": slug };
-                self.localize_status_of(model, versions, filter, Entity::Global(slug))
+                self.localize_status_of(model, versions, max, filter, Entity::Global(slug))
                     .await?;
             }
         }
@@ -395,20 +420,19 @@ impl Access<'_> {
         &self,
         model: &Model,
         versions: &Model,
+        max: i64,
         filter: Document,
         entity: Entity<'_>,
     ) -> Result<()> {
         let name = &versions.collection;
-        let Some(sample) = self.find_first(versions, doc! {}, None).await? else {
-            info!("Skipping {name}, which has no versions");
-            return Ok(());
-        };
-        match at_path(&sample, "version._status") {
-            Some(Bson::Document(_)) => {
+        let sample = self.find_first(versions, doc! {}, None).await?;
+        let status = sample.as_ref().map(|it| at_path(it, "version._status"));
+        match status {
+            Some(Some(Bson::Document(_))) => {
                 info!("Skipping {name}, which has a status per language already");
                 return Ok(());
             }
-            Some(Bson::String(_)) => {}
+            None | Some(Some(Bson::String(_))) => {}
             _ => {
                 return Err(Error::internal(format!(
                     "Migration aborted: version._status field not found or has unexpected format \
@@ -426,17 +450,12 @@ impl Access<'_> {
             .allow_disk_use(true)
             .build();
         let found = self.find(versions, doc! {}, options).await?;
-        let statuses = statuses(&found, self.locales());
-        let mut newest = HashMap::new();
-        let mut updates = Vec::with_capacity(found.len());
-        for (version, status) in found.iter().zip(statuses) {
+        let mut history: HashMap<String, Vec<&Document>> = HashMap::new();
+        for version in &found {
             let parent = version.get("parent").map(Bson::to_string);
-            newest.insert(parent.unwrap_or_default(), status.clone());
-            if let Some(id) = version.get("_id") {
-                updates.push((id.clone(), doc! { "version._status": status }));
-            }
+            let versions = history.entry(parent.unwrap_or_default()).or_default();
+            versions.push(version);
         }
-        self.update_each(versions, updates).await?;
 
         let options = FindOptions::builder()
             .projection(doc! { "_status": 1 })
@@ -454,15 +473,18 @@ impl Access<'_> {
             } else {
                 id.to_string()
             };
-            let status = newest.get(&parent).cloned().unwrap_or_else(|| {
-                let locales = self.locales().iter();
-                locales
-                    .map(|locale| (locale.clone(), Bson::from(&status)))
-                    .collect()
-            });
+            let versions = history.get(&parent).map(Vec::as_slice).unwrap_or_default();
+            let status = main_status(&status, versions, max, self.locales());
             updates.push((id, doc! { "_status": status }));
         }
         self.update_each(model, updates).await?;
+
+        let statuses = statuses(&found, self.locales());
+        let updates = found.iter().zip(statuses).filter_map(|(version, status)| {
+            let id = version.get("_id")?.clone();
+            Some((id, doc! { "version._status": status }))
+        });
+        self.update_each(versions, updates.collect()).await?;
 
         self.remove_all(versions, &doc! { "snapshot": true })
             .await?;

@@ -8,7 +8,7 @@ use tracing::info;
 use crate::{
     database,
     snapshot::{Enum, Index, Snapshot, Table, key, or_public, schema_name},
-    statement::{Name, Statement, column_type, literal, sql},
+    statement::{Name, Statement, column_type, literal, quote, sql},
 };
 
 pub(crate) const VERSION_STATUS: &str = "version__status";
@@ -18,19 +18,21 @@ pub(crate) struct Localized {
     pub main: String,
     pub versions: String,
     pub is_global: bool,
+    pub max_versions: i64,
 }
 
 pub(crate) fn localized(config: &SanitizedConfig, schema: &Schema) -> Vec<Localized> {
     if config.localization.is_none() {
         return Vec::new();
     }
-    let named = |slug: &str, is_global: bool| {
+    let named = |slug: &str, is_global: bool, max_versions: Option<i64>| {
         let slug = snake_case(slug);
         let versions = format!("_{slug}{}", schema.options.versions_suffix);
         Some(Localized {
             main: schema.table_name(&slug)?.into(),
             versions: schema.table_name(&versions)?.into(),
             is_global,
+            max_versions: max_versions.unwrap_or_default(),
         })
     };
     let collections = config.collections.iter().filter(|collection| {
@@ -41,8 +43,14 @@ pub(crate) fn localized(config: &SanitizedConfig, schema: &Schema) -> Vec<Locali
         .iter()
         .filter(|global| global_drafts(global).is_some_and(|drafts| drafts.localize_status));
     collections
-        .filter_map(|collection| named(&collection.slug, false))
-        .chain(globals.filter_map(|global| named(&global.slug, true)))
+        .filter_map(|collection| {
+            let versions = collection.versions.get();
+            named(&collection.slug, false, versions.map(|it| it.max_per_doc))
+        })
+        .chain(globals.filter_map(|global| {
+            let versions = global.versions.get();
+            named(&global.slug, true, versions.map(|it| it.max))
+        }))
         .collect()
 }
 
@@ -59,6 +67,11 @@ struct Script<'a> {
 impl Script<'_> {
     fn add(&mut self, statement: Statement) {
         self.sql.extend(sql(&[statement]));
+    }
+
+    fn has(&self, table: &str, column: &str) -> bool {
+        let table = self.snapshot.tables.get(&key(self.schema, table));
+        table.is_some_and(|table| table.columns.contains_key(column))
     }
 
     fn add_enums(&mut self, table: &Table) {
@@ -92,7 +105,7 @@ impl Script<'_> {
         self.add(Statement::DropColumn(name, column.into()));
     }
 
-    fn add_status(&mut self, main: &str, column: &str) -> Result<Added> {
+    fn add_status(&mut self, main: &str, column: &str) -> Result<()> {
         let name = key(self.schema, &format!("{main}{}", self.suffix));
         let missing = || Error::internal(format!("There is no column {column} in {name}."));
         let wanted = self.wanted.tables.get(&name).ok_or_else(missing)?;
@@ -107,7 +120,7 @@ impl Script<'_> {
         let create = |index| Statement::CreateIndex(table.clone(), index);
         if let Some(existing) = self.snapshot.tables.get_mut(&name) {
             if existing.columns.contains_key(column) {
-                return Ok(Added::Nothing);
+                return Ok(());
             }
             existing.columns.insert(column.into(), status.clone());
             let columns = &existing.columns;
@@ -125,7 +138,7 @@ impl Script<'_> {
             };
             self.add_enums(&only);
             self.add(Statement::AddColumn(table, status.clone()));
-            return Ok(Added::Column);
+            return Ok(());
         }
         let mut created = wanted.clone();
         let keys = ["id", "_locale", "_parent_id", column];
@@ -147,7 +160,7 @@ impl Script<'_> {
         let created_indexes = created.indexes.values().cloned();
         self.indexes.extend(created_indexes.map(create));
         self.snapshot.tables.insert(name, created);
-        Ok(Added::Table)
+        Ok(())
     }
 
     fn types(&self, main: &str, column: &str) -> Option<[String; 2]> {
@@ -163,14 +176,27 @@ impl Script<'_> {
         let Some([locale, kind]) = self.types(main, column) else {
             return;
         };
-        let table = Name::new(self.schema, &format!("{main}{}", self.suffix));
+        let name = format!("{main}{}", self.suffix);
+        let keys = ["id", "_locale", "_parent_id", column];
+        let columns = self.snapshot.tables[&key(self.schema, &name)]
+            .columns
+            .values();
+        let defaults: Vec<_> = columns
+            .filter(|it| it.default.is_some() && !keys.contains(&it.name.as_str()))
+            .map(|it| format!(", {}", quote(&it.name)))
+            .collect();
+        let table = Name::new(self.schema, &name);
         let locales: Vec<_> = self.locales.iter().map(|locale| literal(locale)).collect();
         self.sql.push(format!(
-            "insert into {table} (_locale, _parent_id, {column})\n\
-             select locale, doc.id, ({status})::text::{kind}\n\
-             from {main} doc cross join unnest(array[{locales}]::{locale}[]) locale;",
+            "insert into {table} (_locale, _parent_id, {column}{defaults})\n\
+             select own._locale, doc.id, ({status})::text::{kind}{nulls}\n\
+             from {main} doc cross join unnest(array[{locales}]::{locale}[]) own(_locale)\n\
+             where not exists (select from {table} it\n\
+             where it._parent_id = doc.id and it._locale = own._locale);",
             main = Name::new(self.schema, main),
             locales = locales.join(", "),
+            nulls = ", null".repeat(defaults.len()),
+            defaults = defaults.concat(),
         ));
     }
 
@@ -188,13 +214,11 @@ impl Script<'_> {
 
     fn versions(&mut self, entity: &Localized) -> Result<()> {
         let versions = &entity.versions;
-        let table = &self.snapshot.tables[&key(self.schema, versions)];
-        let has = |name: &str| table.columns.contains_key(name);
         let same_document = match entity.is_global {
             true => "",
             false => "event.parent_id = doc.parent_id and ",
         };
-        let concerns_locale = match has("published_locale") {
+        let concerns_locale = match self.has(versions, "published_locale") {
             true => {
                 " and (event.version__status is distinct from 'published' \
                  or event.published_locale is null \
@@ -202,7 +226,7 @@ impl Script<'_> {
             }
             false => "",
         };
-        let is_event = match has("snapshot") {
+        let is_event = match self.has(versions, "snapshot") {
             true => " and event.snapshot is not true",
             false => "",
         };
@@ -213,46 +237,43 @@ impl Script<'_> {
              order by event.created_at desc, event.id desc limit 1), 'draft')",
             Name::new(self.schema, versions)
         );
-        match self.add_status(versions, VERSION_STATUS)? {
-            Added::Table => self.insert(versions, VERSION_STATUS, "doc.version__status"),
-            Added::Column => self.update(versions, VERSION_STATUS, &latest),
-            Added::Nothing => {}
-        }
-        self.drop_column(versions, VERSION_STATUS);
-        Ok(())
+        self.fill(versions, VERSION_STATUS, &latest)
     }
 
     fn main(&mut self, entity: &Localized) -> Result<()> {
         let (main, versions) = (&entity.main, &entity.versions);
-        let same_document = match entity.is_global {
-            true => "true",
-            false => "version.parent_id = doc.id",
-        };
-        let table = self.snapshot.tables.get(&key(self.schema, main));
-        let old = match table.is_some_and(|table| table.columns.contains_key(STATUS)) {
-            true => "coalesce(doc._status::text, 'draft')",
-            false => "'draft'",
-        };
-        let added = self.add_status(main, STATUS)?;
-        let locale = match added {
-            Added::Table => "locale",
-            _ => "own._locale",
-        };
-        let status = format!(
-            "case when exists (select from {versions} version where {same_document})\n\
-             then coalesce((select status.version__status::text\n\
-             from {versions} version join {statuses} status on status._parent_id = version.id\n\
-             where {same_document} and status._locale::text = {locale}::text\n\
-             order by version.created_at desc, version.id desc limit 1), 'draft')\n\
-             else {old} end",
-            versions = Name::new(self.schema, versions),
-            statuses = Name::new(self.schema, &format!("{versions}{}", self.suffix)),
-        );
-        match added {
-            Added::Table => self.insert(main, STATUS, &status),
-            _ => self.update(main, STATUS, &status),
+        if !self.has(main, STATUS) {
+            return Err(without_status(STATUS, main));
         }
-        self.drop_column(main, STATUS);
+        let mut status = "doc._status::text = 'published'".to_string();
+        if self.has(versions, "published_locale") {
+            let versions = Name::new(self.schema, versions);
+            let same_document = match entity.is_global {
+                true => "true",
+                false => "version.parent_id = doc.id",
+            };
+            let is_history_cut = match entity.max_versions {
+                0 => String::new(),
+                max => format!(
+                    "\nor (select count(*) from {versions} version where {same_document}) >= {max}"
+                ),
+            };
+            status = format!(
+                "{status} and (coalesce((select bool_or(version.published_locale is null\n\
+                 or version.published_locale::text = own._locale::text)\n\
+                 from {versions} version\n\
+                 where {same_document} and version.version__status::text = 'published'), true)\
+                 {is_history_cut})"
+            );
+        }
+        let status = format!("case when {status} then 'published' else 'draft' end");
+        self.fill(main, STATUS, &status)
+    }
+
+    fn fill(&mut self, main: &str, column: &str, status: &str) -> Result<()> {
+        self.add_status(main, column)?;
+        self.update(main, column, status);
+        self.insert(main, column, status);
         Ok(())
     }
 
@@ -267,17 +288,11 @@ impl Script<'_> {
     }
 }
 
-pub(crate) fn without_status(versions: &str) -> Error {
+pub(crate) fn without_status(column: &str, table: &str) -> Error {
     Error::internal(format!(
-        "Migration aborted: version__status column not found in {versions} table. This migration \
+        "Migration aborted: {column} column not found in {table} table. This migration \
          should only run on schemas that have NOT yet been migrated to per-locale status."
     ))
-}
-
-pub(crate) enum Added {
-    Table,
-    Column,
-    Nothing,
 }
 
 pub fn localize(
@@ -308,10 +323,12 @@ pub fn localize(
                 info!("Skipping {versions}, which has a status per language already");
                 continue;
             }
-            return Err(without_status(versions));
+            return Err(without_status(VERSION_STATUS, versions));
         }
-        script.versions(&entity)?;
         script.main(&entity)?;
+        script.versions(&entity)?;
+        script.drop_column(&entity.main, STATUS);
+        script.drop_column(versions, VERSION_STATUS);
         script.snapshots(&entity);
         for index in std::mem::take(&mut script.indexes) {
             script.add(index);

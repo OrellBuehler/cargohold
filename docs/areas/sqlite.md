@@ -41,7 +41,7 @@ What differs from Payload on purpose:
 - Another write is waited for up to 10 seconds. Payload does not wait unless `busyTimeout` is set, and fails with `SQLITE_BUSY`.
 - An operation with several statements is saved as a whole or not at all, also with `transactions(false)`, the default. In Payload a crash or an error, such as a relationship to a document that does not exist, can leave half a document.
 - A migration script runs as a whole or not at all. It is refused when it would leave references to missing documents.
-- `localize-status` keeps the status of each document, like our version for Postgres. In Payload it can be lost.
+- `localize-status` keeps each published document online, like our version for Postgres. In Payload it becomes a draft when it has a newer draft.
 - Changed tables are rebuilt where drizzle-kit writes SQL that fails or loses data: a new column that cannot be added in place, a deleted column with an index, a new reference with `on delete`. Foreign keys are switched off while a table is rebuilt, so no referring rows are deleted.
 - Numbers keep all their digits. Payload cuts those in arrays, blocks and translations to 15 digits when it reads them.
 - A filter can have any number of conditions. SQLite stops at 1,000.

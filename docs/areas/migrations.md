@@ -61,6 +61,8 @@ Predefined migrations:
 | --- | --- |
 | `--file` takes any TypeScript file or package | Only the names above. An unknown name is an error |
 | `localize-status` writes no snapshot, so the next migration contains its changes again | Writes one |
+| `localize-status` gives a document the status of its newest version. A published document with a newer draft becomes a draft in every language and goes offline | It stays published in every language in which it was published. With as many versions as `max_per_doc` keeps, older ones may be gone, so it counts as published in all languages |
+| `localize-status` adds no status in languages without a translation, so a published document is missing there | Adds it, and leaves the other fields empty |
 | `localize-status` drops the status of documents without a table for languages, and all of them become drafts | Creates the table and keeps the status, also for documents without versions |
 | `localize-status` fails for globals that have a table for languages, and for tables that do not exist yet | Handles both |
 | `relationships-v2-v3` reads the newest snapshot when it runs, so on a new database it does nothing once later migrations exist | The SQL is fixed when the file is created |
@@ -94,7 +96,7 @@ Both suites hold only an app without tests. `drizzle-kit-runtime` is for a scrip
 
 - A step that loses data, such as dropping a column, asks first as in Payload. Without a terminal it is refused.
 - The command line itself belongs to [App definition](app-definition.md).
-- A transaction keeps a lock on nearly everything it creates, changes or drops until it ends. With its default settings, Postgres guarantees room for 6,400 locks and gave up at about 13,000 when we measured it ("out of shared memory"). The test app `fields` needs 3,783 when one migration creates all its tables, and 7,475 when `migrate:fresh` drops its schema. A much larger app needs a higher `max_locks_per_transaction` for these two, as with Payload. Development mode needs about 700, because it saves 100 statements at a time.
+- A transaction keeps a lock on nearly everything it creates, changes or drops until it ends. With its default settings, Postgres guarantees room for 6,400 locks and gave up at about 13,000 when we measured it ("out of shared memory"). The test app `fields` needs 3,783 when one migration creates all its tables, and 7,475 when `migrate:fresh` drops its schema. Payload's `row-ids` needed 11,229 for an app with 648 tables, and 22,334 for one with 1,288, where it failed with default settings. A larger app needs a higher `max_locks_per_transaction` for these three, as with Payload. Development mode needs about 700, because it saves 100 statements at a time.
 
 ## Read in Payload
 
