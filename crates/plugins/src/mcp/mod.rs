@@ -243,6 +243,32 @@ pub struct McpItem {
     pub kind: McpItemKind,
 }
 
+impl McpItem {
+    pub fn collection_slug(&self) -> Option<&str> {
+        match &self.kind {
+            McpItemKind::CollectionTool { slug, .. } => Some(slug),
+            _ => None,
+        }
+    }
+
+    pub fn global_slug(&self) -> Option<&str> {
+        match &self.kind {
+            McpItemKind::GlobalTool { slug, .. } => Some(slug),
+            _ => None,
+        }
+    }
+
+    pub fn type_name(&self) -> &'static str {
+        match self.kind {
+            McpItemKind::CollectionTool { .. } => "collectionTool",
+            McpItemKind::GlobalTool { .. } => "globalTool",
+            McpItemKind::Tool(_) => "tool",
+            McpItemKind::Prompt(_) => "prompt",
+            McpItemKind::Resource(_) => "resource",
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub enum McpItemKind {
     CollectionTool { slug: String, tool: McpTool },
