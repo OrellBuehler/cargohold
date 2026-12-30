@@ -185,7 +185,9 @@ async fn sizes_are_measured_on_the_upright_photo() {
         ImageSize::new("cut").width(40).height(30),
     ]);
     let media = Media::new("sizes", sizes).await;
-    for (turn, extension) in TURNS.flat_map(|turn| ["jpg", "png", "webp"].map(|end| (turn, end))) {
+    for (turn, extension) in
+        TURNS.flat_map(|turn| ["jpg", "png", "tiff", "webp"].map(|end| (turn, end)))
+    {
         let name = format!("{turn}.{extension}");
         let point = document! { "focalX": 50, "focalY": 100 };
         let file = file(&name, turned(extension, turn));

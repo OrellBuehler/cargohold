@@ -4,16 +4,14 @@ use bytes::Bytes;
 use cargohold_contracts::{Error, Result};
 use image::{
     AnimationDecoder, DynamicImage, ImageDecoder, ImageError, ImageReader, Limits, RgbaImage,
-    codecs::{
-        gif::GifDecoder, jpeg::JpegDecoder, png::PngDecoder, tiff::TiffDecoder, webp::WebPDecoder,
-    },
+    codecs::{gif::GifDecoder, jpeg::JpegDecoder, png::PngDecoder, webp::WebPDecoder},
     metadata::{LoopCount, Orientation},
 };
 
 use crate::{
     avif,
     options::{Format, Load},
-    palette_tiff,
+    tiff,
 };
 
 const MAX_MEMORY: u64 = 2 << 30;
@@ -84,21 +82,29 @@ fn is_avif(data: &[u8]) -> bool {
 }
 
 pub fn size_of(data: &Bytes) -> Option<(u32, u32)> {
-    if format_of(data)? == Format::Avif {
-        return avif::size_of(data);
+    match format_of(data)? {
+        Format::Avif => return avif::size_of(data),
+        Format::Tiff => return tiff::size_of(data),
+        _ => {}
     }
     let reader = ImageReader::new(Cursor::new(data)).with_guessed_format();
     reader.ok()?.into_dimensions().ok()
 }
 
 pub fn upright_size_of(data: &Bytes) -> Option<(u32, u32)> {
-    if format_of(data)? == Format::Avif {
-        return avif::size_of(data);
-    }
-    let reader = ImageReader::new(Cursor::new(data)).with_guessed_format();
-    let mut decoder = reader.ok()?.into_decoder().ok()?;
-    let (width, height) = decoder.dimensions();
-    Some(match decoder.orientation().is_ok_and(swaps_sides) {
+    let ((width, height), orientation) = match format_of(data)? {
+        Format::Avif => return avif::size_of(data),
+        Format::Tiff => {
+            let orientation = tiff::orientation(data).and_then(Orientation::from_exif);
+            (tiff::size_of(data)?, orientation)
+        }
+        _ => {
+            let reader = ImageReader::new(Cursor::new(data)).with_guessed_format();
+            let mut decoder = reader.ok()?.into_decoder().ok()?;
+            (decoder.dimensions(), decoder.orientation().ok())
+        }
+    };
+    Some(match orientation.is_some_and(swaps_sides) {
         true => (height, width),
         false => (width, height),
     })
@@ -125,20 +131,7 @@ pub fn decode(data: &Bytes, load: &Load) -> Result<Decoded> {
             let decoder = PngDecoder::with_limits(Cursor::new(data), limits).map_err(corrupt)?;
             decode_still(Format::Png, decoder, load)
         }
-        Some(Format::Tiff) => {
-            let mut decoded = match palette_tiff::Palette::find(data) {
-                Some(palette) => {
-                    palette.decode(data, |width, height| check_pixels(width, height, 1, load))?
-                }
-                None => {
-                    let decoder = TiffDecoder::new(Cursor::new(data)).map_err(corrupt)?;
-                    decode_still(Format::Tiff, decoder, load)?
-                }
-            };
-            decoded.pages = Some(1);
-            decoded.orientation = decoded.orientation.or(Some(1));
-            Ok(decoded)
-        }
+        Some(Format::Tiff) => tiff::decode(data, load),
         Some(Format::Webp) => {
             let mut decoder = WebPDecoder::new(Cursor::new(data)).map_err(corrupt)?;
             if !decoder.has_animation() {
@@ -204,7 +197,11 @@ fn read_metadata(decoder: &mut impl ImageDecoder) -> Metadata {
     }
 }
 
-fn decode_still(format: Format, mut decoder: impl ImageDecoder, load: &Load) -> Result<Decoded> {
+pub fn decode_still(
+    format: Format,
+    mut decoder: impl ImageDecoder,
+    load: &Load,
+) -> Result<Decoded> {
     let (width, height) = decoder.dimensions();
     check_pixels(width, height, 1, load)?;
     decoder.set_limits(memory_limits()).map_err(corrupt)?;
@@ -286,7 +283,7 @@ fn to_bytes(image: DynamicImage) -> DynamicImage {
     }
 }
 
-fn corrupt(error: ImageError) -> Error {
+pub fn corrupt(error: ImageError) -> Error {
     match error {
         ImageError::Limits(_) => Error::internal("Input image exceeds pixel limit"),
         error => Error::internal(format!("Input buffer has corrupt header: {error}")),
