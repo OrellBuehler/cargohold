@@ -31,7 +31,7 @@ pub fn check_settings() -> Result<()> {
                 value if !value.is_nullish() => value,
                 _ => {
                     fail(Some(&Value::from("MAIL_KEY")))?;
-                    None
+                    None::<Value>
                 }
             })
         } else {

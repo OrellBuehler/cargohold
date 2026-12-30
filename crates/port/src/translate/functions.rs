@@ -1,4 +1,4 @@
-use std::rc::Rc;
+use std::{collections::HashMap, rc::Rc};
 
 use oxc::{
     ast::{
@@ -16,6 +16,7 @@ use super::{
     definitions::digest,
     is_whole, locks,
     locks::Access,
+    lost::UNUSED,
     maybe::{LINK_OUTPUTS, SQL_OUTPUTS},
     members::PARSED,
     mentions, passed, replaced,
@@ -365,6 +366,9 @@ impl<'a> Translator<'_, 'a> {
         let Some((file, source)) = self.function_called(&call.callee) else {
             return Ok(None);
         };
+        self.uses_all(call, &source)?;
+        let mut lines = Vec::new();
+        let mut objects = HashMap::new();
         let mut given = Vec::new();
         for slot in slots(&source) {
             let argument = arguments.get(slot.at).copied();
@@ -391,8 +395,18 @@ impl<'a> Translator<'_, 'a> {
                     }
                 }
                 (Some(argument), Some(key), _) => {
-                    let term = self.value(argument)?;
-                    self.member(&term, key)?
+                    let object = match objects.get(&slot.at).cloned() {
+                        Some(object) => object,
+                        None => {
+                            let mut term = self.value(argument)?;
+                            if self.acts(&term) {
+                                term = self.declare_as("source", term, &mut lines);
+                            }
+                            objects.insert(slot.at, term.clone());
+                            term
+                        }
+                    };
+                    self.member(&object, key)?
                 }
                 (Some(argument), None, _) => {
                     match self.given_function(argument, (file, &source), slot.pattern)? {
@@ -402,7 +416,12 @@ impl<'a> Translator<'_, 'a> {
                 }
             });
         }
-        self.call_slots(&call.callee, &given).map(Some)
+        let term = self.call_slots(&call.callee, &given)?;
+        if lines.is_empty() {
+            return Ok(Some(term));
+        }
+        let code = format!("{{\n{}\n{}\n}}", lines.join("\n"), term.code);
+        Ok(Some(Term { code, ..term }))
     }
 
     pub fn call_with(&mut self, callee: &Expression<'a>, given: &[Term]) -> Result<Term> {
@@ -465,7 +484,10 @@ impl<'a> Translator<'_, 'a> {
         let mut arguments = Vec::new();
         for (at, (term, kind)) in given.iter().zip(&function.kinds).enumerate() {
             if function.skipped.contains(&at) {
-                continue;
+                match self.acts(term) {
+                    true => return stop(UNUSED),
+                    false => continue,
+                }
             }
             arguments.push(match *kind {
                 Given::Json => self.lent_option(term)?,

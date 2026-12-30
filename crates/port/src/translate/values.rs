@@ -13,7 +13,9 @@ use super::{
     changes::is_field_data,
     conditions::Condition,
     intl::intl_name,
-    is_empty_object, is_whole, maybe,
+    is_empty_object, is_whole,
+    lost::NOTHING,
+    maybe,
     members::{OPERATION_RESULT, is_answer},
     operations::{DATA, DOC},
     part, responses, schemas, sql,
@@ -65,6 +67,14 @@ pub fn is_only_for_need(code: &str) -> bool {
 
 impl<'a> Translator<'_, 'a> {
     pub fn value(&mut self, expression: &Expression<'a>) -> Result<Term> {
+        let term = self.any_value(expression)?;
+        Ok(match term.kind == Kind::Undefined && !term.is_nothing() {
+            true => Term::new(format!("{{\n{};\n{NOTHING}\n}}", term.code), Kind::Owned),
+            false => term,
+        })
+    }
+
+    pub fn any_value(&mut self, expression: &Expression<'a>) -> Result<Term> {
         let work = &self.project.work;
         work.set(work.get() + 1);
         if work.get() > MAX_WORK {
@@ -958,7 +968,7 @@ impl<'a> Translator<'_, 'a> {
                 Value::String(text) => quote(text),
                 value => format!("json!({})", json_code(value)),
             }),
-            Kind::Undefined => Ok("None::<Value>".into()),
+            Kind::Undefined => Ok(NOTHING.into()),
             Kind::Unknown(name) => stop(format!("reads `{name}`")),
             Kind::Choice => stop("uses a function or an object chosen by a name"),
             Kind::Data => stop(format!("uses `{}`", term.code)),
@@ -1049,7 +1059,7 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn json(&mut self, term: &Term, can_move: bool) -> Result<String> {
-        Ok(match term.kind {
+        let code = match term.kind {
             Kind::Date => texts::date_value(term).code,
             Kind::SchemaError => schemas::error_value(term).code,
             Kind::Constant => constant_json(&term.constant),
@@ -1057,6 +1067,13 @@ impl<'a> Translator<'_, 'a> {
             Kind::Documents | Kind::Fields(_) => self.reference(term)?,
             Kind::Item if !term.is_place => term.code.clone(),
             _ => self.json_option(term, can_move)?,
+        };
+        let is_block = code
+            .strip_prefix("{\n")
+            .is_some_and(|code| !code.trim_start().starts_with(['"', '(']));
+        Ok(match is_block && !can_move {
+            true => format!("({code})"),
+            false => code,
         })
     }
 
@@ -1073,7 +1090,7 @@ impl<'a> Translator<'_, 'a> {
             Kind::SchemaError => schemas::error_value(term).code,
             Kind::Link => return stop("keeps an address as a value"),
             Kind::Constant => format!("Some({})", constant_value(&term.constant)),
-            Kind::Undefined if term.code.ends_with('?') => {
+            Kind::Undefined if !term.is_nothing() => {
                 format!("{{\n{};\nNone\n}}", term.code)
             }
             Kind::Undefined => "None".into(),

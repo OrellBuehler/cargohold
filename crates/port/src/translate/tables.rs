@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 
 use super::{
     Kind, Local, Part, Resolved, Result, Source, Term, Translator, calls::MAX_DEPTH, part, source,
-    stop, values::bare, waits,
+    stop, values::bare,
 };
 use crate::{
     graph::{Item, NodeIndex, NodeKind},
@@ -401,7 +401,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             self.chosen = None;
             let term = term?;
             let code = match term.kind {
-                Kind::Undefined if waits(&term.code) || term.code.ends_with('?') => {
+                Kind::Undefined if !term.is_nothing() => {
                     format!("{{\n{};\nNone\n}}", term.code)
                 }
                 _ => bare(&self.json_option(&term, true)?).to_string(),

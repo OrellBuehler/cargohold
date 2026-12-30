@@ -385,7 +385,7 @@ impl<'a> Translator<'_, 'a> {
             }
             _ => {}
         }
-        let term = self.value(expression)?;
+        let term = self.any_value(expression)?;
         if output == Output::Date {
             return match term.kind {
                 Kind::Date => Ok(self.leaf(bare(&term.code))),
@@ -474,9 +474,8 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn returned(&mut self, term: &Term, output: Output) -> Result<String> {
-        let is_effect = output == Output::Unit || term.kind == Kind::Undefined;
-        let is_failing = term.kind == Kind::Undefined && term.code.ends_with('?');
-        if is_failing || is_effect && term.code.contains(".await") {
+        let is_effect = output == Output::Unit && self.acts(term);
+        if is_effect || term.kind == Kind::Undefined && !term.is_nothing() {
             let nothing = self.nothing(output)?;
             return Ok(format!("{{\n{};\n{nothing}\n}}", term.code));
         }

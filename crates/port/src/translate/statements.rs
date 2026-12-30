@@ -204,25 +204,50 @@ impl<'a> Translator<'_, 'a> {
                                 else {
                                     return stop("takes a list apart");
                                 };
-                                let term = match self.awaited(value) {
-                                    Err(stop) if !matches!(stop, Stop::Reason(_)) => {
-                                        return Err(stop);
-                                    }
-                                    term => term,
-                                };
+                                let term = self.awaited(value);
+                                let term = self.unless_lost((self, pattern), value, term)?;
                                 let term = self.declare(pattern, term, &mut lines);
                                 self.bind_here(pattern, term, &mut lines);
                             }
+                            for value in &array.elements[pattern.elements.len()..] {
+                                match value.as_expression() {
+                                    Some(value) if self.may_act(value) => {
+                                        lines.extend(self.awaited_effect(value)?);
+                                    }
+                                    Some(_) => {}
+                                    None => return stop("takes a list apart"),
+                                }
+                            }
                             continue;
                         }
+                        if let Some(value) = &declarator.init
+                            && self.is_unused(&declarator.id)
+                            && self.may_act(value)
+                        {
+                            let names = self.names.clone();
+                            match self.effect(value) {
+                                Ok(line) => {
+                                    lines.extend(line.filter(|line| !line.is_empty()));
+                                    continue;
+                                }
+                                Err(Stop::Reason(_)) => self.names = names,
+                                Err(stop) => return Err(stop),
+                            }
+                        }
                         let term = match &declarator.init {
-                            Some(value) => match self.value(value) {
-                                Err(stop) if !matches!(stop, Stop::Reason(_)) => return Err(stop),
-                                term => term,
-                            },
+                            Some(value) => {
+                                let term = self.any_value(value);
+                                self.unless_lost((self, &declarator.id), value, term)?
+                            }
                             None => stop("declares a variable without a value"),
                         };
-                        let term = self.declare(&declarator.id, term, &mut lines);
+                        let term = match term {
+                            Ok(term) if self.acts(&term) && self.is_unused(&declarator.id) => {
+                                lines.push(term.into_line());
+                                continue;
+                            }
+                            term => self.declare(&declarator.id, term, &mut lines),
+                        };
                         self.bind_here(&declarator.id, term, &mut lines);
                         if let (BindingPattern::ObjectPattern(_), Some(value)) =
                             (&declarator.id, &declarator.init)
@@ -405,6 +430,10 @@ impl<'a> Translator<'_, 'a> {
             },
             _ => term,
         };
+        if term.kind == Kind::Undefined && !term.is_nothing() {
+            lines.push(format!("{};", term.code));
+            return Term::undefined();
+        }
         let is_free = term.is_place
             && !changes
             && !(matches!(term.kind, Kind::Json) && term.code.matches(".prop(").count() > 1)
@@ -628,8 +657,10 @@ impl<'a> Translator<'_, 'a> {
         {
             return Ok(Some(format!("{};", term.code)));
         }
-        let Ok((mut inner, source)) = self.helper(call) else {
-            return Ok(None);
+        let calls = format!("calls {}", self.snippet(&call.callee));
+        let (mut inner, source) = match self.helper(call) {
+            Err(Stop::Reason(reason)) if reason.is(&calls) => return Ok(None),
+            helper => helper?,
         };
         if source.is_async && !is_awaited {
             return stop(format!("does not wait for {}", self.snippet(&call.callee)));

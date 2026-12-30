@@ -96,6 +96,11 @@ async fn run_2(names: Option<&Value>) -> Result<Option<Value>> {
     result
 }
 
+fn lock_noted() -> Held<Option<Value>> {
+    static NOTED: Shared<Option<Value>> = Shared::new(|| Some(json!([])));
+    NOTED.lock()
+}
+
 pub async fn waiting_before_change(args: BeforeChangeArgs) -> Result<Option<Document>> {
     let mut names: Option<Value> = Some(json!([]));
     for item in args.data.prop("items").each().iter() {
@@ -380,5 +385,96 @@ pub async fn waiting_before_change_11(args: BeforeChangeArgs) -> Result<Option<D
     }
     Ok(Some(
         Document::new().with("all", &names).with("runs", &*runs),
+    ))
+}
+
+pub async fn waiting_before_change_12(args: BeforeChangeArgs) -> Result<Option<Document>> {
+    let mut noted = lock_noted();
+    noted.append("first");
+    {
+        drop(noted);
+        sleep(1).await;
+        let mut noted = lock_noted();
+        noted.append("second");
+        let _ = noted.length();
+    }
+    let third = run_async(async {
+        sleep(1).await;
+        let mut noted = lock_noted();
+        noted.append("third");
+        Ok(noted.length().to_json())
+    })
+    .await?;
+    {
+        sleep(1).await;
+        let mut noted = lock_noted();
+        noted.append("fourth");
+        let _ = noted.length();
+    }
+    let greeting = run_async(async {
+        let _ = run_async(async {
+            sleep(1).await;
+            let mut noted = lock_noted();
+            noted.append("fifth");
+            Ok(noted.length().to_json())
+        })
+        .await?;
+        if !args.data.prop("name").is_truthy() {
+            return Ok(Some(Value::from("Nobody")));
+        }
+        Ok(Some(Value::from(format!(
+            "Hello {}",
+            args.data.prop("name").to_text()
+        ))))
+    })
+    .await?;
+    let title = run_async(async {
+        let source = run_async(async {
+            {
+                sleep(1).await;
+                let mut noted = lock_noted();
+                noted.append("sixth");
+                let _ = noted.length();
+            }
+            Ok(Some(json!({ "name": "sixth", "kind": "made" })))
+        })
+        .await?;
+        if !source.prop("name").is_truthy() {
+            return Ok(source.prop("kind").cloned());
+        }
+        Ok(Some(Value::from(format!(
+            "{}, {}",
+            source.prop("name").to_text(),
+            source.prop("kind").to_text()
+        ))))
+    })
+    .await?;
+    let nothing = run_async(async {
+        let _ = run_async(async {
+            sleep(1).await;
+            let mut noted = lock_noted();
+            noted.append("seventh");
+            Ok(noted.length().to_json())
+        })
+        .await?;
+        let mut noted = lock_noted();
+        noted.append("chosen");
+        Ok(Some(Value::Null))
+    })
+    .await?;
+    let mut noted = lock_noted();
+    let missing = run(|| {
+        noted.append("eighth");
+        None::<Value>
+    })
+    .defined_or("missing");
+    Ok(Some(
+        Document::new()
+            .with("third", &third)
+            .with("greeting", &greeting)
+            .with("title", &title)
+            .with("nothing", &nothing)
+            .with("missing", &missing)
+            .with("notes", noted.join(" ")),
     ))
 }

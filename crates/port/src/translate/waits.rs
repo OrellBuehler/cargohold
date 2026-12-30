@@ -51,7 +51,7 @@ impl<'a> Translator<'_, 'a> {
                 Some(term) => Ok(term),
                 None => stop(format!("waits for {}", self.snippet(expression))),
             },
-            (_, Some(Part::Call(call))) => match self.value(expression) {
+            (_, Some(Part::Call(call))) => match self.any_value(expression) {
                 Ok(term) => Ok(term),
                 Err(Stop::Reason(reason))
                     if reason.is(&format!("calls {}", self.snippet(&call.callee))) =>
@@ -60,7 +60,7 @@ impl<'a> Translator<'_, 'a> {
                 }
                 Err(stop) => Err(stop),
             },
-            _ => self.value(expression),
+            _ => self.any_value(expression),
         }
     }
 
@@ -655,7 +655,7 @@ impl<'a> Translator<'_, 'a> {
     pub fn quiet_steps(&mut self, body: Body<'a>) -> Result<String> {
         match body {
             Body::Value(value) => {
-                let code = match self.try_out(|own| own.value(value)) {
+                let code = match self.try_out(|own| own.any_value(value)) {
                     Ok(term) if waits(&term.code) => self.awaited_effect(value)?,
                     Ok(term) if term.kind == Kind::Constant => None,
                     Ok(term) if term.kind == Kind::Undefined && term.code == "None" => None,

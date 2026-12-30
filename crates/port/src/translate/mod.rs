@@ -15,6 +15,7 @@ mod local_api;
 mod locks;
 mod logins;
 mod loops;
+mod lost;
 mod maybe;
 mod members;
 mod operations;
@@ -679,7 +680,24 @@ fn finished(body: &str) -> String {
     for (call, _) in constants(&body) {
         body = passed(&body, &call);
     }
-    body
+    let is_name = |name: &str| {
+        let mut letters = name.chars();
+        name != "_" && letters.all(|letter| letter.is_alphanumeric() || letter == '_')
+    };
+    let lines = body.split('\n').map(|line| {
+        let declared = line
+            .trim_start()
+            .strip_prefix("let ")
+            .and_then(|declared| declared.split_once(" = "))
+            .map(|(name, _)| name);
+        match declared {
+            Some(name) if is_name(name) && places(&body, name).nth(1).is_none() => {
+                line.replacen(name, "_", 1)
+            }
+            _ => line.into(),
+        }
+    });
+    lines.collect::<Vec<_>>().join("\n")
 }
 
 fn attempts(

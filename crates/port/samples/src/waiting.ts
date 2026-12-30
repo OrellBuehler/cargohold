@@ -42,6 +42,39 @@ const run = async (names: string[]) => {
   }
 }
 
+const noted: string[] = []
+
+const note = (text: string) => {
+  noted.push(text)
+}
+
+const noteLater = async (text: string) => {
+  await pause()
+  noted.push(text)
+  return noted.length
+}
+
+const made = async (name: string) => {
+  await noteLater(name)
+  return { name, kind: 'made' }
+}
+
+const greet = (name: string, _count?: number) => {
+  if (!name) return 'Nobody'
+  return `Hello ${name}`
+}
+
+const titleOf = ({ name, kind }) => {
+  if (!name) return kind
+  return `${name}, ${kind}`
+}
+
+const chosen = (isWanted: boolean, count: number) => {
+  note('chosen')
+  if (isWanted) return count
+  return null
+}
+
 export const waiting: CollectionBeforeChangeHook[] = [
   async ({ data }) => {
     const names = []
@@ -159,5 +192,15 @@ export const waiting: CollectionBeforeChangeHook[] = [
       runs += names.length
     }
     return { all: names, runs }
+  },
+  async ({ data }) => {
+    const first = note('first')
+    const second = await noteLater('second')
+    const [third] = await Promise.all([noteLater('third'), noteLater('fourth')])
+    const greeting = greet(data.name, await noteLater('fifth'))
+    const title = titleOf(await made('sixth'))
+    const nothing = chosen(false, await noteLater('seventh'))
+    const missing = note('eighth') ?? 'missing'
+    return { third, greeting, title, nothing, missing, notes: noted.join(' ') }
   },
 ]
