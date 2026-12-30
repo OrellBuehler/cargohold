@@ -1,17 +1,22 @@
-use oxc::ast::{
-    AstKind,
-    ast::{Argument, BindingIdentifier, CallExpression, Expression, TaggedTemplateExpression},
+use oxc::{
+    ast::{
+        AstKind,
+        ast::{Argument, BindingIdentifier, CallExpression, Expression, TaggedTemplateExpression},
+    },
+    span::GetSpan,
 };
 
 use super::{
-    Kind, Local, Part, Result, Term, Translator,
+    HELPER, Kind, Local, Part, Result, Term, Translator, big_ints,
     callbacks::only_expressions,
     calls::single,
+    functions::Function,
     maybe::{optional, owned, whole},
     part, stop,
+    transactions::{is_transaction, lent},
     values::{Property, bare},
 };
-use crate::rust::quote;
+use crate::{project::FileId, rust::quote};
 
 pub fn session_of(test: &str, yes: &Term, no: &Term) -> Option<Term> {
     let id = test.strip_suffix(".is_some()")?;
@@ -23,50 +28,39 @@ pub fn session_of(test: &str, yes: &Term, no: &Term) -> Option<Term> {
 
 impl<'a> Translator<'_, 'a> {
     pub fn session(&mut self, sessions: &Term, id: &Expression<'a>) -> Result<Term> {
-        let inner = id.get_inner_expression();
-        match inner {
-            Expression::CallExpression(call)
-                if self.is_global(&call.callee) && self.snippet(&call.callee) == "`String`" =>
-            {
-                if let Some(id) = call.arguments.first().and_then(Argument::as_expression) {
-                    return self.session(sessions, id);
-                }
-            }
-            Expression::TemplateLiteral(own)
-                if own.expressions.len() == 1
-                    && own.quasis.iter().all(|text| text.value.raw.is_empty()) =>
-            {
-                return self.session(sessions, &own.expressions[0]);
-            }
-            _ => {}
+        let id = self.transaction(id)?;
+        if !is_transaction(&id) {
+            return stop("looks up a session by something else than a transaction");
         }
-        let id = self.value(id)?;
-        if id.kind != Kind::Flag || !id.code.ends_with(".transaction") {
-            return stop("looks up a session by something else than `req.transactionID`");
-        }
+
         Ok(Term::new(
-            format!("{}.drizzle_session({}.as_ref())", sessions.code, id.code),
+            format!("{}.drizzle_session({})", sessions.code, lent(&id)),
             Kind::MaybeDrizzle,
         ))
     }
 
     fn is_sql(&self, expression: &Expression<'a>) -> bool {
-        self.imported(expression).is_some_and(|(package, name)| {
-            let package = package.strip_prefix("@payloadcms/db-").unwrap_or(&package);
-            name == "sql"
-                && [
-                    "drizzle-orm",
-                    "postgres",
-                    "sqlite",
-                    "vercel-postgres",
-                    "d1-sqlite",
-                ]
-                .iter()
-                .any(|own| {
-                    let rest = package.strip_prefix(own);
-                    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-                })
-        })
+        self.is_sql_in(self.file, expression)
+    }
+
+    fn is_sql_in(&self, file: FileId, expression: &Expression<'a>) -> bool {
+        self.imported_in(file, expression)
+            .is_some_and(|(package, name)| {
+                let package = package.strip_prefix("@payloadcms/db-").unwrap_or(&package);
+                name == "sql"
+                    && [
+                        "drizzle-orm",
+                        "postgres",
+                        "sqlite",
+                        "vercel-postgres",
+                        "d1-sqlite",
+                    ]
+                    .iter()
+                    .any(|own| {
+                        let rest = package.strip_prefix(own);
+                        rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+                    })
+            })
     }
 
     pub fn sql_template(&mut self, own: &TaggedTemplateExpression<'a>) -> Result<Option<Term>> {
@@ -103,6 +97,7 @@ impl<'a> Translator<'_, 'a> {
                 continue;
             }
             values.push(match term.kind {
+                Kind::BigInt => format!("Some(Value::from({}))", big_ints::text(&term)),
                 Kind::Number => format!("sql_number({})", bare(&term.code)),
                 _ => self.json_option(&term, true)?,
             });
@@ -222,16 +217,44 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn is_sql_part(&self, expression: &Expression<'a>) -> bool {
+        self.is_sql_part_in(self.file, expression)
+    }
+
+    fn is_sql_part_in(&self, file: FileId, expression: &Expression<'a>) -> bool {
         match expression.get_inner_expression() {
-            Expression::TaggedTemplateExpression(own) => self.is_sql(&own.tag),
+            Expression::TaggedTemplateExpression(own) => self.is_sql_in(file, &own.tag),
             _ => match part(expression) {
                 Some(Part::Call(call)) => match part(&call.callee) {
-                    Some(Part::Static(callee)) => self.is_sql(&callee.object),
+                    Some(Part::Static(callee)) => self.is_sql_in(file, &callee.object),
                     _ => false,
                 },
                 _ => false,
             },
         }
+    }
+
+    pub fn sql_constant(
+        &mut self,
+        file: FileId,
+        name: &str,
+        init: &'a Expression<'a>,
+    ) -> Result<Option<Term>> {
+        if !self.is_sql_part_in(file, init) {
+            return Ok(None);
+        }
+        let key = (file, init.span().start);
+        let own = format!("{HELPER}{}_{}", key.0, key.1);
+        if !self.functions.contains_key(&key) {
+            let term = self.outside_value(file, init)?;
+            if term.kind != Kind::Sql {
+                return Ok(None);
+            }
+            self.functions.insert(
+                key,
+                Function::constant(&own, name, &term.code, "Sql").into(),
+            );
+        }
+        Ok(Some(Term::new(format!("{own}()"), Kind::Sql)))
     }
 
     pub fn declare_sql_parts(

@@ -3,13 +3,19 @@ use oxc::{
         AstKind,
         ast::{BindingPattern, Expression},
     },
-    semantic::SymbolId,
+    semantic::{AstNodes, NodeId},
     span::GetSpan,
 };
 
 use super::{
-    Body, Capture, Kind, LATER_WAIT, Local, Mode, Output, Part, Result, Source, Stop, Term,
-    Translator, WAIT, mentions, part, passed, states::has_state, stop,
+    Body, Capture, Kind, LATER_WAIT, Local, Mode, OWN, Output, Part, Result, Source, Stop, Term,
+    Translator, WAIT,
+    functions::{Given, returns},
+    inside, mentions, part, passed,
+    responses::RESPONSE_AS_VALUE,
+    states::SHARED,
+    stop,
+    values::bare,
 };
 use crate::project::FileId;
 
@@ -29,21 +35,63 @@ const LIST_METHODS: &[&str] = &[
 pub struct Work {
     pub arity: usize,
     pub is_async: bool,
+    is_kept: bool,
     can_fail: bool,
-    gives_response: bool,
+    gives: Gives,
+    pub gets_request: bool,
+    renews: bool,
+    requests: u8,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Gives {
+    Answer(Option<&'static str>),
+    Response,
+    Value,
+}
+
+fn known_key(key: &str) -> Option<&'static str> {
+    const KEYS: &[&str] = &[
+        "answer",
+        "blocked",
+        "denied",
+        "err",
+        "error",
+        "errorResponse",
+        "failure",
+        "reply",
+        "res",
+        "response",
+        "stop",
+    ];
+    KEYS.iter().find(|own| **own == key).copied()
 }
 
 impl Work {
+    fn takes_request(self, at: usize) -> bool {
+        self.requests & 1 << at != 0
+    }
+
     pub fn rust(self, is_boxed: bool) -> String {
         let given = if self.is_async {
             "Option<Value>"
         } else {
             "Option<&Value>"
         };
-        let given = vec![given; self.arity].join(", ");
-        let output = match self.gives_response {
-            true => "Response",
-            false => "Option<Value>",
+        let mut given: Vec<&str> = (0..self.arity)
+            .map(|at| match self.takes_request(at) {
+                true => "Req",
+                false => given,
+            })
+            .collect();
+        if self.gets_request {
+            given.insert(0, "Req");
+        }
+        let given = given.join(", ");
+        let output = match self.gives {
+            Gives::Answer(_) => "Answer",
+            Gives::Response => "Response",
+            Gives::Value => "Option<Value>",
         };
         let output = match (self.is_async, self.can_fail) {
             (true, _) => format!("BoxFuture<'f, Result<{output}>>"),
@@ -61,20 +109,31 @@ impl Work {
 
 #[derive(Default)]
 pub struct Uses {
+    is_unknown: bool,
     calls: usize,
     given: usize,
     lists: usize,
     others: usize,
+    requests: u8,
+    is_kept: bool,
     waits: bool,
 }
 
+impl Uses {
+    pub fn unknown() -> Self {
+        Self {
+            is_unknown: true,
+            ..Self::default()
+        }
+    }
+}
+
 impl<'a> Translator<'_, 'a> {
-    fn uses_of(&self, file: FileId, symbol: SymbolId) -> Uses {
+    pub fn uses_of(&self, file: FileId, found: Vec<NodeId>) -> Uses {
         let semantic = &self.project.files[file].semantic;
         let nodes = semantic.nodes();
         let mut uses = Uses::default();
-        for reference in semantic.symbol_references(symbol) {
-            let node = reference.node_id();
+        for node in found {
             let own = nodes.kind(node).span();
             let AstKind::CallExpression(call) = nodes.parent_kind(node) else {
                 uses.others += 1;
@@ -86,6 +145,8 @@ impl<'a> Translator<'_, 'a> {
                         if LIST_METHODS.contains(&callee.property.name.as_str()) =>
                     {
                         uses.lists += 1;
+                        uses.waits |= is_waited_for(nodes, nodes.parent_id(node));
+                        uses.is_kept |= callee.property.name != "forEach";
                     }
                     _ => uses.others += 1,
                 }
@@ -93,21 +154,19 @@ impl<'a> Translator<'_, 'a> {
             }
             uses.calls += 1;
             uses.given = uses.given.max(call.arguments.len());
-            let mut outer = nodes.parent_id(nodes.parent_id(node));
-            while matches!(
-                nodes.kind(outer),
-                AstKind::ParenthesizedExpression(_)
-                    | AstKind::TSAsExpression(_)
-                    | AstKind::TSNonNullExpression(_)
-            ) {
-                outer = nodes.parent_id(outer);
+            for (at, argument) in call.arguments.iter().enumerate().take(8) {
+                let argument = argument.as_expression();
+                if argument.is_some_and(|own| self.project.is_request(file, own, 0)) {
+                    uses.requests |= 1 << at;
+                }
             }
-            uses.waits |= matches!(
-                nodes.kind(outer),
-                AstKind::ArrowFunctionExpression(_)
-                    | AstKind::AwaitExpression(_)
-                    | AstKind::ReturnStatement(_)
-            );
+            let outer = outer_of(nodes, nodes.parent_id(node));
+            uses.waits |= is_waited_for(nodes, nodes.parent_id(node))
+                || matches!(
+                    nodes.kind(outer),
+                    AstKind::ArrowFunctionExpression(_) | AstKind::ReturnStatement(_)
+                );
+            uses.is_kept |= !matches!(nodes.kind(outer), AstKind::ExpressionStatement(_));
         }
         uses
     }
@@ -116,7 +175,10 @@ impl<'a> Translator<'_, 'a> {
         source.patterns().iter().any(|pattern| {
             let names = pattern.get_binding_identifiers();
             names.iter().any(|name| {
-                let uses = self.uses_of(file, name.symbol_id());
+                let semantic = &self.project.files[file].semantic;
+                let references = semantic.symbol_references(name.symbol_id());
+                let found = references.map(|reference| reference.node_id()).collect();
+                let uses = self.uses_of(file, found);
                 uses.calls + uses.lists > 0
             })
         })
@@ -126,7 +188,7 @@ impl<'a> Translator<'_, 'a> {
         &mut self,
         argument: &Expression<'a>,
         (file, callee): (FileId, &Source<'a>),
-        pattern: &BindingPattern<'a>,
+        uses: Uses,
     ) -> Result<Option<Term>> {
         let source = match self.function_at(argument) {
             Some(source) => source,
@@ -140,23 +202,28 @@ impl<'a> Translator<'_, 'a> {
                 _ => return Ok(None),
             },
         };
-        let Some(name) = pattern.get_binding_identifier() else {
+        if uses.is_unknown {
             return stop("gives a function to another one in an unusual way");
-        };
-        let uses = self.uses_of(file, name.symbol_id());
+        }
         let count = source.parameters.items.len();
         if source.parameters.rest.is_some() || uses.lists > 0 && count > 2 {
             return stop("gives a function to another one in an unusual way");
         }
+        let is_async = source.is_async || callee.is_async && uses.waits;
+        let renews = is_async && self.project.renews(file, callee.span);
         let work = Work {
             arity: match (uses.lists, uses.others) {
                 (0, 0) => uses.given,
                 (0, _) => uses.given.max(count),
                 _ => uses.given.max(count.max(1)),
             },
-            is_async: source.is_async || callee.is_async && uses.waits,
+            is_async,
+            is_kept: uses.is_kept,
             can_fail: false,
-            gives_response: false,
+            gives: Gives::Value,
+            gets_request: renews && uses.requests == 0,
+            renews,
+            requests: if is_async { uses.requests } else { 0 },
         };
         let mode = self.mode.clone();
         self.mode.throws = false;
@@ -174,31 +241,22 @@ impl<'a> Translator<'_, 'a> {
         work: Work,
     ) -> Result<Term> {
         if work.is_async {
-            let (code, gives_response) = self.async_function(argument, source, work.arity)?;
-            let work = Work {
-                can_fail: true,
-                gives_response,
-                ..work
-            };
-            return Ok(Term::new(code, Kind::Function(work)));
+            return self.async_function(argument, source, work);
         }
         let before = self.clone();
-        let ((code, gives_response), can_fail) =
-            match self.sync_function(argument, source, work.arity, false) {
-                Err(Stop::Throws) => {
-                    *self = before;
-                    (
-                        self.sync_function(argument, source, work.arity, true)?,
-                        true,
-                    )
-                }
-                code => (code?, false),
-            };
+        let ways = (work.arity, work.is_kept);
+        let ((code, gives), can_fail) = match self.sync_function(argument, source, ways, false) {
+            Err(Stop::Throws) => {
+                *self = before;
+                (self.sync_function(argument, source, ways, true)?, true)
+            }
+            code => (code?, false),
+        };
         Ok(Term::new(
             code,
             Kind::Function(Work {
                 can_fail,
-                gives_response,
+                gives,
                 ..work
             }),
         ))
@@ -218,15 +276,20 @@ impl<'a> Translator<'_, 'a> {
         argument: &Expression<'a>,
         source: &Source<'a>,
         given: &[Term],
-    ) -> Result<(String, bool)> {
+        is_kept: bool,
+    ) -> Result<(String, Gives)> {
         if self.function_at(argument).is_none() {
             let term = self.call_with(argument, given)?;
-            let is_response = term.kind == Kind::Response;
-            let code = match is_response {
-                true => term.code,
-                false => self.json_option(&term, true)?,
+            let gives = match term.kind {
+                Kind::Answer => Gives::Answer(term.constant.as_str().and_then(known_key)),
+                Kind::Response => Gives::Response,
+                _ => Gives::Value,
             };
-            return Ok((self.leaf(code), is_response));
+            let code = match gives {
+                Gives::Value => self.json_option(&term, true)?,
+                _ => term.code,
+            };
+            return Ok((self.leaf(code), gives));
         }
         for (at, parameter) in source.parameters.items.iter().enumerate() {
             let term = given.get(at).cloned().unwrap_or_else(Term::undefined);
@@ -238,9 +301,9 @@ impl<'a> Translator<'_, 'a> {
         }
         let last = if self.mode.throws { "Ok(None)" } else { "None" };
         let before = self.clone();
-        let mut is_response = false;
+        let mut gives = Gives::Value;
         let code = match source.body {
-            Body::Statements(_) if source.gives() == Output::Unit => {
+            Body::Statements(own) if source.gives() == Output::Unit && !returns(own, |_| true) => {
                 format!("{}\n{last}", self.steps_of(source.body)?)
             }
             body => match self.body(body, Output::FieldValue) {
@@ -248,12 +311,31 @@ impl<'a> Translator<'_, 'a> {
                     self.clone_from(&before);
                     match (self.body(body, Output::Response), body) {
                         (Ok(code), _) => {
-                            is_response = true;
+                            gives = Gives::Response;
                             code
+                        }
+                        (Err(Stop::Reason(_)), _) if reason.is(RESPONSE_AS_VALUE) => {
+                            self.clone_from(&before);
+                            let answers = std::mem::take(&mut self.answers);
+                            let code = self.body(body, Output::Answer);
+                            let answers = std::mem::replace(&mut self.answers, answers);
+                            let key = answers.key.as_deref().and_then(known_key);
+                            let is_known = key.is_some() == answers.key.is_some();
+                            if !is_known || key.is_some() == answers.is_whole {
+                                return stop(reason);
+                            }
+                            gives = Gives::Answer(key);
+                            code?
                         }
                         (Err(Stop::Reason(_)), Body::Value(_)) => {
                             *self = before;
-                            format!("{}\n{last}", self.steps_of(body)?)
+                            match self.steps_of(body) {
+                                Err(Stop::Reason(_)) => return stop(reason),
+                                Ok(steps) if is_kept && mentions(&steps, "in_background") => {
+                                    return stop(reason);
+                                }
+                                steps => format!("{}\n{last}", steps?),
+                            }
                         }
                         (Err(Stop::Reason(_)), _) => return stop(reason),
                         (Err(stop), _) => return Err(stop),
@@ -262,16 +344,16 @@ impl<'a> Translator<'_, 'a> {
                 code => code?,
             },
         };
-        Ok((self.with_changes(self.with_first(code)), is_response))
+        Ok((self.with_changes(self.with_first(code)), gives))
     }
 
     fn sync_function(
         &mut self,
         argument: &Expression<'a>,
         source: &Source<'a>,
-        arity: usize,
+        (arity, is_kept): (usize, bool),
         can_fail: bool,
-    ) -> Result<(String, bool)> {
+    ) -> Result<(String, Gives)> {
         let all = self.names.clone();
         let names = self.parameters_of(source, arity);
         let given: Vec<Term> = names
@@ -283,28 +365,30 @@ impl<'a> Translator<'_, 'a> {
         self.mode.fills_output = false;
         let changed = std::mem::take(&mut self.changed);
         let first = std::mem::take(&mut self.first);
-        let code = self.inside_callback(|own| own.work_body(argument, source, &given));
+        let code = self.inside_callback(|own| own.work_body(argument, source, &given, is_kept));
         self.first = first;
         let own = std::mem::replace(&mut self.changed, changed);
         self.mode = mode;
         self.names = all.clone();
-        let (code, is_response) = code?;
-        if own.iter().any(|name| all.contains(name)) {
-            return stop("changes a value in a function that is given to another one");
+        let (code, gives) = code?;
+        if let Some(name) = own.iter().find(|name| all.contains(*name)) {
+            return Err(self.shares(name));
         }
+        let code = self.with_own_locks(code)?;
         let code = closure(&names, &code, false, |code| match code.contains('\n') {
             true => format!("{{\n{code}\n}}"),
             false => code.into(),
         });
-        Ok((code, is_response))
+        Ok((code, gives))
     }
 
     fn async_function(
         &mut self,
         argument: &Expression<'a>,
         source: &Source<'a>,
-        arity: usize,
-    ) -> Result<(String, bool)> {
+        work: Work,
+    ) -> Result<Term> {
+        self.drop_locals_of(argument.span());
         let mut inner = self.separate(Mode {
             throws: true,
             copied: self.mode.copied.clone(),
@@ -313,25 +397,55 @@ impl<'a> Translator<'_, 'a> {
             ..Mode::default()
         });
         inner.is_in_callback = false;
-        let names = inner.parameters_of(source, arity);
+        if let Some(captures) = &mut inner.captures {
+            captures.is_renewed = work.gets_request;
+            captures.given = Some(argument.span());
+        }
+        if work.gets_request {
+            inner.given.retain(|_, kind| *kind != Given::Request);
+            let given = &inner.given;
+            inner
+                .lent
+                .retain(|name| !self.given.contains_key(name) || given.contains_key(name));
+        }
+        let mut names = inner.parameters_of(source, work.arity);
         let given: Vec<Term> = names
             .iter()
-            .map(|name| Term::place(&**name, Kind::Owned))
+            .enumerate()
+            .map(|(at, name)| match work.takes_request(at) {
+                true => Term::place(&**name, Kind::Request),
+                false => Term::place(&**name, Kind::Owned),
+            })
             .collect();
-        let (mut code, is_response) = inner.work_body(argument, source, &given)?;
-        if has_state(&code) {
-            return stop("uses a value which changes in a function that is given to another one");
+        let own = given.iter().find(|own| own.kind == Kind::Request);
+        if let Some(own) = own {
+            inner.request = Some(own.code.clone());
         }
+        let (mut code, gives) = inner.work_body(argument, source, &given, work.is_kept)?;
+        code = inner.with_locks(code)?;
         let taken = inner.captures.map(|captures| captures.taken);
-        let mut lines = String::new();
+        let locks = self.locks_in(&code).into_iter();
+        let mut lines: String = locks
+            .map(|lock| format!("let {lock} = &{lock};\n"))
+            .collect();
+        let mut request = None;
         for (name, capture) in taken.iter().flatten() {
             if !mentions(&code, name) {
                 continue;
             }
             if inner.changed.contains(name) {
-                return stop("changes a value in a function that is given to another one");
+                return Err(self.shares(&capture.code));
+            }
+            if work.renews && !work.gets_request && capture.kind == Some(Kind::Request) {
+                return stop("uses two requests in a function that is given to another one");
             }
             let place = self.outer_place(capture)?;
+            if work.gets_request && capture.kind == Some(Kind::Request) {
+                if request.replace((name.clone(), place)).is_some() {
+                    return stop("uses two requests in a function that is given to another one");
+                }
+                continue;
+            }
             match capture.is_copied {
                 true if place == *name => {}
                 true => lines.push_str(&format!("let {name} = {place};\n")),
@@ -343,6 +457,19 @@ impl<'a> Translator<'_, 'a> {
         }
         self.functions.extend(inner.functions);
         let code = code.replace(WAIT, LATER_WAIT);
+        let mut code = inside(&code).unwrap_or(&code).to_string();
+        if work.gets_request {
+            let name = request.as_ref().map_or("_", |(name, _)| name);
+            if inner.changes {
+                code = format!("let mut {name} = {name};\n{code}");
+            }
+            if self.given.contains_key(name) {
+                code = code.replace(&format!("&{name}"), &format!("&{OWN}{name}"));
+            }
+            names.insert(0, name.into());
+        } else if inner.changes {
+            return stop(SHARED);
+        }
         let code = closure(&names, &code, true, |code| {
             let code = format!("Box::pin(async move {{\n{code}\n}})");
             match lines.is_empty() {
@@ -350,7 +477,16 @@ impl<'a> Translator<'_, 'a> {
                 false => format!("{{\n{lines}{code}\n}}"),
             }
         });
-        Ok((code, is_response))
+        let work = Work {
+            can_fail: true,
+            gives,
+            ..work
+        };
+        let mut term = Term::new(code, Kind::Function(work));
+        if let Some((_, place)) = request {
+            term.constant = place.into();
+        }
+        Ok(term)
     }
 
     fn outer_place(&mut self, capture: &Capture) -> Result<String> {
@@ -366,14 +502,11 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn given_term(&self, callee: &Expression<'a>) -> Option<(Term, Work)> {
-        let Expression::Identifier(name) = callee.get_inner_expression() else {
+        let Some(Local::Term(term)) = self.local_of(callee) else {
             return None;
         };
-        match self.locals.get(&self.symbol(name)?) {
-            Some(Local::Term(term)) => match term.kind {
-                Kind::Function(work) => Some((term.clone(), work)),
-                _ => None,
-            },
+        match term.kind {
+            Kind::Function(work) => Some((term.clone(), work)),
             _ => None,
         }
     }
@@ -384,7 +517,21 @@ impl<'a> Translator<'_, 'a> {
         given: &[Term],
     ) -> Result<Term> {
         let mut arguments = Vec::new();
+        if work.gets_request {
+            arguments.push(format!("{}.clone()", self.present_request()?));
+        }
         for at in 0..work.arity {
+            if work.takes_request(at) {
+                arguments.push(match given.get(at) {
+                    Some(term) if term.kind != Kind::Request => {
+                        return stop("gives a request that can be missing");
+                    }
+                    Some(term) if !term.is_place => bare(&term.code).into(),
+                    Some(term) => format!("{}.clone()", term.code),
+                    None => return stop("gives a request that can be missing"),
+                });
+                continue;
+            }
             arguments.push(match (given.get(at), work.is_async) {
                 (None, _) => "None".into(),
                 (Some(term), true) => self.json_option(term, false)?,
@@ -392,18 +539,54 @@ impl<'a> Translator<'_, 'a> {
             });
         }
         let code = format!("{}({})", function.code, arguments.join(", "));
-        let kind = match work.gives_response {
-            true => Kind::Response,
-            false => Kind::Owned,
+        let kind = match work.gives {
+            Gives::Answer(_) => Kind::Answer,
+            Gives::Response => Kind::Response,
+            Gives::Value => Kind::Owned,
         };
-        if work.is_async {
-            return self.wait(&code, kind);
+        let mut term = match (work.is_async, work.can_fail) {
+            (true, _) => self.wait(&code, kind)?,
+            (_, true) => {
+                self.must_throw()?;
+                Term::new(format!("{code}?"), kind)
+            }
+            _ => Term::new(code, kind),
+        };
+        if let Gives::Answer(Some(key)) = work.gives {
+            term.constant = key.into();
         }
-        if work.can_fail {
-            self.must_throw()?;
-            return Ok(Term::new(format!("{code}?"), kind));
+        Ok(term)
+    }
+}
+
+pub fn outer_of(nodes: &AstNodes<'_>, node: NodeId) -> NodeId {
+    let mut outer = nodes.parent_id(node);
+    while matches!(
+        nodes.kind(outer),
+        AstKind::ParenthesizedExpression(_)
+            | AstKind::TSAsExpression(_)
+            | AstKind::TSNonNullExpression(_)
+    ) {
+        outer = nodes.parent_id(outer);
+    }
+    outer
+}
+
+fn is_waited_for(nodes: &AstNodes<'_>, node: NodeId) -> bool {
+    let mut outer = outer_of(nodes, node);
+    loop {
+        match nodes.kind(outer) {
+            AstKind::AwaitExpression(_) => return true,
+            AstKind::CallExpression(call) => {
+                return matches!(part(&call.callee), Some(Part::Static(callee))
+                    if matches!(callee.object.get_inner_expression(), Expression::Identifier(name)
+                        if name.name == "Promise"));
+            }
+            AstKind::ArrayExpression(_) | AstKind::SpreadElement(_) => {
+                outer = outer_of(nodes, outer);
+            }
+            _ => return false,
         }
-        Ok(Term::new(code, kind))
     }
 }
 

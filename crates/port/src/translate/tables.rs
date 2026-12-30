@@ -8,14 +8,14 @@ use oxc::{
 use serde_json::{Map, Value};
 
 use super::{
-    Kind, Local, Part, Resolved, Result, Source, Term, Translator, calls::MAX_DEPTH, part, source,
-    stop, values::bare,
+    Kind, Local, Part, Resolved, Result, Source, Term, Translator, calls::MAX_DEPTH,
+    conditions::Condition, part, source, stop, texts, values::bare,
 };
 use crate::{
     graph::{Item, NodeIndex, NodeKind},
     json,
     project::FileId,
-    rust::quote,
+    rust::{quote, value_code},
 };
 
 const OTHERWISE: &str = "_";
@@ -249,6 +249,9 @@ impl<'t, 'a> Translator<'t, 'a> {
             Some(Part::Computed(member)) => &member.object,
             _ => return false,
         };
+        if self.is_own_part(callee) {
+            return true;
+        }
         self.node_called(callee).is_some() && !self.is_changed_later(object)
     }
 
@@ -335,6 +338,28 @@ impl<'t, 'a> Translator<'t, 'a> {
                 arms.join("\n")
             ),
         }
+    }
+
+    pub fn is_known(&self, choice: &Term) -> Condition {
+        let options = choice.constant.as_object().into_iter().flatten();
+        let names: Vec<&String> = options.map(|(name, _)| name).collect();
+        if names.iter().any(|name| *name == OTHERWISE) {
+            return Condition::constant(true);
+        }
+        let key = match self.copies.contains(&choice.code) {
+            true => choice.code.clone(),
+            false => format!("&*{}.key()", choice.code),
+        };
+        let names: Vec<String> = names.into_iter().map(|name| quote(name)).collect();
+        Condition::new(format!("matches!({key}, {})", names.join(" | ")))
+    }
+
+    pub fn chooses_functions(&self, choice: &Term) -> bool {
+        let mut options = choice.constant.as_object().into_iter().flatten();
+        options.all(|(_, value)| {
+            matches!(self.graph.item(value), Item::Node(_, node)
+                if matches!(node.kind, NodeKind::Function { .. }))
+        })
     }
 
     pub fn choice_member(&mut self, choice: &Term, key: &str) -> Result<Term> {
@@ -431,6 +456,13 @@ impl<'t, 'a> Translator<'t, 'a> {
             && !OBJECT_KEYS.contains(&key)
     }
 
+    fn is_filled_later(&self, name: &str) -> bool {
+        let key = name.rsplit('.').next().unwrap_or(name);
+        let changes = ["add", "clear", "delete", "set"].map(|step| format!(".{key}.{step}("));
+        let mut files = self.project.files.iter();
+        files.any(|file| changes.iter().any(|change| file.source.contains(change)))
+    }
+
     pub fn known_part(&self, value: Value, name: String) -> Result<Term> {
         if let Some(term) = self.known_schema(&value)? {
             return Ok(term);
@@ -443,6 +475,27 @@ impl<'t, 'a> Translator<'t, 'a> {
         }
         match self.graph.item(&value) {
             Item::Undefined => Ok(Term::undefined()),
+            Item::Plain(Value::Object(number)) => match self.special_number(number) {
+                Some(term) => term,
+                None => stop(format!("reads `{name}`")),
+            },
+            Item::Node(_, node)
+                if let NodeKind::Other {
+                    name: class, text, ..
+                } = &node.kind
+                    && class == "RegExp" =>
+            {
+                texts::pattern_of(text)
+            }
+            Item::Node(..)
+                if let Some((class @ ("Map" | "Set"), items)) = self.graph.collection(&value)
+                    && !self.graph.holds_environment(&items)
+                    && !self.is_filled_later(&name) =>
+            {
+                let kind = if class == "Map" { Kind::Map } else { Kind::Set };
+                let code = format!("{class}::new({})", value_code(&items));
+                Ok(Term::new(code, kind))
+            }
             Item::Node(_, node) if !matches!(node.kind, NodeKind::Other { .. }) => Ok(Term {
                 constant: value,
                 ..Term::new(name, Kind::Data)

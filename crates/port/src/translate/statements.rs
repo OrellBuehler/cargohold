@@ -1,7 +1,7 @@
 use oxc::{
     ast::ast::{
-        Argument, ArrayExpression, BindingPattern, CallExpression, Expression, Statement,
-        UnaryOperator, VariableDeclaration, VariableDeclarationKind,
+        Argument, ArrayExpression, ArrayExpressionElement, BindingPattern, CallExpression,
+        Expression, Statement, UnaryOperator, VariableDeclaration, VariableDeclarationKind,
     },
     span::GetSpan,
     syntax::operator::UpdateOperator,
@@ -12,8 +12,10 @@ use super::{
     Body, Kind, Local, MAYBE_PARAMS, Output, Part, Result, Stop, Term, Translator,
     blocks::statements,
     callbacks::only_expressions,
+    calls::is_plain,
     ends, inside, is_whole,
-    loops::CONTINUE_EACH,
+    limits::is_controller,
+    loops::{CONTINUE_EACH, breaks},
     mentions,
     operations::FILE_PART,
     packages::Package,
@@ -61,6 +63,9 @@ impl<'a> Translator<'_, 'a> {
                 continue;
             }
             self.tried.clear();
+            if self.ends_limit(statement) {
+                continue;
+            }
             let is_last = at + 1 == statements.len();
             let tail = end.filter(|_| is_last);
             match statement {
@@ -68,6 +73,9 @@ impl<'a> Translator<'_, 'a> {
                     let Some(output) = output else {
                         return stop("returns early");
                     };
+                    if let Some(argument) = &statement.argument {
+                        lines.extend(self.begin(argument)?);
+                    }
                     if output == Output::Next {
                         let code = self.collected(statement.argument.as_ref())?;
                         lines.extend(Some(code).filter(|code| !code.is_empty()));
@@ -143,10 +151,15 @@ impl<'a> Translator<'_, 'a> {
                             self.without_response(&statement.test);
                         }
                     }
+                    let is_left_out = yes_code.is_empty() && !yes.is_empty() && no.is_none();
+                    if is_left_out && !self.may_act(&statement.test) {
+                        continue;
+                    }
                     let mut code = format!("if {} {{\n{yes_code}\n}}", test.into_code());
                     if let Some(no) = no {
                         let no_code = self.statements(no, output, own_tail)?;
                         code.push_str(&match no {
+                            [Statement::IfStatement(_)] if no_code.is_empty() => String::new(),
                             [Statement::IfStatement(_)] => format!(" else {no_code}"),
                             _ => format!(" else {{\n{no_code}\n}}"),
                         });
@@ -174,6 +187,12 @@ impl<'a> Translator<'_, 'a> {
                         continue;
                     }
                     for declarator in &declaration.declarations {
+                        if self.belongs_to_limit(&declarator.id) {
+                            continue;
+                        }
+                        if let Some(init) = &declarator.init {
+                            lines.extend(self.begin(init)?);
+                        }
                         if let BindingPattern::BindingIdentifier(identifier) = &declarator.id {
                             let symbol = identifier.symbol_id();
                             if matches!(
@@ -189,6 +208,15 @@ impl<'a> Translator<'_, 'a> {
                                     declarator.init.as_ref(),
                                     &mut lines,
                                 )?;
+                                self.share(identifier, &mut lines)?;
+                                if let Some(moved) = self.moved.remove(&declaration.span.start) {
+                                    self.declared_store(&declarator.id, moved)?;
+                                }
+                                continue;
+                            }
+                            if let Some(init) = &declarator.init
+                                && self.declare_options(identifier, init, &mut lines)?
+                            {
                                 continue;
                             }
                         }
@@ -221,6 +249,11 @@ impl<'a> Translator<'_, 'a> {
                             continue;
                         }
                         if let Some(value) = &declarator.init
+                            && self.keeps_maker(&declarator.id, value)
+                        {
+                            continue;
+                        }
+                        if let Some(value) = &declarator.init
                             && self.is_unused(&declarator.id)
                             && self.may_act(value)
                         {
@@ -236,7 +269,16 @@ impl<'a> Translator<'_, 'a> {
                         }
                         let term = match &declarator.init {
                             Some(value) => {
-                                let term = self.any_value(value);
+                                let date = match &declarator.id {
+                                    BindingPattern::BindingIdentifier(name) => {
+                                        self.compared_date(name.symbol_id(), value)?
+                                    }
+                                    _ => None,
+                                };
+                                let term = match date {
+                                    Some(date) => Ok(date),
+                                    None => self.any_value(value),
+                                };
                                 self.unless_lost((self, &declarator.id), value, term)?
                             }
                             None => stop("declares a variable without a value"),
@@ -249,18 +291,35 @@ impl<'a> Translator<'_, 'a> {
                             term => self.declare(&declarator.id, term, &mut lines),
                         };
                         self.bind_here(&declarator.id, term, &mut lines);
+                        if let BindingPattern::BindingIdentifier(identifier) = &declarator.id {
+                            self.share(identifier, &mut lines)?;
+                        }
                         if let (BindingPattern::ObjectPattern(_), Some(value)) =
                             (&declarator.id, &declarator.init)
                         {
                             self.follow_parts(&declarator.id, value, &[]);
+                        }
+                        if let Some(moved) = self.moved.remove(&declaration.span.start) {
+                            self.declared_store(&declarator.id, moved)?;
                         }
                     }
                 }
                 Statement::ExpressionStatement(statement)
                     if self.stored.contains(&statement.span.start) => {}
                 Statement::ExpressionStatement(statement) => {
+                    let moved = self.moved.remove(&statement.span.start);
+                    let targets = match &moved {
+                        Some(moved) => {
+                            let (line, targets) =
+                                self.before_store(&statement.expression, moved)?;
+                            lines.extend(line);
+                            targets
+                        }
+                        None => Vec::new(),
+                    };
                     let line = self.effect(&statement.expression)?;
                     lines.extend(line.filter(|line| !line.is_empty()));
+                    self.after_store(moved.unwrap_or_default(), targets);
                 }
                 Statement::EmptyStatement(_) | Statement::FunctionDeclaration(_) => {}
                 Statement::ContinueStatement(statement) => {
@@ -286,6 +345,9 @@ impl<'a> Translator<'_, 'a> {
                 Statement::ForOfStatement(statement) => lines.push(self.for_of(statement, output)?),
                 Statement::ForStatement(statement) => {
                     lines.push(self.for_any(statement, output)?);
+                    if statement.test.is_none() && !breaks(&statement.body, true) {
+                        return Ok(lines.join("\n"));
+                    }
                 }
                 Statement::WhileStatement(statement) => {
                     let test = self.condition(&statement.test)?;
@@ -296,7 +358,7 @@ impl<'a> Translator<'_, 'a> {
                         continue;
                     }
                     if test.as_constant() == Some(true) {
-                        let is_endless = !body.contains("break");
+                        let is_endless = !breaks(&statement.body, true);
                         lines.push(format!("loop {{\n{body}\n}}"));
                         if is_endless {
                             return Ok(lines.join("\n"));
@@ -417,12 +479,20 @@ impl<'a> Translator<'_, 'a> {
             BindingPattern::BindingIdentifier(identifier) => identifier.name.as_str(),
             _ => "source",
         };
-        term.map(|term| self.declare_as(name, term, lines))
+        term.map(|term| {
+            let path = Some(term.known.clone()).filter(Value::is_string);
+            let own = self.declare_as(name, term, lines);
+            Term {
+                known: path.unwrap_or(own.known),
+                ..own
+            }
+        })
     }
 
     pub fn declare_as(&mut self, name: &str, term: Term, lines: &mut Vec<String>) -> Term {
         let changes = self.reassigned.iter().any(|own| mentions(&term.code, own))
-            || self.mode.copied.contains(&snake(name));
+            || self.mode.copied.contains(&snake(name))
+            || self.is_renewed_later(&term);
         let term = match term.kind {
             Kind::Bytes => match self.bytes(&term) {
                 Ok(code) => Term::new(code, Kind::Raw),
@@ -437,6 +507,7 @@ impl<'a> Translator<'_, 'a> {
         let is_free = term.is_place
             && !changes
             && !(matches!(term.kind, Kind::Json) && term.code.matches(".prop(").count() > 1)
+            || term.kind == Kind::BigInt && !term.constant.is_null()
             || matches!(
                 term.kind,
                 Kind::Collator
@@ -464,7 +535,8 @@ impl<'a> Translator<'_, 'a> {
         };
         let is_copy = match kind {
             Kind::Choice | Kind::Text => code.ends_with("\" })") || code.ends_with("\",\n})"),
-            Kind::Optional => code.ends_with(".first()"),
+            Kind::Optional => code.ends_with(".first()") || code.ends_with(".last()"),
+            Kind::Scalar => code.ends_with(".length()"),
             _ => false,
         };
         if is_copy {
@@ -504,6 +576,9 @@ impl<'a> Translator<'_, 'a> {
                 self.step(&update.argument, by).map(Some)
             }
             Expression::UnaryExpression(unary) if unary.operator == UnaryOperator::Delete => {
+                if let Some(code) = self.unset_transaction(unary)? {
+                    return Ok(Some(code));
+                }
                 let target = match part(&unary.argument) {
                     Some(Part::Static(member)) => {
                         let key = quote(member.property.name.as_str());
@@ -536,13 +611,20 @@ impl<'a> Translator<'_, 'a> {
                 _ => stop(format!("uses {}", self.snippet(expression))),
             },
             _ => match part(expression) {
-                Some(Part::Call(call)) => match self.try_effect(call) {
-                    Err(Stop::Reason(reason)) => match self.started(expression, call)? {
-                        Some(code) => Ok(Some(code)),
-                        None => stop(reason),
-                    },
-                    result => result,
-                },
+                Some(Part::Call(call)) => {
+                    let first = self.begin(expression)?;
+                    let effect = match self.try_effect(call) {
+                        Err(Stop::Reason(reason)) => match self.started(expression, call)? {
+                            Some(code) => Some(code),
+                            None => return stop(reason),
+                        },
+                        result => result?,
+                    };
+                    Ok(match (first, effect) {
+                        (Some(first), Some(effect)) => Some(format!("{first}\n{effect}")),
+                        (first, effect) => first.or(effect),
+                    })
+                }
                 _ => stop(format!("uses {}", self.snippet(expression))),
             },
         }
@@ -596,8 +678,12 @@ impl<'a> Translator<'_, 'a> {
         if let Expression::ArrayExpression(array) = list.get_inner_expression() {
             let mut lines = Vec::new();
             for element in &array.elements {
+                if let ArrayExpressionElement::SpreadElement(all) = element {
+                    lines.push(self.all_effects(&all.argument)?);
+                    continue;
+                }
                 let Some(element) = element.as_expression() else {
-                    return stop("spreads a list");
+                    return stop("leaves out an item of a list");
                 };
                 lines.extend(self.awaited_effect(element)?);
             }
@@ -623,7 +709,11 @@ impl<'a> Translator<'_, 'a> {
                 own.visit(source.body, None)
             });
         }
-        stop(format!("waits for {}", self.snippet(list)))
+        let term = self.all_of(list)?;
+        Ok(match is_effect(&term) {
+            true => format!("{};", term.code),
+            false => String::new(),
+        })
     }
 
     fn own_effect(
@@ -639,7 +729,9 @@ impl<'a> Translator<'_, 'a> {
         call: &CallExpression<'a>,
         is_awaited: bool,
     ) -> Result<Option<String>> {
-        if !matches!(&call.callee, Expression::Identifier(_)) && !self.is_own_member(&call.callee)
+        if !is_plain(&call.callee)
+            && !self.is_own_member(&call.callee)
+            && !self.is_made(&call.callee)
             || self.is_global(&call.callee)
             || self.package_function(&call.callee).is_some()
         {
@@ -697,6 +789,11 @@ impl<'a> Translator<'_, 'a> {
         if self.is_skipped(call) {
             return Ok(None);
         }
+        if self.is_made(&call.callee)
+            && let Some(code) = self.own_effect(call, false)?
+        {
+            return Ok(Some(code));
+        }
         if let Some(code) = self.log(call)? {
             return Ok(Some(code));
         }
@@ -715,8 +812,10 @@ impl<'a> Translator<'_, 'a> {
         {
             return Ok(Some(format!("{};", self.call(call)?.code)));
         }
-        if matches!(self.package_of(&call.callee), Some((Package::Sentry, _)))
-            && let Some(term) = self.package_call(call)?
+        if matches!(
+            self.package_of(&call.callee),
+            Some((Package::Fs(_) | Package::Sentry, _))
+        ) && let Some(term) = self.package_call(call)?
         {
             return Ok(Some(match term.kind {
                 Kind::Constant => String::new(),
@@ -742,13 +841,7 @@ impl<'a> Translator<'_, 'a> {
             && !self.holds_issues(&callee.object)
         {
             let mut lines = Vec::new();
-            let list = match callee.object.get_inner_expression() {
-                Expression::AssignmentExpression(start) if start.operator.is_logical() => {
-                    lines.push(self.assignment(start)?);
-                    self.assigned_place(&start.left)?
-                }
-                _ => self.target(&callee.object, Vec::new())?,
-            };
+            let list = self.target(&callee.object, Vec::new())?;
             for item in &call.arguments {
                 lines.push(match item {
                     Argument::SpreadElement(items) => self.append(&list, &items.argument, true)?,
@@ -761,6 +854,9 @@ impl<'a> Translator<'_, 'a> {
             return self.assign_all(call).map(Some);
         }
         if let Some(code) = self.collection_change(call)? {
+            return Ok(Some(code));
+        }
+        if let Some(code) = self.hash_change(call)? {
             return Ok(Some(code));
         }
         if let Some(code) = self.date_change(call)? {
@@ -786,6 +882,9 @@ impl<'a> Translator<'_, 'a> {
 
     fn timer_change(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
         let name = self.snippet(&call.callee);
+        if self.clears_limit(call) {
+            return Ok(Some(String::new()));
+        }
         if self.is_global(&call.callee) && matches!(&*name, "`clearInterval`" | "`clearTimeout`") {
             let Some(timer) = Self::first_argument(call) else {
                 return Ok(Some(String::new()));
@@ -793,6 +892,14 @@ impl<'a> Translator<'_, 'a> {
             let timer = self.value(timer)?;
             let timer = self.by_reference(&timer)?;
             return Ok(Some(format!("clear_timer({timer});")));
+        }
+        if let Some(Part::Static(callee)) = part(&call.callee)
+            && callee.property.name == "abort"
+            && call.arguments.is_empty()
+            && let Ok(controller) = self.value(&callee.object)
+            && is_controller(&controller)
+        {
+            return Ok(Some(format!("{}.abort();", controller.code)));
         }
         if let Some(Part::Static(callee)) = part(&call.callee)
             && matches!(callee.property.name.as_str(), "ref" | "unref")

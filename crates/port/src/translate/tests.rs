@@ -14,7 +14,8 @@ use crate::{
         CONDITION, DEFAULT_VALUE, ENDPOINT, FIELD_HOOK, HEADERS, Signature, TASK, URL, VALIDATE,
         WORKFLOW,
         plugins::{
-            ACCESS_RESULT, CHANGE_EXPORT, LIMIT, PROMPT, RESOURCE, RESPONSE, STRIPE_WEBHOOK, TOOL,
+            ACCESS_RESULT, AUTHORIZE, CHANGE_EXPORT, LIMIT, PROMPT, RESOURCE, RESPONSE,
+            STRIPE_WEBHOOK, TOOL,
         },
     },
 };
@@ -85,6 +86,7 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), Vec<Str
         captured: Default::default(),
         literals: Default::default(),
         references: Vec::new(),
+        root: Default::default(),
         schemas: Vec::new(),
     };
     literals::add(&mut graph, &project);
@@ -433,12 +435,29 @@ fn a_value_that_two_places_share_is_not_changed_in_one() {
             &BEFORE_CHANGE,
             "const rule = ({ data }) => {
                 const meta = {}
-                data.meta = meta
+                if (data.isNew) data.meta = meta
                 meta.title = 'x'
                 return data
             }"
         ),
         "changes a value after it was stored"
+    );
+    assert_eq!(
+        reason(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const nodes = new Map(data.items.map((item) => [item.id, { id: item.id, children: [] }]))
+                const roots = []
+                for (const item of data.items) {
+                    const node = nodes.get(item.id)
+                    const parent = nodes.get(item.parent)
+                    if (parent) parent.children.push(node)
+                    else roots.push(node)
+                }
+                return { ...data, roots }
+            }"
+        ),
+        "changes a value that is also kept elsewhere"
     );
     assert_eq!(
         reason(
@@ -1770,11 +1789,11 @@ fn a_call_that_can_fail_leaves_the_list_callback() {
          }) })"
     );
     assert_eq!(
-        reason(
+        body(
             &FIELD_HOOK,
             "const rule = ({ value }) => value.filter((text) => JSON.parse(text).ok)"
         ),
-        "calls something that can fail inside of a list callback"
+        "args.value.try_filter(|text, _| Ok(parse_json(text)?.prop(\"ok\").is_truthy()))"
     );
 }
 
@@ -2040,7 +2059,7 @@ fn values_kept_in_memory_are_free_while_a_function_waits() {
                 return data
             }"
         ),
-        "let settings = lock_settings();\nlet settings_now = settings.clone();\ndrop(settings);\n\
+        "let settings_now = lock_settings().clone();\n\
          let value = match settings_now {\nvalue if !value.is_nullish() => {\nvalue\n}\n_ => {\n\
          args.req.cms.find_global(FindGlobal::new(\"shop\").req(&args.req)).await?.to_json()\n}\n};\n\
          let mut settings = lock_settings();\n*settings = value;\n\
@@ -2109,6 +2128,31 @@ fn a_function_can_return_inside_of_try() {
 }
 
 #[test]
+fn a_value_that_was_stored_is_changed_in_its_new_place() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const meta = {}
+                data.meta = meta
+                meta.title = 'x'
+                const row = { a: 1 }
+                data.rows.push({ row })
+                row.b = 2
+                return data
+            }"
+        ),
+        "let meta = Document::new();\nargs.data.assign(\"meta\", &meta);\n\
+         args.data.assign_at(&[\"meta\", \"title\"], \"x\");\n\
+         let row = document! { \"a\": 1 };\n\
+         let row_at = args.data.prop(\"rows\").length().unwrap_or_default();\n\
+         args.data.append_at(&[\"rows\"], Document::new().with(\"row\", &row));\n\
+         args.data.assign_at(&[\"rows\", &row_at.to_string(), \"row\", \"b\"], 2);\n\
+         Some(args.data)"
+    );
+}
+
+#[test]
 fn an_entry_that_is_kept_in_a_map_is_changed_there() {
     let found = "let mut entries = lock_entries();\n\
          if !entries.get(args.data.prop(\"name\")).is_truthy() {\n\
@@ -2143,11 +2187,14 @@ fn an_entry_that_is_kept_in_a_map_is_changed_there() {
         "uses `entries`"
     );
     assert_eq!(
-        reason(
+        body(
             &BEFORE_CHANGE,
             &hook("const entry = { count: 0 }\nentries.set(data.name, entry)\nentry.count++")
         ),
-        "changes a value after it was stored"
+        "let entry = document! { \"count\": 0 };\nlet mut entries = lock_entries();\n\
+         entries.set(args.data.prop(\"name\"), &entry);\n\
+         let value = add(entries.get(args.data.prop(\"name\")).prop(\"count\"), 1);\n\
+         entries.get_mut(args.data.prop(\"name\")).assign(\"count\", value);\nSome(args.data)"
     );
     assert_eq!(
         body(
@@ -2929,4 +2976,1153 @@ fn calls_stay_when_nothing_uses_their_result() {
     ] {
         assert!(answer(line).is_err(), "{line}");
     }
+}
+
+#[test]
+fn a_helper_opens_a_transaction_around_a_given_function() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { sql } from '@payloadcms/db-postgres'
+            const locked = async (payload, ids, work, req) => {
+                const id = req.transactionID ?? (await payload.db.beginTransaction())
+                const isOwn = id !== req.transactionID
+                const db = payload.db.sessions[String(id)].db
+                try {
+                    for (const one of ids) {
+                        await db.execute(sql`select pg_advisory_xact_lock(${BigInt(one)})`)
+                    }
+                    const result = await work({ ...req, transactionID: id })
+                    if (isOwn) await payload.db.commitTransaction(id)
+                    return result
+                } catch (error) {
+                    if (isOwn) await payload.db.rollbackTransaction(id)
+                    throw error
+                }
+            }
+            const rule = async (req) => {
+                const post = await locked(req.payload, [2, 1], (own) => {
+                    return req.payload.create({ collection: 'posts', data: {}, req: own })
+                }, req)
+                return Response.json(post)
+            }"
+        ),
+        "async fn locked<'f>(cms: &Cms, ids: Option<&Value>, work: impl Fn(Req) -> \
+         BoxFuture<'f, Result<Option<Value>>> + Send + Sync, req: &Req) -> \
+         Result<Option<Value>> {\n\
+         let id = match req.transaction.clone() {\n\
+         Some(own) => Some(own),\n\
+         None => cms.db.begin_transaction().await?,\n\
+         };\n\
+         let is_own = id.as_ref() != req.transaction.as_ref();\n\
+         let db = cms.drizzle_session(id.as_ref());\n\
+         match run_async(async {\n\
+         for one in ids.each().iter() {\n\
+         db.clone().connected()?.execute(sql(\"select pg_advisory_xact_lock($1)\", \
+         [Some(Value::from(big_int(one)?.to_string()))])).await?;\n\
+         }\n\
+         let result = work(request_with(req, id.as_ref())).await?;\n\
+         if is_own {\n\
+         commit_if_open(cms, id.as_ref()).await?;\n\
+         }\n\
+         Ok(result)\n\
+         }).await {\n\
+         Ok(value) => Ok(value),\n\
+         Err(error) => {\n\
+         if is_own {\n\
+         roll_back_if_open(cms, id.as_ref()).await?;\n\
+         }\n\
+         Err(error)\n\
+         }\n\
+         }\n\
+         }\n\
+         let post = locked(&req.cms, Some(&json!([2, 1])), |own| {\n\
+         let req = &req;\n\
+         Box::pin(async move {\n\
+         Ok(Some(Value::from(req.cms.create(Create::new(\"posts\", \
+         Document::new()).req(&own)).await?)))\n\
+         })\n\
+         }, &req).await?;\n\
+         json_response(StatusCode::OK, &post)"
+    );
+}
+
+#[test]
+fn requests_are_made_from_a_transaction_or_a_user() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { createPayloadRequest } from 'payload'
+            const rule = async (req) => {
+                const { payload } = req
+                const transactionID = await payload.db.beginTransaction()
+                const own = await createPayloadRequest({ payload, req: { transactionID } })
+                await payload.create({ collection: 'posts', data: {}, req: { transactionID } })
+                await payload.create({ collection: 'posts', data: {}, req: { user: req.user, context: { a: 1 } } })
+                await payload.create({ collection: 'posts', data: {}, req: own })
+                await payload.db.commitTransaction(transactionID)
+                return Response.json({})
+            }"
+        ),
+        "let transaction_id = req.cms.db.begin_transaction().await?;\n\
+         let own = req.cms.request(RequestOptions { req: Some(request_in(&req.cms, \
+         transaction_id.as_ref())), ..RequestOptions::default() });\n\
+         req.cms.create(Create::new(\"posts\", Document::new()).req(&request_in(&req.cms, \
+         transaction_id.as_ref()))).await?;\n\
+         req.cms.create(Create::new(\"posts\", \
+         Document::new()).user(req.user.clone()).context(document! { \"a\": 1 })).await?;\n\
+         req.cms.create(Create::new(\"posts\", Document::new()).req(&own)).await?;\n\
+         commit_if_open(&req.cms, transaction_id.as_ref()).await?;\n\
+         json_response(StatusCode::OK, &json!({}))"
+    );
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { createPayloadRequest } from 'payload'
+            const rule = async ({ payload }) => {
+                const own = await createPayloadRequest({ payload })
+                const id = await payload.db.beginTransaction()
+                if (id) own.transactionID = id
+                await payload.create({ collection: 'posts', data: {}, req: own })
+                if (id) await payload.db.commitTransaction(id)
+                return Response.json({})
+            }"
+        ),
+        "let mut own = req.cms.request(RequestOptions::default());\n\
+         let id = req.cms.db.begin_transaction().await?;\n\
+         if id.is_some() {\n\
+         own = own.with(|parts| parts.transaction = id.clone());\n\
+         }\n\
+         req.cms.create(Create::new(\"posts\", Document::new()).req(&own)).await?;\n\
+         if id.is_some() {\n\
+         commit_if_open(&req.cms, id.as_ref()).await?;\n\
+         }\n\
+         json_response(StatusCode::OK, &json!({}))"
+    );
+}
+
+#[test]
+fn big_integers_are_computed_and_written_as_text() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                const { count, price } = req.query
+                const total = BigInt(count) * 3n + 1n
+                let left = total
+                while (left > 10n) left -= 4n
+                if (total === 0n) return Response.json({ none: true })
+                const key = BigInt.asIntN(64, (7n << 32n) ^ total)
+                return Response.json({
+                    hex: key.toString(16),
+                    isSmall: 2n ** 40n > total,
+                    left: Number(left),
+                    total: `${total}`,
+                })
+            }"
+        ),
+        "let total = big_add(big_multiply(big_int(req.query.prop(\"count\"))?, 3)?, 1)?;\n\
+         let mut left: i128 = total;\n\
+         while left > 10 {\n\
+         left = big_subtract(left, 4)?;\n\
+         }\n\
+         if total == 0 {\n\
+         return json_response(StatusCode::OK, &json!({ \"none\": true }));\n\
+         }\n\
+         let key = as_int_n(64, big_shift_left(7, 32)? ^ total);\n\
+         json_response(StatusCode::OK, &Document::new().with(\"hex\", big_text(key, \
+         16)).with(\"isSmall\", 1099511627776 > total).with(\"left\", left as \
+         f64).with(\"total\", total.to_string()))"
+    );
+}
+
+#[test]
+fn jobs_are_queued_in_the_background_and_for_later() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                const later = new Date(Date.now() + 60_000)
+                void req.payload.jobs
+                    .queue({ task: 'remind', input: {}, waitUntil: later })
+                    .then((job) => req.payload.logger.info(`Job ${job.id}`))
+                    .catch((err) => req.payload.logger.error({ err, path: 'x' }, 'Not queued'))
+                const { at } = req.query
+                await req.payload.jobs.queue({
+                    task: 'remind',
+                    input: {},
+                    waitUntil: at ? new Date(at) : undefined,
+                })
+                await req.payload.jobs.cancelByID({ id: 1 })
+                return Response.json({})
+            }"
+        ),
+        "let later = time_of(now_ms() + 60000.0);\n\
+         {\n\
+         let req = req.clone();\n\
+         in_background(async move {\n\
+         if let Err(err) = run_async(async {\n\
+         let job = \
+         req.cms.queue(QueueJob::new().task(\"remind\").input(Document::new()).wait_until(valid_iso_date(later)?)).await?;\n\
+         log::info(format!(\"Job {}\", job.prop(\"id\").to_text()));\n\
+         Ok(())\n\
+         }).await {\n\
+         log::error(format!(\"{} Not queued\", log::text(Document::new().with(\"err\", \
+         err.error_text()).with(\"path\", \"x\"))));\n\
+         }\n\
+         Ok(())\n\
+         });\n\
+         }\n\
+         req.cms.queue(QueueJob::new().task(\"remind\").input(Document::new()).when_some(if \
+         req.query.prop(\"at\").is_truthy() { \
+         Some(valid_iso_date(time_of(req.query.prop(\"at\")))?) } else { None }, |query, own| \
+         query.wait_until(own))).await?;\n\
+         req.cms.cancel(CancelJobs::new().id(1_i64)).await?;\n\
+         json_response(StatusCode::OK, &json!({}))"
+    );
+}
+
+#[test]
+fn errors_are_made_kept_and_written_to_the_log() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "class LimitError extends Error {
+                constructor(message, options) {
+                    super(message, options)
+                    this.name = 'LimitError'
+                }
+            }
+            const missing = (what) => {
+                const error = new Error(`${what} is missing`)
+                error.status = 404
+                error.code = 'MISSING'
+                return error
+            }
+            const rule = async (req) => {
+                if (!req.query.id) throw missing('The id')
+                if (!req.query.at) throw Object.assign(new Error('Later'), { status: 503 })
+                let failed = null
+                try {
+                    await req.payload.delete({ collection: 'posts', id: 1, req })
+                } catch (err) {
+                    failed = err
+                    console.error('Failed', { err, id: 1 }, err.stack)
+                }
+                if (failed) throw new LimitError('No room', { cause: failed })
+                return Response.json({})
+            }"
+        ),
+        "fn missing(what: Option<&Value>) -> Error {\n\
+         let mut error = Error::internal(format!(\"{} is missing\", \
+         what.to_text())).with_name(\"Error\");\n\
+         error.set_part(\"status\", 404);\n\
+         error.set_part(\"code\", \"MISSING\");\n\
+         error\n\
+         }\n\
+         if !req.query.prop(\"id\").is_truthy() {\n\
+         return Err(missing(Some(&Value::from(\"The id\"))));\n\
+         }\n\
+         if !req.query.prop(\"at\").is_truthy() {\n\
+         return Err(Error::api(\"Later\", \
+         StatusCode::SERVICE_UNAVAILABLE).with_name(\"Error\"));\n\
+         }\n\
+         let mut failed: Option<Error> = None;\n\
+         if let Err(err) = run_async(async {\n\
+         req.cms.delete_by_id(DeleteById::new(\"posts\", 1_i64).req(&req)).await?;\n\
+         Ok(())\n\
+         }).await {\n\
+         failed = Some(err);\n\
+         log::error(format!(\"Failed {} {}\", log::text(Document::new().with(\"err\", \
+         failed.error_text()).with(\"id\", 1)), failed.error_text()));\n\
+         }\n\
+         if failed.is_some() {\n\
+         return Err(Error::internal(\"No room\").with_name(\"LimitError\").with_parts(json!({ \
+         \"cause\": failed.error_cause() })));\n\
+         }\n\
+         json_response(StatusCode::OK, &json!({}))"
+    );
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { APIError } from 'payload'
+            function asApiError(err) {
+                if (err instanceof APIError) return err
+                return new APIError('Not saved', 409)
+            }
+            const rule = async (req) => {
+                const [first] = await Promise.allSettled([req.payload.count({ collection: 'posts' })])
+                if (first.status === 'rejected') throw first.reason
+                try {
+                    await req.payload.delete({ collection: 'posts', id: 1, req })
+                } catch (err) {
+                    if (req.query.raw) return Response.json({ error: err }, { status: 500 })
+                    err.message = 'Not deleted'
+                    throw asApiError(err)
+                }
+                return Response.json({})
+            }"
+        ),
+        "let source = json!([settled(run_async(async {\n\
+         Ok(Some(json!(req.cms.count(Count::new(\"posts\")).await?)))\n\
+         }).await)]);\n\
+         if source.prop(0).prop(\"status\").is(\"rejected\") {\n\
+         return Err(error_from(source.prop(0).prop(\"reason\")));\n\
+         }\n\
+         if let Err(mut err) = run_async(async {\n\
+         req.cms.delete_by_id(DeleteById::new(\"posts\", 1_i64).req(&req)).await?;\n\
+         Ok(())\n\
+         }).await {\n\
+         if req.query.prop(\"raw\").is_truthy() {\n\
+         return json_response(StatusCode::INTERNAL_SERVER_ERROR, \
+         &Document::new().with(\"error\", err.error_json()));\n\
+         }\n\
+         err.set_part(\"message\", \"Not deleted\");\n\
+         return Err(run(|| {\n\
+         if err.is_api_error(&[]) {\n\
+         return err;\n\
+         }\n\
+         Error::api(\"Not saved\", StatusCode::CONFLICT)\n\
+         }));\n\
+         }\n\
+         json_response(StatusCode::OK, &json!({}))"
+    );
+}
+
+#[test]
+fn the_user_of_a_request_can_be_set() {
+    assert_eq!(
+        body(
+            &AUTHORIZE,
+            "const rule = async ({ overrideAccess, pluginConfig, req }) => {
+                const user = await req.payload.findByID({ collection: 'users', id: 1 })
+                req.user = user ?? null
+                return {
+                    items: pluginConfig.items.filter((item) => ['find', 'count'].includes(item.mcpName)),
+                    overrideAccess,
+                }
+            }"
+        ),
+        "let user = args.req.cms.find_by_id(FindById::new(\"users\", 1_i64)).await?;\n\
+         args.req = args.req.with(|parts| parts.user = \
+         user.defined_or(Value::Null).object().map(User::from));\n\
+         Ok(AuthorizedMcp { items: args.items.iter().filter(|item| [\"find\", \
+         \"count\"].iter().any(|item_2| \
+         item.mcp_name.is(item_2))).cloned().collect::<Vec<_>>(), override_access: \
+         args.override_access, user: args.req.user.clone() })"
+    );
+    assert_eq!(
+        body(
+            &AUTHORIZE,
+            "const rule = ({ pluginConfig, req }) => {
+                req.user = null
+                return { items: req.headers.has('x-own') ? pluginConfig.items : [], overrideAccess: false }
+            }"
+        ),
+        "args.req = args.req.with(|parts| parts.user = None);\n\
+         AuthorizedMcp { items: if args.req.headers.contains_key(\"x-own\") { \
+         args.items.clone() } else { Vec::new() }, override_access: false, user: \
+         args.req.user.clone() }"
+    );
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const load = async (req) => {
+                const { docs } = await req.payload.find({ collection: 'users', limit: 1, req })
+                return docs[0] ?? null
+            }
+            const rule = async (req) => {
+                req.user = await load(req)
+                return Response.json({ user: req.user })
+            }"
+        ),
+        "async fn load(req: &Req) -> Result<Option<Value>> {\n\
+         let source = req.cms.find(Find::new(\"users\").limit(1).req(req)).await?;\n\
+         Ok(source.docs.first().defined_or(Value::Null))\n\
+         }\n\
+         let user = load(&req).await?.object().map(User::from);\n\
+         req = req.with(|parts| parts.user = user);\n\
+         json_response(StatusCode::OK, &Document::new().with(\"user\", &req.user))"
+    );
+    assert_eq!(
+        reason(
+            &BEFORE_CHANGE,
+            "const rule = ({ data, req }) => {
+                req.user = null
+                return data
+            }"
+        ),
+        "changes the user of a request for others"
+    );
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                const { docs } = await req.payload.find({ collection: 'users', req })
+                return Response.json(docs.filter((item) => ['a', 'b'].includes(item.title)))
+            }"
+        ),
+        "let source = req.cms.find(Find::new(\"users\").req(&req)).await?;\n\
+         json_response(StatusCode::OK, &source.docs.iter().filter(|item| [\"a\", \
+         \"b\"].iter().any(|item_2| \
+         item.prop(\"title\").is(item_2))).cloned().collect::<Vec<_>>().into_iter().collect::<Value>())"
+    );
+}
+
+#[test]
+fn hashes_grow_in_steps() {
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            "import { createHash, createHmac } from 'crypto'
+            const rule = ({ value }) => {
+                const hash = createHash('sha256').update('a').update(value.name)
+                for (const part of value.parts) hash.update(part)
+                return hash.digest('hex')
+            }"
+        ),
+        "let mut hash = Hash::sha256().update(\"a\").update(args.value.prop(\"name\"));\n\
+         for part in args.value.prop(\"parts\").each().iter() {\n\
+         hash.add(part);\n\
+         }\n\
+         Some(Value::from(text_of(&hash.digest(), \"hex\")))"
+    );
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            "import crypto from 'crypto'
+            const rule = ({ value }) => crypto.createHmac('sha256', 'key').update(value).update('b').digest('base64')"
+        ),
+        "Some(Value::from(text_of(&Hash::hmac_sha256(\"key\").update(&args.value).update(\"b\").digest(), \
+         \"base64\")))"
+    );
+}
+
+#[test]
+fn texts_are_searched_and_replaced_by_functions() {
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            "const rule = ({ value }) => {
+                const at = value.search(/[?#]/)
+                return at === -1 ? value : value.slice(0, at)
+            }"
+        ),
+        "let at = args.value.found_at(pattern!(\"[?#]\"));\n\
+         if at.is(-1) { args.value } else { args.value.slice(0, at) }"
+    );
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            "const rule = ({ value, data }) =>
+                value.replace(/\\{(\\w+)\\}/g, (whole, name) => {
+                    const own = data[name]
+                    if (own === undefined) return whole
+                    return String(own).toUpperCase()
+                })"
+        ),
+        "args.value.replaced_with(pattern!(r\"\\{(\\w+)\\}\", \"g\"), |found| {\n\
+         let own = args.data.prop(&found.group(1).to_text()).cloned();\n\
+         if own.is_undefined() {\n\
+         return found.group(0).to_json();\n\
+         }\n\
+         own.to_text().upper_case().to_json()\n\
+         }).to_json()"
+    );
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            "const quoted = (text) => `<${text}>`
+            const rule = ({ value }) => value.replaceAll('a', quoted).replace(/b+/, encodeURIComponent)"
+        ),
+        "args.value.replaced_all_with(\"a\", |found| format!(\"<{}>\", \
+         found.group(0).to_text())).replaced_with(pattern!(\"b+\"), |found| \
+         encode_uri_component(found.group(0)).to_string()).to_json()"
+    );
+    assert_eq!(
+        reason(
+            &FIELD_HOOK,
+            "const rule = ({ value }) => value.replace(/a/g, (whole, at) => whole + at)"
+        ),
+        "asks where a text was found"
+    );
+}
+
+#[test]
+fn options_are_put_together_from_parts() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                const { title } = req.query
+                const base = { collection: 'posts', depth: 0, req }
+                const all = await req.payload.find({ ...base, limit: 5 })
+                const own = await req.payload.find({
+                    ...base,
+                    ...(title ? { where: { title: { equals: title } } } : { limit: 1 }),
+                    ...(req.user && { user: req.user }),
+                })
+                return Response.json({ all: all.totalDocs, own: own.docs })
+            }"
+        ),
+        "let all = req.cms.find(Find::new(\"posts\").depth(0).req(&req).limit(5)).await?;\n\
+         let own = \
+         req.cms.find(Find::new(\"posts\").depth(0).req(&req).when(req.query.prop(\"title\").is_truthy(), \
+         |query| \
+         query.filter(field(\"title\").equals(req.query.prop(\"title\").cloned()))).when(!req.query.prop(\"title\").is_truthy(), \
+         |query| query.limit(1)).when(req.user.is_some(), |query| \
+         query.user(req.user.clone()))).await?;\n\
+         json_response(StatusCode::OK, &Document::new().with(\"all\", \
+         all.info.total_docs).with(\"own\", own.docs.iter().cloned().collect::<Value>()))"
+    );
+}
+
+#[test]
+fn files_are_read_written_and_found() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import fs from 'fs'
+            import { readFile } from 'fs/promises'
+            import path from 'path'
+            const rule = async (req) => {
+                const folder = path.resolve(process.cwd(), 'data')
+                const file = path.join(folder, String(req.query.name))
+                if (!path.isAbsolute(file) || !fs.existsSync(file)) return Response.json({}, { status: 404 })
+                const text = await readFile(file, 'utf8')
+                const { size } = await fs.promises.stat(file)
+                fs.mkdirSync(folder, { recursive: true })
+                await fs.promises.writeFile(path.join(folder, 'last.txt'), text)
+                return Response.json({ text, size, names: fs.readdirSync(folder), at: path.relative(folder, file) })
+            }"
+        ),
+        "let folder = app_path(\"data\");\n\
+         let file = join_paths([folder.string(), \
+         req.query.prop(\"name\").to_text().string()])?;\n\
+         if !is_absolute(&file)? || !fs::exists_sync(&file) {\n\
+         return json_response(StatusCode::NOT_FOUND, &json!({}));\n\
+         }\n\
+         let text = text_of(&fs::read_file(&file).await?, \"utf8\");\n\
+         let source = fs::stat(&file).await?;\n\
+         fs::mkdir_sync(&folder, true)?;\n\
+         fs::write_file(app_path(\"data/last.txt\"), &text).await?;\n\
+         json_response(StatusCode::OK, &Document::new().with(\"text\", &text).with(\"size\", \
+         source.size).with(\"names\", fs::readdir_sync(&folder)?).with(\"at\", \
+         relative_path(&folder, &file)?))"
+    );
+    assert_eq!(
+        reason(
+            &ENDPOINT,
+            "import fs from 'fs'
+            const rule = async () => {
+                fs.readFile('a.txt', (error, text) => {})
+                return Response.json({})
+            }"
+        ),
+        "calls `fs.readFile` of a package"
+    );
+}
+
+#[test]
+fn classes_of_values_are_known() {
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            "const rule = ({ value }) => {
+                if (value && value.constructor === Object) return 'plain'
+                return Object.getPrototypeOf(value) === Object.prototype
+            }"
+        ),
+        "if args.value.is_truthy() && args.value.constructor_name().is(\"Object\") {\n\
+         return Some(Value::from(\"plain\"));\n\
+         }\n\
+         Some(Value::from(args.value.constructor_name().is(\"Object\")))"
+    );
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                try {
+                    return Response.json(await req.payload.count({ collection: 'posts' }))
+                } catch (error) {
+                    return Response.json({ name: error.constructor.name }, { status: 500 })
+                }
+            }"
+        ),
+        "match run_async(async {\n\
+         json_response(StatusCode::OK, &req.cms.count(Count::new(\"posts\")).await?)\n\
+         }).await {\n\
+         Ok(value) => Ok(value),\n\
+         Err(error) => {\n\
+         json_response(StatusCode::INTERNAL_SERVER_ERROR, &Document::new().with(\"name\", \
+         error.class_name()))\n\
+         }\n\
+         }"
+    );
+}
+
+#[test]
+fn list_callbacks_can_throw() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "import { APIError } from 'payload'
+            const rule = ({ data }) => {
+                data.kept = data.tags.filter((tag) => {
+                    if (tag === 'x') throw new APIError('No x', 400)
+                    return tag !== 'y'
+                })
+                const found = data.items.find((item) => {
+                    if (!item.id) throw new Error('No id')
+                    return item.id === 1
+                })
+                if (data.items.every((item) => { if (!item.name) throw new Error('No name'); return true })) data.found = found.name
+                return data
+            }"
+        ),
+        "let value = args.data.prop(\"tags\").try_filter(|tag, _| {\n\
+         if tag.is(\"x\") {\n\
+         return Err(Error::api(\"No x\", StatusCode::BAD_REQUEST));\n\
+         }\n\
+         Ok(!tag.is(\"y\"))\n\
+         })?;\n\
+         args.data.assign(\"kept\", value);\n\
+         let found = args.data.prop(\"items\").try_find(|item, _| {\n\
+         if !item.prop(\"id\").is_truthy() {\n\
+         return Err(Error::internal(\"No id\").with_name(\"Error\"));\n\
+         }\n\
+         Ok(item.prop(\"id\").is(1))\n\
+         })?;\n\
+         if args.data.prop(\"items\").try_all(|item, _| {\n\
+         if !item.prop(\"name\").is_truthy() {\n\
+         return Err(Error::internal(\"No name\").with_name(\"Error\"));\n\
+         }\n\
+         Ok(true)\n\
+         })? {\n\
+         args.data.assign(\"found\", found.prop(\"name\"));\n\
+         }\n\
+         Ok(Some(args.data))"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                data.sum = data.items.reduce((sum, item) => {
+                    if (item.price < 0) throw new Error('Too cheap')
+                    return sum + item.price
+                }, 0)
+                return data
+            }"
+        ),
+        "let value = {\n\
+         let mut sum: Option<Value> = Some(json!(0));\n\
+         for item in args.data.prop(\"items\").list().into_iter().flatten() {\n\
+         sum = run(|| -> Result<Option<Value>> {\n\
+         if item.prop(\"price\").to_number() < 0.0 {\n\
+         return Err(Error::internal(\"Too cheap\").with_name(\"Error\"));\n\
+         }\n\
+         Ok(Some(add(&sum, item.prop(\"price\"))))\n\
+         })?;\n\
+         }\n\
+         sum\n\
+         };\n\
+         args.data.assign(\"sum\", value);\n\
+         Ok(Some(args.data))"
+    );
+}
+
+#[test]
+fn a_list_can_grow_while_it_is_gone_through() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const queue = [data.first]
+                for (const item of queue) {
+                    if (item.next) queue.push(item.next)
+                }
+                data.all = queue
+                return data
+            }"
+        ),
+        "let mut queue: Option<Value> = Some(json!([args.data.prop(\"first\").cloned()]));\n\
+         let mut at = 0;\n\
+         while queue.prop(at).is_some() {\n\
+         let item = queue.prop(at).cloned();\n\
+         at += 1;\n\
+         if item.prop(\"next\").is_truthy() {\n\
+         queue.append(item.prop(\"next\"));\n\
+         }\n\
+         }\n\
+         args.data.assign(\"all\", &queue);\n\
+         Some(args.data)"
+    );
+}
+
+#[test]
+fn given_functions_change_what_is_around_them() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "async function inOrder(items, work) {
+                for (const item of items) await work(item)
+            }
+            const rule = async (req) => {
+                let total = 0
+                const names = []
+                await inOrder([1, 2], async (id) => {
+                    const { totalDocs } = await req.payload.count({ collection: 'posts', where: { id: { equals: id } } })
+                    total += totalDocs
+                    names.push(`n${id}`)
+                })
+                return Response.json({ total, names })
+            }"
+        ),
+        "async fn in_order<'f>(items: Option<&Value>, work: impl Fn(Option<Value>) -> \
+         BoxFuture<'f, Result<Option<Value>>> + Send + Sync) -> Result<()> {\n\
+         for item in items.each().iter() {\n\
+         work(item.to_json()).await?;\n\
+         }\n\
+         Ok(())\n\
+         }\n\
+         let total_lock: Common<Option<Value>> = Common::new(Some(json!(0)));\n\
+         let names_lock: Common<Option<Value>> = Common::new(Some(json!([])));\n\
+         in_order(Some(&json!([1, 2])), |id| {\n\
+         let total_lock = &total_lock;\n\
+         let names_lock = &names_lock;\n\
+         let req = &req;\n\
+         Box::pin(async move {\n\
+         let source = \
+         req.cms.count(Count::new(\"posts\").filter(field(\"id\").equals(id.clone()))).await?;\n\
+         let mut total = total_lock.lock();\n\
+         let mut names = names_lock.lock();\n\
+         *total = Some(add(&*total, source.total_docs));\n\
+         names.append(format!(\"n{}\", id.to_text()));\n\
+         Ok(None)\n\
+         })\n\
+         }).await?;\n\
+         let total = total_lock.lock();\n\
+         let names = names_lock.lock();\n\
+         json_response(StatusCode::OK, &Document::new().with(\"total\", \
+         &*total).with(\"names\", &*names))"
+    );
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "async function later(req, work) {
+                await req.payload.count({ collection: 'posts', req })
+                return work()
+            }
+            const rule = async (req) => {
+                let where = {}
+                if (req.query.title) where = { title: { equals: req.query.title } }
+                return Response.json(await later(req, () => req.payload.find({ collection: 'posts', where })))
+            }"
+        ),
+        "async fn later<'f>(req: &Req, work: impl Fn() -> BoxFuture<'f, Result<Option<Value>>> \
+         + Send + Sync) -> Result<Option<Value>> {\n\
+         req.cms.count(Count::new(\"posts\").req(req)).await?;\n\
+         work().await\n\
+         }\n\
+         let mut where_: Option<Value> = Some(json!({}));\n\
+         if req.query.prop(\"title\").is_truthy() {\n\
+         where_ = Some(Value::from(Document::new().with(\"title\", \
+         Document::new().with(\"equals\", req.query.prop(\"title\").or_null()))));\n\
+         }\n\
+         json_response(StatusCode::OK, &later(&req, || {\n\
+         let req = &req;\n\
+         let where_ = &where_;\n\
+         Box::pin(async move {\n\
+         Ok(Some(json!(req.cms.find(Find::new(\"posts\").filter(Where::from(where_.to_object()))).await?)))\n\
+         })\n\
+         }).await?)"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "function twice(work) {
+                work(1)
+                work(2)
+            }
+            const rule = ({ data }) => {
+                let sum = 0
+                twice((at) => {
+                    if (at > data.limit) return
+                    sum += at
+                })
+                data.sum = sum
+                return data
+            }"
+        ),
+        "fn twice(work: impl Fn(Option<&Value>) -> Option<Value>) {\n\
+         work(Some(&json!(1)));\n\
+         work(Some(&json!(2)));\n\
+         }\n\
+         let sum_lock: Common<Option<Value>> = Common::new(Some(json!(0)));\n\
+         twice(|at| {\n\
+         if at.is_above(args.data.prop(\"limit\")) {\n\
+         return None;\n\
+         }\n\
+         let mut sum = sum_lock.lock();\n\
+         *sum = Some(add(&*sum, at));\n\
+         None\n\
+         });\n\
+         let sum_2 = sum_lock.lock();\n\
+         args.data.assign(\"sum\", &*sum_2);\n\
+         Some(args.data)"
+    );
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "let calls = 0
+            async function later(work) {
+                await work()
+            }
+            const rule = async (req) => {
+                await later(async () => {
+                    await req.payload.count({ collection: 'posts' })
+                    calls += 1
+                })
+                return Response.json({ calls })
+            }"
+        ),
+        "async fn later<'f>(work: impl Fn() -> BoxFuture<'f, Result<Option<Value>>> + Send + \
+         Sync) -> Result<()> {\n\
+         work().await?;\n\
+         Ok(())\n\
+         }\n\
+         later(|| {\n\
+         let req = &req;\n\
+         Box::pin(async move {\n\
+         req.cms.count(Count::new(\"posts\")).await?;\n\
+         let mut calls = lock_calls();\n\
+         *calls = Some(add(&*calls, 1));\n\
+         Ok(None)\n\
+         })\n\
+         }).await?;\n\
+         let calls = lock_calls();\n\
+         json_response(StatusCode::OK, &Document::new().with(\"calls\", &*calls))"
+    );
+}
+
+#[test]
+fn lists_wait_for_each_item() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                const { docs } = await req.payload.find({ collection: 'posts' })
+                const names = await Promise.all(docs.map(async (doc) => {
+                    const { totalDocs } = await req.payload.count({ collection: 'pages', where: { post: { equals: doc.id } } })
+                    return { id: doc.id, totalDocs }
+                }))
+                const total = await docs.reduce(async (sum, doc) => {
+                    const { totalDocs } = await req.payload.count({ collection: 'logs', where: { post: { equals: doc.id } } })
+                    return (await sum) + totalDocs
+                }, Promise.resolve(0))
+                return Response.json({ names, total, last: docs[docs.length - 1] })
+            }"
+        ),
+        "let source = req.cms.find(Find::new(\"posts\")).await?;\n\
+         let names = {\n\
+         let mut items = Vec::new();\n\
+         for doc in &source.docs {\n\
+         let source_2 = \
+         req.cms.count(Count::new(\"pages\").filter(field(\"post\").equals(doc.prop(\"id\").cloned()))).await?;\n\
+         items.push(Value::from(Document::new().with(\"id\", \
+         doc.prop(\"id\")).with(\"totalDocs\", source_2.total_docs)));\n\
+         }\n\
+         Value::Array(items)\n\
+         };\n\
+         let total = {\n\
+         let mut sum: Option<Value> = Some(json!(0));\n\
+         for doc_2 in &source.docs {\n\
+         sum = run_async(async {\n\
+         let source_3 = \
+         req.cms.count(Count::new(\"logs\").filter(field(\"post\").equals(doc_2.prop(\"id\").cloned()))).await?;\n\
+         Ok(Some(add(&sum, source_3.total_docs)))\n\
+         }).await?;\n\
+         }\n\
+         sum\n\
+         };\n\
+         json_response(StatusCode::OK, &Document::new().with(\"names\", \
+         &names).with(\"total\", &total).with(\"last\", source.docs.last()))"
+    );
+}
+
+#[test]
+fn work_can_have_a_time_limit() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                const found = await Promise.race([
+                    req.payload.find({ collection: 'posts' }),
+                    new Promise((_, reject) => setTimeout(() => reject(new Error('late')), 500)),
+                ])
+                return Response.json(found)
+            }"
+        ),
+        "let found = within(500, {\n\
+         let req = req.clone();\n\
+         async move {\n\
+         Ok(Some(json!(req.cms.find(Find::new(\"posts\")).await?)))\n\
+         }\n\
+         }).await?.ok_or_else(|| Error::internal(\"late\").with_name(\"Error\"))?;\n\
+         json_response(StatusCode::OK, &found)"
+    );
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async () => {
+                const controller = new AbortController()
+                const timer = setTimeout(() => controller.abort(), 8000)
+                const response = await fetch('https://example.com/a', { signal: controller.signal })
+                clearTimeout(timer)
+                return Response.json(await response.json())
+            }"
+        ),
+        "let controller = Aborter::new();\n\
+         let timer = {\n\
+         let controller = controller.clone();\n\
+         set_timeout(8000, async move {\n\
+         controller.abort();\n\
+         Ok(())\n\
+         })\n\
+         };\n\
+         let response = \
+         fetch(Fetch::new(\"https://example.com/a\").signal(&controller)).await?;\n\
+         clear_timer(timer);\n\
+         json_response(StatusCode::OK, &response.json()?)"
+    );
+}
+
+#[test]
+fn helpers_give_a_response_or_a_value() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "async function allowed(req) {
+                if (!req.user) return { response: Response.json({ error: 'No user' }, { status: 401 }) }
+                const { totalDocs } = await req.payload.count({ collection: 'posts', req })
+                return { totalDocs }
+            }
+            const rule = async (req) => {
+                const outcome = await allowed(req)
+                if (outcome.response) return outcome.response
+                return Response.json({ total: outcome.totalDocs })
+            }"
+        ),
+        "async fn allowed(req: &Req) -> Result<Answer> {\n\
+         if req.user.is_none() {\n\
+         return Ok(Answer::of(json!({})).and(json_response(StatusCode::UNAUTHORIZED, &json!({ \
+         \"error\": \"No user\" }))?));\n\
+         }\n\
+         let source = req.cms.count(Count::new(\"posts\").req(req)).await?;\n\
+         Ok(Answer::of(Value::from(Document::new().with(\"totalDocs\", source.total_docs))))\n\
+         }\n\
+         let outcome = allowed(&req).await?;\n\
+         if let Some(response) = outcome.response {\n\
+         return Ok(response);\n\
+         }\n\
+         json_response(StatusCode::OK, &Document::new().with(\"total\", \
+         outcome.value.prop(\"totalDocs\")))"
+    );
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                const headers = new Headers({ 'Content-Type': 'text/csv' })
+                if (req.query.name) headers.set('Content-Disposition', `attachment; filename=\"${req.query.name}\"`)
+                return new Response('a,b', { headers })
+            }"
+        ),
+        "let mut headers = headers(json!({ \"Content-Type\": \"text/csv\" }))?;\n\
+         if req.query.prop(\"name\").is_truthy() {\n\
+         headers.set_header(\"Content-Disposition\", format!(\"attachment; \
+         filename=\\\"{}\\\"\", req.query.prop(\"name\").to_text()))?;\n\
+         }\n\
+         text_response(StatusCode::OK, \"a,b\").with_headers(&headers)"
+    );
+}
+
+#[test]
+fn sets_and_maps_go_through_helpers() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "function count(counts, name) {
+                counts.set(name, (counts.get(name) ?? 0) + 1)
+            }
+            function namesIn(items) {
+                const names = new Set()
+                for (const item of items) names.add(item.name)
+                return names
+            }
+            const rule = ({ data }) => {
+                const counts = new Map()
+                for (const item of data.items) count(counts, item.name)
+                data.counts = Object.fromEntries(counts)
+                data.names = [...namesIn(data.items)]
+                return data
+            }"
+        ),
+        "fn count(counts: &mut Map, name: Option<&Value>) {\n\
+         let value = add(counts.get(name).defined_or(0), 1);\n\
+         counts.set(name, value);\n\
+         }\n\
+         fn names_in(items: Option<&Value>) -> Set {\n\
+         let mut names = Set::default();\n\
+         for item in items.each().iter() {\n\
+         names.add(item.prop(\"name\"));\n\
+         }\n\
+         names\n\
+         }\n\
+         let mut counts = Map::default();\n\
+         for item in args.data.prop(\"items\").each().iter() {\n\
+         count(&mut counts, item.prop(\"name\"));\n\
+         }\n\
+         args.data.assign(\"counts\", from_entries(counts.entries()));\n\
+         let value = names_in(args.data.prop(\"items\")).values();\n\
+         args.data.assign(\"names\", value);\n\
+         Some(args.data)"
+    );
+}
+
+#[test]
+fn makers_of_functions_are_followed() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const makeLabel = (prefix) => ({ of: (text) => `${prefix}: ${text}` })
+            const rule = ({ data }) => {
+                const label = makeLabel('Own')
+                data.label = label.of(data.name)
+                return data
+            }"
+        ),
+        "let value = format!(\"Own: {}\", args.data.prop(\"name\").to_text());\n\
+         args.data.assign(\"label\", value);\n\
+         Some(args.data)"
+    );
+}
+
+#[test]
+fn the_case_of_a_text_can_follow_a_language() {
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            "const rule = ({ value, req }) => value.toLocaleUpperCase('de-CH') + value.toLocaleLowerCase(req.locale)"
+        ),
+        "Some(add(args.value.upper_case(), args.value.lower_case_in(&args.req.locale)))"
+    );
+}
+
+#[test]
+fn functions_are_called_where_they_are_written() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                const kind = (() => {
+                    if (req.query.a) return 'a'
+                    return 'b'
+                })()
+                const total = await (async (min) => {
+                    const { totalDocs } = await req.payload.count({ collection: 'posts' })
+                    return Math.max(totalDocs, min)
+                })(3)
+                void (async () => {
+                    await req.payload.create({ collection: 'logs', data: { kind } })
+                })()
+                return Response.json({ kind, total })
+            }"
+        ),
+        "let kind = run(|| {\n\
+         if req.query.prop(\"a\").is_truthy() {\n\
+         return Some(Value::from(\"a\"));\n\
+         }\n\
+         Some(Value::from(\"b\"))\n\
+         });\n\
+         let total = run_async(async {\n\
+         let source = req.cms.count(Count::new(\"posts\")).await?;\n\
+         Ok(largest([(source.total_docs as f64), 3.0]).to_json())\n\
+         }).await?;\n\
+         {\n\
+         let kind = kind.clone();\n\
+         let req = req.clone();\n\
+         in_background(async move {\n\
+         req.cms.create(Create::new(\"logs\", Document::new().with(\"kind\", &kind))).await?;\n\
+         Ok(())\n\
+         });\n\
+         }\n\
+         json_response(StatusCode::OK, &Document::new().with(\"kind\", &kind).with(\"total\", \
+         &total))"
+    );
+}
+
+#[test]
+fn work_in_the_background_owns_what_a_helper_was_given() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const start = (payload, queue) => {
+                void payload.jobs
+                    .run({ queue })
+                    .catch((err) => payload.logger.error({ err, queue }, 'failed'))
+            }
+            const rule = async (req) => {
+                start(req.payload, req.query.queue)
+                return Response.json({})
+            }"
+        ),
+        "fn start(cms: &Cms, queue: Option<&Value>) {\n\
+         {\n\
+         let cms = cms.clone();\n\
+         let queue = queue.cloned();\n\
+         in_background(async move {\n\
+         let queue = queue.as_ref();\n\
+         if let Err(err) = cms.run(RunJobs::new().queue(queue.to_text())).await {\n\
+         log::error(format!(\"{} failed\", log::text(Document::new().with(\"err\", \
+         err.error_text()).with(\"queue\", queue))));\n\
+         }\n\
+         Ok(())\n\
+         });\n\
+         }\n\
+         }\n\
+         start(&req.cms, req.query.prop(\"queue\"));\n\
+         json_response(StatusCode::OK, &json!({}))"
+    );
+}
+
+#[test]
+fn endless_loops_end_a_function() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                for (let page = 1; ; page++) {
+                    const { docs, hasNextPage } = await req.payload.find({ collection: 'posts', page })
+                    for (const doc of docs) {
+                        if (!doc.title) break
+                    }
+                    if (!hasNextPage) return Response.json({ page })
+                }
+            }"
+        ),
+        "let mut page: Option<Value> = Some(json!(1));\n\
+         loop {\n\
+         let source = req.cms.find(Find::new(\"posts\").when_some(count_of(&page), |query, \
+         own| query.page(own))).await?;\n\
+         for doc in &source.docs {\n\
+         if !doc.prop(\"title\").is_truthy() {\n\
+         break;\n\
+         }\n\
+         }\n\
+         if !source.info.has_next_page {\n\
+         return json_response(StatusCode::OK, &Document::new().with(\"page\", &page));\n\
+         }\n\
+         page = Some(add(&page, 1));\n\
+         }"
+    );
 }

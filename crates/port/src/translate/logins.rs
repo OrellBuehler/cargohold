@@ -4,7 +4,7 @@ use oxc::ast::ast::Expression;
 
 use super::{
     Kind, Result, Term, Translator,
-    members::{AUTH_IN, COLLECTION_IN},
+    members::{AUTH_IN, COLLECTION_CONFIG, COLLECTION_IN},
     stop,
     values::Property,
 };
@@ -95,7 +95,7 @@ impl<'a> Translator<'_, 'a> {
             None => return stop(format!("creates a login without `{key}`")),
         };
         match term.kind {
-            Kind::Fields(AUTH_IN | COLLECTION_IN) => Ok(term.code),
+            Kind::Fields(AUTH_IN | COLLECTION_CONFIG | COLLECTION_IN) => Ok(term.code),
             _ => stop("creates a login for a computed collection"),
         }
     }

@@ -1,10 +1,13 @@
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
-use oxc::{ast::ast::Expression, semantic::SymbolId};
+use oxc::{
+    ast::ast::{BindingIdentifier, Expression},
+    semantic::SymbolId,
+};
 use serde_json::Value;
 
 use super::{
-    Helper, Kind, Result, Term, Translator,
+    Helper, Kind, Local, Result, Stop, Term, Translator,
     locks::{self, Access, Shared},
     mentions, stop,
 };
@@ -17,6 +20,7 @@ use crate::{
 
 const STATE: &str = "state_of_the_app_";
 const LOCK: &str = "lock_of_the_app_";
+pub const SHARED: &str = "changes a value in a function that is given to another one";
 
 #[derive(Clone, Debug)]
 pub struct State {
@@ -25,6 +29,7 @@ pub struct State {
     pub lock: String,
     pub kind: &'static str,
     pub start: String,
+    pub is_local: bool,
 }
 
 pub type States = Rc<RefCell<BTreeMap<String, State>>>;
@@ -51,6 +56,7 @@ impl<'a> Translator<'_, 'a> {
                 lock: format!("{LOCK}{place}"),
                 kind,
                 start,
+                is_local: false,
             };
             self.states.borrow_mut().insert(token.clone(), state);
         }
@@ -64,6 +70,99 @@ impl<'a> Translator<'_, 'a> {
         }
         self.reassigned.insert(token.clone());
         Ok(Some(Term::place(token, kind)))
+    }
+
+    pub fn share(
+        &mut self,
+        identifier: &BindingIdentifier<'a>,
+        lines: &mut [String],
+    ) -> Result<()> {
+        let symbol = identifier.symbol_id();
+        if !self.mode.shared.contains(&(self.file, symbol)) {
+            return Ok(());
+        }
+        let Some(Local::Term(term)) = self.locals.get(&symbol).cloned() else {
+            return stop(SHARED);
+        };
+        let line = lines.last().and_then(|line| {
+            let line = line.strip_prefix("let ")?.strip_suffix(';')?;
+            let (place, start) = line.split_once(" = ")?;
+            let name = place.split(':').next()?;
+            (name == term.code && !self.aliases.contains_key(&symbol)).then_some(start)
+        });
+        let (kind, own, start) = match (line, term.kind) {
+            (Some(start), Kind::Map) => ("Map", Kind::Map, start.to_string()),
+            (Some(start), Kind::Set) => ("Set", Kind::Set, start.to_string()),
+            (Some(start), Kind::Owned) => ("Option<Value>", Kind::Owned, start.to_string()),
+            (Some(start), Kind::Document) => {
+                let start = self.json_option(&Term::new(start, Kind::Document), true)?;
+                ("Option<Value>", Kind::Owned, start)
+            }
+            _ => return stop(SHARED),
+        };
+        let lock = self.name(&format!("{}_lock", term.code));
+        if let Some(line) = lines.last_mut() {
+            *line = format!("let {lock}: Common<{kind}> = Common::new({start});");
+        }
+        let token = format!("{STATE}{}_{}", self.file, symbol.index());
+        self.variables.remove(&term.code);
+        self.reassigned.remove(&term.code);
+        self.reassigned.insert(token.clone());
+        if own == Kind::Owned {
+            self.variables.insert(token.clone());
+        }
+        let state = State {
+            file: self.file,
+            symbol,
+            lock,
+            kind,
+            start,
+            is_local: true,
+        };
+        self.states.borrow_mut().insert(token.clone(), state);
+        self.locals
+            .insert(symbol, Local::Term(Term::place(token, own)));
+        Ok(())
+    }
+
+    pub fn shares(&self, code: &str) -> Stop {
+        let mut locals = self.locals.iter();
+        let own = locals.find_map(|(symbol, local)| match local {
+            Local::Term(term) if term.code == code => Some((*symbol, term.kind)),
+            _ => None,
+        });
+        match own {
+            Some((symbol, Kind::Document | Kind::Map | Kind::Owned | Kind::Set)) => {
+                Stop::Shares((self.file, symbol), SHARED)
+            }
+            _ => Stop::Reason(SHARED.into()),
+        }
+    }
+
+    pub fn locks_in(&self, code: &str) -> Vec<String> {
+        let states = self.states.borrow();
+        let locks = states.values().filter(|state| state.is_local);
+        let locks = locks.map(|state| state.lock.clone());
+        locks.filter(|lock| mentions(code, lock)).collect()
+    }
+
+    pub fn has_locks(&self, code: &str) -> bool {
+        let states = self.states.borrow();
+        states.values().any(|state| mentions(code, &state.lock))
+    }
+
+    pub fn kind_of(&self, lock: &str) -> &'static str {
+        let states = self.states.borrow();
+        let mut locals = states.values().filter(|state| state.is_local);
+        locals
+            .find(|state| state.lock == lock)
+            .map_or("Option<Value>", |state| state.kind)
+    }
+
+    pub fn is_shared_in(&self, code: &str) -> bool {
+        let states = self.states.borrow();
+        let mut locals = states.iter().filter(|(_, state)| state.is_local);
+        locals.any(|(token, state)| mentions(code, token) || mentions(code, &state.lock))
     }
 
     fn start_of(
@@ -135,7 +234,8 @@ impl<'a> Translator<'_, 'a> {
             let scoping = self.project.files[state.file].semantic.scoping();
             let original = scoping.symbol_name(state.symbol).to_string();
             let name = snake(&original);
-            let name = locks::name_for(code, &name, |name| {
+            let own = locks::outside_of_blocks(code, &state.lock);
+            let name = locks::name_for(&own, &name, |name| {
                 self.mode.reserved.contains(name) || names.iter().any(|own| own == name)
             });
             names.push(name.clone());
@@ -143,7 +243,10 @@ impl<'a> Translator<'_, 'a> {
                 token: token.clone(),
                 name,
                 original,
-                lock: state.lock.clone(),
+                lock: match state.is_local {
+                    true => format!("{}.lock()", state.lock),
+                    false => format!("{}()", state.lock),
+                },
                 access: match (is_given, locks::is_changed_in(code, token)) {
                     (false, _) => Access::Guard,
                     (true, true) => Access::Write,
@@ -162,7 +265,14 @@ impl<'a> Translator<'_, 'a> {
                     .iter()
                     .any(|helper| mentions(&helper.body, &state.lock))
         };
-        states.values().filter(is_used).cloned().collect()
+        let states = states.values().filter(|state| !state.is_local);
+        states.filter(is_used).cloned().collect()
+    }
+
+    pub fn with_own_locks(&self, code: String) -> Result<String> {
+        let mut states = self.shared_in(&code, false);
+        states.retain(|own| locks::is_changed_in(&code, &own.token));
+        locks::locked(&code, &states)
     }
 
     pub fn with_locks(&self, code: String) -> Result<String> {

@@ -2,14 +2,19 @@ use oxc::ast::ast::{BinaryExpression, BinaryOperator, Expression, LogicalOperato
 use serde_json::Value;
 
 use super::{
-    COLLECTION_IN, Kind, Part, Result, Term, Translator,
-    members::{OPERATION_RESULT, VARIANTS},
+    COLLECTION_CONFIG, COLLECTION_IN, Kind, Nothing, Part, Result, Term, Translator,
+    dates::{is_date, is_kept},
+    members::{OPERATION_ARGS, OPERATION_RESULT, OWN_JOB, VARIANTS},
+    operations::DATA,
     part,
     responses::answered_value,
     stop,
+    transactions::{is_transaction, lent},
     values::{bare, constant_code},
 };
 use crate::rust::quote;
+
+const BROWSER: &[&str] = &["document", "localStorage", "navigator", "window"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Level {
@@ -277,6 +282,11 @@ impl<'a> Translator<'_, 'a> {
                 Value::String(text) => !text.is_empty(),
                 Value::Array(_) | Value::Object(_) => true,
             }),
+            Kind::BigInt => Condition::pair(
+                format!("{code} != 0"),
+                format!("{code} == 0"),
+                Level::Compare,
+            ),
             Kind::Undefined => Condition::constant(false),
             Kind::Answer => {
                 let value = Condition::new(format!("{code}.value.is_truthy()"));
@@ -288,18 +298,20 @@ impl<'a> Translator<'_, 'a> {
             Kind::Optional
             | Kind::Failure
             | Kind::Flag
+            | Kind::MaybeDate(_)
             | Kind::MaybeDrizzle
             | Kind::MaybeLink
             | Kind::MaybeResponse
             | Kind::MaybeSql
+            | Kind::MaybeTransaction
             | Kind::SchemaError
             | Kind::Upload
             | Kind::Localization
             | Kind::Enumeration(_, true)
-            | Kind::Fields(COLLECTION_IN) => existence(code, true),
+            | Kind::Fields(COLLECTION_CONFIG | COLLECTION_IN | OWN_JOB) => existence(code, true),
+            Kind::Choice => self.is_known(term),
             Kind::Address
             | Kind::Bytes
-            | Kind::Choice
             | Kind::Cms
             | Kind::Context
             | Kind::Cookies
@@ -320,6 +332,9 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Form
             | Kind::Function(_)
             | Kind::Headers
+            | Kind::Parts
+            | Kind::Class
+            | Kind::Hash
             | Kind::I18n
             | Kind::InlineTask
             | Kind::NumberFormat
@@ -328,15 +343,19 @@ impl<'a> Translator<'_, 'a> {
             | Kind::LinkParams
             | Kind::Logger
             | Kind::Map
+            | Kind::McpItems
+            | Kind::Method
             | Kind::Object
             | Kind::Params
             | Kind::Pattern
+            | Kind::Promise
             | Kind::Query
             | Kind::Raw
             | Kind::Refinement
             | Kind::Request
             | Kind::Response
             | Kind::ResponseHeaders
+            | Kind::Scheduler
             | Kind::Schema
             | Kind::Sessions
             | Kind::Set
@@ -344,6 +363,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::SqlParts
             | Kind::Stripe
             | Kind::Tasks
+            | Kind::Transaction
             | Kind::Translate => Condition::constant(true),
             Kind::Access => Condition::new(format!("{code}.is_denied()")).negate(),
             Kind::Integer if code.ends_with(".len()") => {
@@ -381,10 +401,17 @@ impl<'a> Translator<'_, 'a> {
                 if let Some(condition) = integers(&left, binary.operator, &right) {
                     return Ok(Some(condition));
                 }
+                if let Some((left, right)) = self.big_pair(&left, &right)? {
+                    return Ok(Some(Condition::ordered(&left, binary.operator, &right)));
+                }
                 let is_number = |term: &Term| {
-                    matches!(term.kind, Kind::Date | Kind::Integer | Kind::Number)
+                    is_date(term)
+                        || matches!(term.kind, Kind::Integer | Kind::Number)
                         || term.constant.is_number()
                 };
+                if is_date(&left) && is_kept(&right) || is_kept(&left) && is_date(&right) {
+                    return stop("compares a date with a value");
+                }
                 if !is_number(&left) && !is_number(&right) {
                     let method = method_of(binary.operator, false);
                     let (left, right) = (self.reference(&left)?, self.by_reference(&right)?);
@@ -415,6 +442,15 @@ impl<'a> Translator<'_, 'a> {
                                 self.same(&part, &Term::undefined(), false)?.negate()
                             }
                         }
+                    }
+                    Kind::Fields(OPERATION_ARGS) => match self.key(&binary.left)?.as_str() {
+                        "\"data\"" => existence(DATA, true),
+                        "\"id\"" => existence(&format!("{}.id_ref()", object.code), true),
+                        _ => return stop(format!("uses {}", self.snippet(binary))),
+                    },
+                    Kind::Collections => {
+                        let key = self.value(&binary.left)?;
+                        existence(&self.computed(&object, &key)?.code, true)
                     }
                     Kind::Fields(OPERATION_RESULT) if self.key(&binary.left)? == "\"docs\"" => {
                         Condition::new(format!("{}.has_docs()", object.code))
@@ -494,15 +530,17 @@ impl<'a> Translator<'_, 'a> {
                 && unary.operator == UnaryOperator::Typeof
                 && let Expression::StringLiteral(name) = two.get_inner_expression()
             {
-                if let Some(Part::Static(member)) = part(&unary.argument)
-                    && member.property.name == "json"
-                    && self.value(&member.object)?.kind == Kind::Request
+                if self.is_global(&unary.argument)
+                    && BROWSER.contains(&self.snippet(&unary.argument).trim_matches('`'))
                 {
-                    return Ok(Condition::constant(name.value == "function"));
+                    return Ok(Condition::constant(name.value == "undefined"));
                 }
                 let term = self.value(&unary.argument)?;
                 return self.type_check(&term, name.value.as_str().unwrap_or_default());
             }
+        }
+        if let Some(condition) = self.class_test(left, right)? {
+            return Ok(condition);
         }
         let left = self.value(left)?;
         let right = self.value(right)?;
@@ -525,9 +563,41 @@ impl<'a> Translator<'_, 'a> {
             (Kind::Bool, _) => Condition::constant(name == "boolean"),
             (Kind::Text, _) => Condition::constant(name == "string"),
             (Kind::Function(_), _) => Condition::constant(name == "function"),
-            (Kind::Object | Kind::Document | Kind::Error, _) => {
-                Condition::constant(name == "object")
-            }
+            (Kind::Method | Kind::Scheduler, _) => Condition::constant(name == "function"),
+            (Kind::BigInt, _) => Condition::constant(name == "bigint"),
+            (Kind::Integer | Kind::Number, _) => Condition::constant(name == "number"),
+            (Kind::Undefined, _) if term.is_nothing() => Condition::constant(name == "undefined"),
+            (Kind::Constant, _) => Condition::constant(
+                name == match term.constant {
+                    Value::Bool(_) => "boolean",
+                    Value::Number(_) => "number",
+                    Value::String(_) => "string",
+                    _ => "object",
+                },
+            ),
+            (
+                Kind::Address
+                | Kind::Cms
+                | Kind::Context
+                | Kind::Database
+                | Kind::Date
+                | Kind::Document
+                | Kind::Documents
+                | Kind::Error
+                | Kind::Fetched
+                | Kind::Headers
+                | Kind::I18n
+                | Kind::Jobs
+                | Kind::Link
+                | Kind::Map
+                | Kind::Object
+                | Kind::Params
+                | Kind::Raw
+                | Kind::Request
+                | Kind::Response
+                | Kind::Set,
+                _,
+            ) => Condition::constant(name == "object"),
             (Kind::Access, "boolean" | "object") => {
                 let test = format!("matches!({code}, Access::Where(_))");
                 match name {
@@ -554,6 +624,8 @@ impl<'a> Translator<'_, 'a> {
                     Level::Compare,
                 )
             }
+            (Kind::Choice, "undefined") => self.is_known(term).negate(),
+            (Kind::Choice, "function") if self.chooses_functions(term) => self.is_known(term),
             _ => return stop("uses `typeof`"),
         })
     }
@@ -561,6 +633,24 @@ impl<'a> Translator<'_, 'a> {
     pub fn same(&mut self, left: &Term, right: &Term, is_loose: bool) -> Result<Condition> {
         if let Some(condition) = integers(left, BinaryOperator::StrictEquality, right) {
             return Ok(condition);
+        }
+        if !is_loose && (left.kind == Kind::BigInt) != (right.kind == Kind::BigInt) {
+            return Ok(Condition::constant(false));
+        }
+        if let Some((left, right)) = self.big_pair(left, right)? {
+            return Ok(Condition::pair(
+                format!("{left} == {right}"),
+                format!("{left} != {right}"),
+                Level::Compare,
+            ));
+        }
+        if is_transaction(left) && is_transaction(right) {
+            let (left, right) = (lent(left), lent(right));
+            return Ok(Condition::pair(
+                format!("{left} == {right}"),
+                format!("{left} != {right}"),
+                Level::Compare,
+            ));
         }
         let code = &left.code;
         let missing = || existence(code, false);
@@ -575,6 +665,12 @@ impl<'a> Translator<'_, 'a> {
         }
         if is_null || is_undefined {
             return Ok(match left.kind {
+                Kind::MaybeDate(Nothing::Either) if !is_loose => {
+                    return stop("tells `null` from `undefined` in place of a date");
+                }
+                Kind::MaybeDate(nothing) if !is_loose && is_null != (nothing == Nothing::Null) => {
+                    Condition::constant(false)
+                }
                 Kind::Constant if left.constant.is_null() => {
                     Condition::constant(is_null || is_loose)
                 }
@@ -583,10 +679,12 @@ impl<'a> Translator<'_, 'a> {
                 | Kind::Failure
                 | Kind::Flag
                 | Kind::Localization
+                | Kind::MaybeDate(_)
                 | Kind::MaybeDrizzle
                 | Kind::MaybeLink
                 | Kind::MaybeResponse
                 | Kind::MaybeSql
+                | Kind::MaybeTransaction
                 | Kind::SchemaError
                 | Kind::Upload
                 | Kind::Enumeration(_, true) => missing(),
@@ -604,6 +702,8 @@ impl<'a> Translator<'_, 'a> {
                     (false, true) => format!("{code}.is_null()"),
                     (false, false) => format!("{code}.is_undefined()"),
                 }),
+                Kind::Choice if is_loose || is_undefined => self.is_known(left).negate(),
+                Kind::Choice => return stop("compares a function or an object chosen by a name"),
                 Kind::Unknown(name) => return stop(format!("reads `{name}`")),
                 _ => Condition::constant(false),
             });
@@ -626,11 +726,17 @@ impl<'a> Translator<'_, 'a> {
             (Kind::Constant, Kind::Constant, _) => {
                 Ok(Condition::constant(left.constant == right.constant))
             }
-            (Kind::Text, Kind::Constant, Value::String(text)) => Ok(Condition::pair(
-                format!("{code} == {}", quote(text)),
-                format!("{code} != {}", quote(text)),
-                Level::Compare,
-            )),
+            (Kind::Text, Kind::Constant, Value::String(text)) => {
+                let code = match code.ends_with(".name.to_string()") {
+                    true => code.trim_end_matches(".to_string()"),
+                    false => code,
+                };
+                Ok(Condition::pair(
+                    format!("{code} == {}", quote(text)),
+                    format!("{code} != {}", quote(text)),
+                    Level::Compare,
+                ))
+            }
             (Kind::Bool, Kind::Constant, Value::Bool(value)) => Ok(match value {
                 true => Condition::new(code),
                 false => Condition::new(code).negate(),

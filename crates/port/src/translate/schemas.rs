@@ -33,10 +33,6 @@ pub fn is_zod(package: &str, name: &str) -> bool {
     package == "zod" || package.starts_with("zod/") || package == "payload" && name == "z"
 }
 
-pub fn error_value(term: &Term) -> Term {
-    Term::new(format!("{}.error_json()", term.code), Kind::Owned)
-}
-
 pub fn environment_guards(project: &Project<'_>, file: FileId) -> Vec<Span> {
     let own = &project.files[file];
     let checks_result = |guard: &IfStatement<'_>| {

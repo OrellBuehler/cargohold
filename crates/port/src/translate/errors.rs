@@ -1,22 +1,51 @@
 use oxc::ast::{
     AstKind,
     ast::{
-        Argument, ArrayExpression, AssignmentTarget, Class, ClassElement, Expression,
-        IdentifierReference, NewExpression, Statement,
+        Argument, ArrayExpression, AssignmentTarget, CallExpression, Class, ClassElement,
+        Expression, IdentifierReference, NewExpression, ObjectPropertyKind, Statement,
+        StaticMemberExpression,
     },
 };
+use oxc::span::GetSpan;
 use oxc::syntax::operator::{AssignmentOperator, LogicalOperator};
 use serde_json::Value;
 
 use super::{
-    Body, ERROR_PARTS, Kind, Local, Result, Term, Translator, calls::MAX_DEPTH, snake, source_of,
-    stop, values::Property,
+    Body, ERROR_PARTS, Kind, Local, Result, Sink, Term, Translator,
+    callbacks::only_expressions,
+    calls::MAX_DEPTH,
+    functions::Given,
+    is_whole, snake, source_of, stop,
+    values::{Property, is_only_for_need},
 };
 use crate::{
     json,
     project::{FileId, Resolved},
     rust::quote,
 };
+
+const CAUSE: &str = "Document::new().with(\"cause\", ";
+const GLOBAL: &[&str] = &["Error", "RangeError", "SyntaxError", "TypeError"];
+const LEAVES: &[&str] = &[
+    "AuthenticationError",
+    "ErrorDeletingFile",
+    "FileRetrievalError",
+    "FileUploadError",
+    "Forbidden",
+    "Locked",
+    "LockedAuth",
+    "MissingFile",
+    "NotFound",
+    "QueryError",
+    "UnauthorizedError",
+    "UnverifiedEmail",
+    "ValidationError",
+];
+
+fn is_cause(property: &ObjectPropertyKind<'_>) -> bool {
+    matches!(property, ObjectPropertyKind::ObjectProperty(own)
+        if json::key(&own.key).as_deref() == Some("cause"))
+}
 
 struct Thrown {
     class: Option<String>,
@@ -59,12 +88,164 @@ impl<'a> Translator<'_, 'a> {
         error.map_err(|stop| self.placed(stop, expression))
     }
 
+    pub fn error_part(&self, term: &Term) -> Result<String> {
+        let is_given = self.given.get(&term.code) == Some(&Given::Failure);
+        let method = match self.sink {
+            Some(Sink::Cause) => "error_cause",
+            Some(Sink::Log) => "error_text",
+            Some(Sink::Json) => "error_json",
+            None if term.kind == Kind::SchemaError && !is_given => "error_json",
+            None => return stop(format!("uses `{}` as a value", term.code)),
+        };
+        Ok(format!("{}.{method}()", term.code))
+    }
+
+    pub fn is_failed_result(&self, member: &StaticMemberExpression<'a>) -> bool {
+        let source = self.project.files[self.file].source;
+        if member.property.name != "reason" || !source.contains("allSettled") {
+            return false;
+        }
+        let object = member
+            .object
+            .get_inner_expression()
+            .span()
+            .source_text(source);
+        ["'", "\""].iter().any(|quote| {
+            ["=== ", "!== "].iter().any(|test| {
+                ["fulfilled", "rejected"].iter().any(|state| {
+                    source.contains(&format!("{object}.status {test}{quote}{state}{quote}"))
+                })
+            })
+        })
+    }
+
+    pub fn makes_error(&self, callee: &Expression<'a>) -> bool {
+        let Expression::Identifier(name) = callee.get_inner_expression() else {
+            return false;
+        };
+        let place = self
+            .symbol(name)
+            .map(|own| self.project.resolve(self.file, own));
+        match place {
+            None => GLOBAL.contains(&name.name.as_str()),
+            Some(place) => self.is_error_class(&place, 0),
+        }
+    }
+
+    fn is_error_class(&self, place: &Resolved, depth: usize) -> bool {
+        let (file, symbol) = match place {
+            Resolved::Package(package, name) => {
+                return package == "payload"
+                    && (LEAVES.contains(&&**name) || name.ends_with("Error"));
+            }
+            Resolved::Local(file, symbol) => (*file, *symbol),
+            _ => return false,
+        };
+        let semantic = &self.project.files[file].semantic;
+        let AstKind::Class(class) = semantic.symbol_declaration(symbol).kind() else {
+            return false;
+        };
+        let base = class.heritage.as_ref().map(|base| &base.expression);
+        let Some(Expression::Identifier(base)) = base else {
+            return false;
+        };
+        match semantic
+            .scoping()
+            .get_reference(base.reference_id())
+            .symbol_id()
+        {
+            None => GLOBAL.contains(&base.name.as_str()),
+            Some(symbol) => {
+                let base = self.project.resolve(file, symbol);
+                depth < MAX_DEPTH && self.is_error_class(&base, depth + 1)
+            }
+        }
+    }
+
+    pub fn set_error_part(
+        &mut self,
+        error: &Term,
+        key: &str,
+        value: &Expression<'a>,
+    ) -> Result<String> {
+        let sink = match key {
+            "cause" => Sink::Cause,
+            "data" | "errors" | "isPublic" => return stop(format!("sets `{key}` of an error")),
+            _ => Sink::Json,
+        };
+        let value = self.poured(Some(sink), |own| {
+            let value = own.value(value)?;
+            own.by_reference(&value)
+        })?;
+        self.changed.insert(error.code.clone());
+        Ok(format!("{}.set_part({}, {value});", error.code, quote(key)))
+    }
+
+    fn assigned_error(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
+        let arguments = only_expressions(&call.arguments).unwrap_or_default();
+        let [first, parts] = arguments.as_slice() else {
+            return Ok(None);
+        };
+        let (Expression::NewExpression(new), Expression::ObjectExpression(parts)) =
+            (first.get_inner_expression(), parts.get_inner_expression())
+        else {
+            return Ok(None);
+        };
+        let Expression::Identifier(name) = &new.callee else {
+            return Ok(None);
+        };
+        if self.snippet(&call.callee) != "`Object.assign`" || !self.makes_error(&new.callee) {
+            return Ok(None);
+        }
+        let given = self.given(&new.arguments)?;
+        let mut thrown = self.thrown(name, given)?;
+        for property in self.properties(parts)? {
+            let Property::Value(key, value) = property else {
+                return stop("spreads an object into an error");
+            };
+            let value = self.value(value)?;
+            if key == "name" && !value.constant.is_string() {
+                return stop("computes the name of an error");
+            }
+            thrown.set(&key, value);
+        }
+        self.thrown_code(thrown).map(Some)
+    }
+
     fn error_of(&mut self, expression: &Expression<'a>) -> Result<String> {
+        match expression.get_inner_expression() {
+            Expression::ConditionalExpression(own) => {
+                let test = self.condition(&own.test)?;
+                return match test.as_constant() {
+                    Some(true) => self.error(&own.consequent),
+                    Some(false) => self.error(&own.alternate),
+                    None => Ok(format!(
+                        "if {} {{\n{}\n}} else {{\n{}\n}}",
+                        test.into_code(),
+                        self.error(&own.consequent)?,
+                        self.error(&own.alternate)?
+                    )),
+                };
+            }
+            Expression::CallExpression(call) => {
+                if let Some(error) = self.assigned_error(call)? {
+                    return Ok(error);
+                }
+                let term = self.value(expression)?;
+                return match term.kind {
+                    Kind::Error => Ok(term.code),
+                    _ => stop("throws an unknown error"),
+                };
+            }
+            _ => {}
+        }
         if let Expression::Identifier(_) = expression.get_inner_expression() {
             let term = self.value(expression)?;
             return match term.kind {
                 Kind::Error => Ok(term.code),
-                Kind::SchemaError if self.is_lent(&term.code) => stop("throws a borrowed error"),
+                Kind::Failure | Kind::SchemaError if self.is_lent(&term.code) => {
+                    Ok(format!("{}.rethrown()", term.code))
+                }
                 Kind::Failure | Kind::SchemaError => Ok(format!(
                     "{}.unwrap_or_else(|| Error::internal(\"undefined\"))",
                     term.code
@@ -78,13 +259,24 @@ impl<'a> Translator<'_, 'a> {
             && term.kind == Kind::Failure
         {
             let other = self.error(&logical.right)?;
-            return Ok(format!("{}.unwrap_or_else(|| {other})", term.code));
+            return Ok(match is_only_for_need(&other) {
+                true => format!(
+                    "match {} {{\nSome(error) => error,\nNone => {other},\n}}",
+                    term.code
+                ),
+                false => format!("{}.unwrap_or_else(|| {other})", term.code),
+            });
         }
         if let Expression::StaticMemberExpression(_) = expression.get_inner_expression()
             && let Ok(term) = self.value(expression)
-            && term.kind == Kind::SchemaError
-            && !self.is_lent(&term.code)
+            && matches!(term.kind, Kind::Error | Kind::SchemaError)
         {
+            if term.kind == Kind::Error && !term.is_place {
+                return Ok(term.code);
+            }
+            if self.is_lent(&term.code) || term.kind == Kind::Error {
+                return Ok(format!("{}.rethrown()", term.code));
+            }
             return Ok(format!(
                 "{}.unwrap_or_else(|| Error::internal(\"undefined\"))",
                 term.code
@@ -120,10 +312,17 @@ impl<'a> Translator<'_, 'a> {
     fn given(&mut self, arguments: &[Argument<'a>]) -> Result<Vec<Term>> {
         let mut given = Vec::new();
         for argument in arguments {
-            match argument.as_expression() {
-                Some(argument) => given.push(self.value(argument)?),
-                None => return stop("spreads a list"),
-            }
+            let Some(argument) = argument.as_expression() else {
+                return stop("spreads a list");
+            };
+            let sink = match argument.get_inner_expression() {
+                Expression::ObjectExpression(own) if own.properties.iter().any(is_cause) => {
+                    Some(Sink::Cause)
+                }
+                Expression::ObjectExpression(_) => Some(Sink::Json),
+                _ => None,
+            };
+            given.push(self.poured(sink, |own| own.value(argument))?);
         }
         Ok(given)
     }
@@ -148,16 +347,29 @@ impl<'a> Translator<'_, 'a> {
         let mut given = given.into_iter();
         let mut next = || given.next().unwrap_or_else(Term::undefined);
         match name {
-            "Error" | "RangeError" | "SyntaxError" | "TypeError" => Ok(Thrown {
-                class: None,
-                name: name.into(),
-                message: next(),
-                status: Term::undefined(),
-                data: Term::undefined(),
-                is_public: Term::undefined(),
-                is_operational: false,
-                others: Vec::new(),
-            }),
+            name if GLOBAL.contains(&name) => {
+                let (message, options) = (next(), next());
+                let mut others = Vec::new();
+                if options.kind != Kind::Undefined {
+                    let own = options.code.strip_prefix(CAUSE);
+                    let own = own.and_then(|own| own.strip_suffix(')'));
+                    let cause = match own.filter(|own| is_whole(own)) {
+                        Some(cause) => Term::new(cause, Kind::Owned),
+                        None => self.member(&options, "cause")?,
+                    };
+                    others.push(("cause".into(), cause));
+                }
+                Ok(Thrown {
+                    class: None,
+                    name: name.into(),
+                    message,
+                    status: Term::undefined(),
+                    data: Term::undefined(),
+                    is_public: Term::undefined(),
+                    is_operational: false,
+                    others,
+                })
+            }
             "APIError" => {
                 let (message, status, data) = (next(), next(), next());
                 let is_public = match (next(), status.kind, status.constant.as_u64()) {
@@ -344,7 +556,11 @@ impl<'a> Translator<'_, 'a> {
             let data = match data.kind {
                 Kind::Constant => format!("json!({})", crate::rust::json(&data.constant)),
                 Kind::Document => self.document(data)?,
-                _ => format!("{}.unwrap_or_default()", self.json_option(data, false)?),
+                _ => {
+                    let sink = Some(Sink::Json);
+                    let data = self.poured(sink, |own| own.json_option(data, false))?;
+                    format!("{data}.unwrap_or_default()")
+                }
             };
             code.push_str(&format!(".with_data({data})"));
         }
@@ -364,7 +580,12 @@ impl<'a> Translator<'_, 'a> {
                 if term.kind == Kind::Undefined {
                     continue;
                 }
-                parts.push(format!("{}: {}", quote(key), self.json(term, false)?));
+                let sink = match key.as_str() {
+                    "cause" => Sink::Cause,
+                    _ => Sink::Json,
+                };
+                let part = self.poured(Some(sink), |own| own.json(term, false))?;
+                parts.push(format!("{}: {part}", quote(key)));
             }
             code.push_str(&format!(".with_parts(json!({{ {} }}))", parts.join(", ")));
         }
@@ -384,21 +605,6 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn is_error(&mut self, error: &Term, class: &Expression<'a>) -> Result<Option<String>> {
-        const LEAVES: &[&str] = &[
-            "AuthenticationError",
-            "ErrorDeletingFile",
-            "FileRetrievalError",
-            "FileUploadError",
-            "Forbidden",
-            "Locked",
-            "LockedAuth",
-            "MissingFile",
-            "NotFound",
-            "QueryError",
-            "UnauthorizedError",
-            "UnverifiedEmail",
-            "ValidationError",
-        ];
         if self
             .zod_name(class)
             .is_some_and(|name| name.ends_with("ZodError"))

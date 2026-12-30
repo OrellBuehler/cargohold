@@ -1,38 +1,51 @@
 mod answers;
+mod big_ints;
 mod blocks;
 mod callbacks;
 mod calls;
 mod changes;
+mod classes;
 mod closures;
 mod collections;
 mod conditions;
 mod dates;
 mod definitions;
 mod errors;
+mod files;
 mod functions;
+mod hashes;
 mod intl;
+mod limits;
 mod local_api;
 mod locks;
 mod logins;
 mod loops;
 mod lost;
+mod made;
 mod maybe;
+mod mcp;
 mod members;
 mod operations;
+mod options;
 mod outputs;
 mod packages;
+mod parts;
 mod responses;
 mod rich_texts;
+mod schedules;
 mod schemas;
+mod shares;
 mod sql;
 mod statements;
 mod states;
+mod stores;
 mod survey;
 mod tables;
 mod tasks;
 #[cfg(test)]
 mod tests;
 mod texts;
+mod transactions;
 mod values;
 mod variables;
 mod waits;
@@ -69,13 +82,15 @@ use crate::{
 };
 pub use calls::VALIDATORS;
 use changes::Target;
+use dates::is_fixed_date;
 pub use definitions::Definitions;
 use definitions::Functions;
 use functions::Given;
 pub use functions::{HELPER, Helper};
+use made::Made;
 use members::{
-    ADDRESS, CMS, COLLECTION_IN, DATABASE, FETCHED, Kind, LINK, Member, PARSED, Parameters,
-    REQUEST, TOOL_RESPONSE, UPLOAD, parameters,
+    ADDRESS, CMS, COLLECTION_CONFIG, COLLECTION_IN, CONFIG, DATABASE, FETCHED, Kind, LINK, Member,
+    Nothing, PARSED, Parameters, REQUEST, TOOL_RESPONSE, UPLOAD, parameters,
 };
 use operations::FILE_PART;
 pub use outputs::Output;
@@ -84,6 +99,7 @@ use responses::{Answers, answered_value};
 pub use schemas::{checked_environment, environment_guards, is_zod};
 pub use states::State;
 pub use states::States;
+use stores::Moved;
 pub use survey::{Reason, blockers};
 pub use texts::pattern_code;
 pub use variables::variables;
@@ -108,6 +124,7 @@ pub const MAX_WORK: usize = if cfg!(test) { 50_000 } else { 1_000_000 };
 const TOO_MUCH_WORK: &str = "takes too many steps to convert, so reasons can be missing";
 const LOOP: &str = "calls a function that calls it";
 const LATER_WAIT: &str = ".\0await";
+const OWN: char = '\u{2}';
 
 type Result<T> = std::result::Result<T, Stop>;
 
@@ -118,6 +135,7 @@ pub enum Stop {
     Keeps(String),
     OwnsJob,
     Reason(Reason),
+    Shares((FileId, SymbolId), &'static str),
     Throws,
 }
 
@@ -146,6 +164,7 @@ impl Stop {
             Self::Keeps(place) => format!("changes `{place}`").into(),
             Self::OwnsJob => "changes the job".into(),
             Self::Reason(reason) => reason,
+            Self::Shares(_, reason) => reason.into(),
             Self::Throws => "throws an error".into(),
         }
     }
@@ -258,6 +277,13 @@ impl Term {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Sink {
+    Cause,
+    Json,
+    Log,
+}
+
 #[derive(Clone, Debug, Default)]
 struct Mode {
     fills_output: bool,
@@ -268,6 +294,7 @@ struct Mode {
     reserved: BTreeSet<String>,
     inlined: BTreeMap<functions::Key, Reason>,
     is_inline: bool,
+    shared: BTreeSet<(FileId, SymbolId)>,
 }
 
 impl Mode {
@@ -302,6 +329,7 @@ struct Translator<'t, 'a> {
     owner: Option<Value>,
     chosen: Option<(Span, Value)>,
     is_entry: bool,
+    decides_user: bool,
     owns_file: bool,
     names: HashSet<String>,
     lent: HashSet<String>,
@@ -309,6 +337,7 @@ struct Translator<'t, 'a> {
     variables: HashSet<String>,
     copies: HashSet<String>,
     origins: Vec<(String, String)>,
+    begun: HashSet<Span>,
     reassigned: HashSet<String>,
     changed: HashSet<String>,
     captures: Option<Captures>,
@@ -321,6 +350,10 @@ struct Translator<'t, 'a> {
     is_in_callback: bool,
     is_nested: bool,
     keeps_values: bool,
+    sink: Option<Sink>,
+    made: BTreeMap<SymbolId, Made<'a>>,
+    moved: BTreeMap<u32, Vec<Moved>>,
+    parts: BTreeMap<String, SymbolId>,
     jumps: Jumps,
     answers: Answers,
     depth: usize,
@@ -329,7 +362,8 @@ struct Translator<'t, 'a> {
     open_call: Option<OpenCall<'t, 'a>>,
 }
 
-type Tried = (FileId, Span, [bool; 5]);
+type Now = ([bool; 5], Option<Sink>);
+type Tried = (FileId, Span, Now);
 
 #[derive(Clone)]
 struct OpenCall<'t, 'a> {
@@ -341,7 +375,7 @@ struct Prepared<'t, 'a> {
     inner: Translator<'t, 'a>,
     source: Source<'a>,
     names: HashSet<String>,
-    state: [bool; 5],
+    state: Now,
     is_try: bool,
 }
 
@@ -382,6 +416,8 @@ impl Jumps {
 #[derive(Clone, Debug, Default)]
 struct Captures {
     can_change: bool,
+    given: Option<Span>,
+    is_renewed: bool,
     outer: BTreeSet<SymbolId>,
     taken: BTreeMap<String, Capture>,
 }
@@ -538,6 +574,7 @@ fn translate_again(
                 checked,
                 request: request_in(&parameters),
                 is_entry: true,
+                decides_user: signature.args == "AuthorizeMcpArgs",
                 owns_file: signature.args == "BeforeOperationArgs",
                 ..Translator::new(
                     project,
@@ -675,8 +712,30 @@ fn request_in(parameters: &Parameters) -> Option<String> {
     })
 }
 
+fn without_run(mut body: String) -> String {
+    const START: &str = "run_async(async {";
+    const END: &str = "})";
+    let is_name = |name: &str| {
+        let mut letters = name.chars();
+        letters.all(|letter| letter.is_alphanumeric() || letter == '_')
+    };
+    let mut from = 0;
+    while let Some(at) = body[from..].find(START) {
+        let start = from + at;
+        from = start + START.len();
+        if let Some(end) = body[from..].find(END)
+            && let Some(name) = body[from..from + end].trim().strip_suffix(WAIT)
+            && is_name(name)
+        {
+            let name = name.to_string();
+            body.replace_range(start..from + end + END.len(), &name);
+        }
+    }
+    body
+}
+
 fn finished(body: &str) -> String {
-    let mut body = body.replace(LATER_WAIT, WAIT);
+    let mut body = without_run(body.replace(LATER_WAIT, WAIT));
     for (call, _) in constants(&body) {
         body = passed(&body, &call);
     }
@@ -684,17 +743,15 @@ fn finished(body: &str) -> String {
         let mut letters = name.chars();
         name != "_" && letters.all(|letter| letter.is_alphanumeric() || letter == '_')
     };
-    let lines = body.split('\n').map(|line| {
-        let declared = line
-            .trim_start()
-            .strip_prefix("let ")
-            .and_then(|declared| declared.split_once(" = "))
-            .map(|(name, _)| name);
-        match declared {
-            Some(name) if is_name(name) && places(&body, name).nth(1).is_none() => {
-                line.replacen(name, "_", 1)
+    let lines = body.split('\n').filter_map(|line| {
+        let declared = line.trim_start().strip_prefix("let ");
+        match declared.and_then(|declared| declared.split_once(" = ")) {
+            Some((name, value)) if is_name(name) && places(&body, name).nth(1).is_none() => {
+                let copied = value.strip_suffix(".clone();");
+                let is_copy = copied.is_some_and(|value| value.split('.').all(is_name));
+                (!is_copy).then(|| line.replacen(name, "_", 1))
             }
-            _ => line.into(),
+            _ => Some(line.into()),
         }
     });
     lines.collect::<Vec<_>>().join("\n")
@@ -730,6 +787,7 @@ fn attempts(
             Err(Stop::Fills(_)) if can_fill && !mode.fills_output => mode.fills_output = true,
             Err(Stop::OwnsJob) if !mode.owns_job => mode.owns_job = true,
             Err(Stop::Keeps(place)) if mode.kept.is_none() => mode.kept = Some(place),
+            Err(Stop::Shares(place, _)) if mode.shared.insert(place) => {}
             Err(Stop::Inlines(key, reason))
                 if !mode.is_inline && !mode.inlined.contains_key(&key) =>
             {
@@ -802,7 +860,8 @@ fn moved_early(code: &str, copied: &BTreeSet<String>) -> Option<String> {
             None => start,
         };
         let is_place = start < before.len() && !before[..start].ends_with(['.', ':', '"']);
-        (is_place && rest.starts_with(['(', '_'])).then(|| (&before[start..], start, at))
+        let is_moved = rest.starts_with(['(', '_']) && !rest.starts_with("(|");
+        (is_place && is_moved).then(|| (&before[start..], start, at))
     });
     let taken = [(" = ", ';'), ("Value::from(", ')')];
     let renamed = taken.into_iter().flat_map(|(before, after)| {
@@ -1106,6 +1165,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             owner: None,
             chosen: None,
             is_entry: false,
+            decides_user: false,
             owns_file: false,
             names: mode.names(root),
             lent: HashSet::new(),
@@ -1113,6 +1173,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             variables: HashSet::new(),
             copies: HashSet::new(),
             origins: Vec::new(),
+            begun: HashSet::new(),
             reassigned: HashSet::new(),
             changed: HashSet::new(),
             captures: None,
@@ -1125,6 +1186,10 @@ impl<'t, 'a> Translator<'t, 'a> {
             is_in_callback: false,
             is_nested: false,
             keeps_values: false,
+            sink: None,
+            made: BTreeMap::new(),
+            moved: BTreeMap::new(),
+            parts: BTreeMap::new(),
             jumps: Jumps::default(),
             answers: Answers::default(),
             depth: 0,
@@ -1225,28 +1290,26 @@ impl<'t, 'a> Translator<'t, 'a> {
     fn with_changes(&self, mut code: String) -> String {
         for name in &self.changed {
             let taken = format!("let {name} = {name}.clone();");
+            let each = format!("for {name} in ");
             let declared: Vec<String> = code
                 .split('\n')
-                .map(|line| match line == taken {
-                    true => line.into(),
-                    false => line.replace(&format!("let {name} = "), &format!("let mut {name} = ")),
+                .map(|line| match line.split_once(&each) {
+                    _ if line == taken => line.into(),
+                    Some((start, list))
+                        if !list.starts_with("&mut ") && !list.contains("_mut(") =>
+                    {
+                        format!("{start}for mut {name} in {list}")
+                    }
+                    _ => line.replace(&format!("let {name} = "), &format!("let mut {name} = ")),
                 })
                 .collect();
             code = declared
                 .join("\n")
                 .replace(&format!("let {name}: "), &format!("let mut {name}: "))
-                .replace(&format!("for {name} in "), &format!("for mut {name} in "))
+                .replace(&format!("Err({name}) =>"), &format!("Err(mut {name}) =>"))
                 .replace(
-                    &format!("for mut {name} in &mut "),
-                    &format!("for {name} in &mut "),
-                )
-                .replace(
-                    &format!("for mut {name} in args.result.docs_mut()"),
-                    &format!("for {name} in args.result.docs_mut()"),
-                )
-                .replace(
-                    &format!("for mut {name} in objects_mut("),
-                    &format!("for {name} in objects_mut("),
+                    &format!("let Err({name}) ="),
+                    &format!("let Err(mut {name}) ="),
                 );
             code = without_changes(&code, name);
         }
@@ -1420,6 +1483,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             owner: self.owner.clone(),
             chosen: None,
             is_entry: self.is_entry,
+            decides_user: self.decides_user,
             owns_file: self.owns_file,
             names: self.names.clone(),
             lent: self.names.clone(),
@@ -1427,6 +1491,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             variables: self.variables.clone(),
             copies: self.copies.clone(),
             origins: self.origins.clone(),
+            begun: HashSet::new(),
             reassigned: self.reassigned.clone(),
             changed: HashSet::new(),
             captures: self.captures.clone(),
@@ -1439,6 +1504,10 @@ impl<'t, 'a> Translator<'t, 'a> {
             is_in_callback: self.is_in_callback,
             is_nested: true,
             keeps_values: self.keeps_values,
+            sink: None,
+            made: self.made.clone(),
+            moved: self.moved.clone(),
+            parts: self.parts.clone(),
             jumps: Jumps::default(),
             answers: Answers::default(),
             depth: self.depth + 1,
@@ -1467,14 +1536,22 @@ impl<'t, 'a> Translator<'t, 'a> {
         }
     }
 
-    fn state_now(&self) -> [bool; 5] {
-        [
+    fn state_now(&self) -> Now {
+        let own = [
             self.is_in_callback,
             self.keeps_values,
             self.mode.fills_output,
             self.mode.throws,
             self.ran_task,
-        ]
+        ];
+        (own, self.sink)
+    }
+
+    fn poured<T>(&mut self, sink: Option<Sink>, work: impl FnOnce(&mut Self) -> T) -> T {
+        let outer = std::mem::replace(&mut self.sink, sink);
+        let result = work(self);
+        self.sink = outer;
+        result
     }
 
     fn while_called<T>(
@@ -1533,23 +1610,8 @@ impl<'t, 'a> Translator<'t, 'a> {
                 _ => stop(format!("uses `{name}`")),
             };
         };
-        match self.locals.get(&symbol) {
-            Some(Local::Term(term)) => {
-                let term = term.clone();
-                let is_outer = self
-                    .captures
-                    .as_ref()
-                    .is_some_and(|captures| captures.outer.contains(&symbol));
-                return match is_outer {
-                    true => self.capture(symbol, term),
-                    false => Ok(self.at_present(term)),
-                };
-            }
-            Some(Local::Function(_) | Local::OwnFunction(_)) => {
-                return stop(format!("uses the function `{name}`"));
-            }
-            Some(Local::Unavailable(reason)) => return stop(reason.clone()),
-            None => {}
+        if let Some(term) = self.local_value(symbol, name) {
+            return term;
         }
         let is_at_top = scoping.symbol_scope_id(symbol) == scoping.root_scope_id();
         if scoping.symbol_is_mutated(symbol) && !is_at_top {
@@ -1558,6 +1620,27 @@ impl<'t, 'a> Translator<'t, 'a> {
         let place = self.project.resolve(self.file, symbol);
         let value = self.known(name);
         self.outer_value(name, place, value)
+    }
+
+    fn local_value(&mut self, symbol: SymbolId, name: &str) -> Option<Result<Term>> {
+        Some(match self.locals.get(&symbol)? {
+            Local::Term(term) => {
+                let term = term.clone();
+                let is_outer = term.kind != Kind::Parts
+                    && self
+                        .captures
+                        .as_ref()
+                        .is_some_and(|captures| captures.outer.contains(&symbol));
+                match is_outer {
+                    true => self.capture(symbol, term),
+                    false => Ok(self.at_present(term)),
+                }
+            }
+            Local::Function(_) | Local::OwnFunction(_) => {
+                stop(format!("uses the function `{name}`"))
+            }
+            Local::Unavailable(reason) => stop(reason.clone()),
+        })
     }
 
     fn outer_value(&mut self, name: &str, place: Resolved, value: Option<&Value>) -> Result<Term> {
@@ -1588,8 +1671,12 @@ impl<'t, 'a> Translator<'t, 'a> {
                 };
                 if callee.is_some_and(|callee| {
                     intl::intl_name(callee).is_some() || self.is_stripe(file, callee)
-                }) {
+                }) || is_fixed_date(initializer)
+                {
                     return self.outside_value(file, initializer);
+                }
+                if let Some(term) = self.sql_constant(file, name, initializer)? {
+                    return Ok(term);
                 }
                 match self.environment_value(file, initializer) {
                     Ok(None) => {}
@@ -1605,7 +1692,11 @@ impl<'t, 'a> Translator<'t, 'a> {
         match self.graph.item(value) {
             Item::Undefined => Ok(Term::undefined()),
             Item::Plain(value) if self.graph.holds_environment(value) => unknown(),
-            Item::Plain(value) => Ok(Term::constant(value.clone())),
+            Item::Plain(Value::Object(number)) => match self.special_number(number) {
+                Some(term) => term,
+                None => unknown(),
+            },
+            Item::Plain(value) => Ok(self.plain_term(value)),
             Item::Node(
                 _,
                 Node {
@@ -1644,6 +1735,13 @@ impl<'t, 'a> Translator<'t, 'a> {
                 })
             }
         }
+    }
+
+    pub fn plain_term(&self, value: &Value) -> Term {
+        let path = value
+            .as_str()
+            .and_then(|text| files::own_path(self.project, text));
+        path.unwrap_or_else(|| Term::constant(value.clone()))
     }
 
     fn environment_value(
@@ -1716,10 +1814,13 @@ impl<'t, 'a> Translator<'t, 'a> {
     }
 
     fn member(&mut self, term: &Term, key: &str) -> Result<Term> {
+        if term.kind == Kind::Parts {
+            return self.part_of(term, key);
+        }
         if self.is_filled(&term.code, key) {
             return stop(format!("reads `{key}` after it changed"));
         }
-        if !term.known.is_null() {
+        if matches!(term.known, Value::Array(_) | Value::Object(_)) {
             if let (Value::Array(items), "length") = (&term.known, key) {
                 return Ok(Term::constant(items.len().into()));
             }
@@ -1738,6 +1839,14 @@ impl<'t, 'a> Translator<'t, 'a> {
         if let Some(part) = self.operation_part(term, key) {
             return Ok(part);
         }
+        if let Some(date) = self.schedule_date(term, key) {
+            return Ok(date);
+        }
+        if key == "constructor"
+            && let Some(class) = self.class_of(term)?
+        {
+            return Ok(class);
+        }
         let find = |table: &'static [Member]| match table.iter().find(|(name, ..)| *name == key) {
             Some((_, code, kind)) => Ok(Term {
                 is_place: term.is_place && !code.contains('('),
@@ -1747,6 +1856,7 @@ impl<'t, 'a> Translator<'t, 'a> {
         };
         match term.kind {
             Kind::Undefined => Ok(Term::undefined()),
+            Kind::Class if key == "name" => Ok(Term::new(&*term.code, Kind::Scalar)),
             Kind::Database => find(DATABASE),
             Kind::Drizzle | Kind::MaybeDrizzle if key == "db" => Ok(term.clone()),
             Kind::SqlParts if key == "length" => {
@@ -1775,7 +1885,14 @@ impl<'t, 'a> Translator<'t, 'a> {
                 _ => stop(format!("reads `{key}` of a response")),
             },
             Kind::Collections => self.computed(term, &Term::constant(key.into())),
-            Kind::Fields(COLLECTION_IN) if key == "config" => Ok(term.clone()),
+            Kind::Fields(COLLECTION_IN) if key == "config" => Ok(Term {
+                kind: Kind::Fields(COLLECTION_CONFIG),
+                ..term.clone()
+            }),
+            Kind::Fields(CONFIG) if matches!(key, "collections" | "globals") => Ok(Term::new(
+                format!("listed_{key}(&{})", term.code),
+                Kind::Json,
+            )),
             Kind::Dated => self.dated_member(term, key),
             Kind::Fields(PARSED) if key == "data" => {
                 Ok(self.with_dates(find(PARSED)?, &term.constant))
@@ -1799,7 +1916,10 @@ impl<'t, 'a> Translator<'t, 'a> {
                 ))
             }
             Kind::Request if matches!(key, "formData" | "json" | "text") => {
-                Ok(Term::constant(true.into()))
+                Ok(Term::new(key, Kind::Method))
+            }
+            Kind::Headers if matches!(key, "entries" | "forEach" | "get" | "has" | "keys") => {
+                Ok(Term::new(key, Kind::Method))
             }
             Kind::Request => find(REQUEST),
             Kind::Cms if key == "secret" => Ok(Term::new(
@@ -1820,6 +1940,12 @@ impl<'t, 'a> Translator<'t, 'a> {
                     format!("{}.as_ref().map(|error| {part})", term.code),
                     Kind::Scalar,
                 ))
+            }
+            Kind::Error if key == "stack" => {
+                Ok(Term::new(format!("{}.to_string()", term.code), Kind::Text))
+            }
+            Kind::Failure | Kind::SchemaError if key == "stack" => {
+                Ok(Term::new(format!("{}.error_text()", term.code), Kind::Text))
             }
             Kind::Error if key == "name" => Ok(Term::new(
                 format!("{}.name.to_string()", term.code),
@@ -1937,7 +2063,8 @@ impl<'t, 'a> Translator<'t, 'a> {
         let text = expression
             .span()
             .source_text(self.project.files[self.file].source);
-        let line = text.lines().next().unwrap_or_default().trim();
+        let line = text.lines().map(str::trim).collect::<Vec<_>>().join(" ");
+        let line = line.replace(" .", ".").replace("( ", "(");
         match line.char_indices().nth(40) {
             Some((end, _)) => format!("`{}…`", &line[..end]),
             None => format!("`{line}`"),

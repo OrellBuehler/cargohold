@@ -2,7 +2,8 @@ use oxc::ast::ast::{Expression, LogicalOperator, ObjectExpression, UnaryOperator
 use serde_json::Value;
 
 use super::{
-    Kind, Part, Result, Stop, TOOL_RESPONSE, Term, Translator, is_whole, maybe,
+    Kind, Nothing, Part, Result, Stop, TOOL_RESPONSE, Term, Translator, is_whole, maybe,
+    members::DECISION,
     operations::{ARGS, RESULT},
     part, stop,
     values::{Property, bare, constant_code, constant_value},
@@ -15,13 +16,17 @@ pub enum Output {
     AccessCondition,
     AfterError,
     Answer,
+    AuthorizedMcp,
+    BigInt,
     Condition,
     Count,
     Date,
     Document,
     Documents,
     Drizzle,
+    Fetched,
     Emails,
+    Error,
     DefaultOperation,
     DefaultResult,
     FieldValue,
@@ -29,6 +34,8 @@ pub enum Output {
     Locales,
     Link,
     MaybeDrizzle,
+    Map,
+    MaybeDate(Nothing),
     MaybeLink,
     MaybeResponse,
     MaybeSql,
@@ -39,8 +46,11 @@ pub enum Output {
     OptionalWhere,
     OwnDocument,
     Prompt,
+    Raw,
     Resource,
     Response,
+    Schedule,
+    Set,
     Slugs,
     Sql,
     Strategy,
@@ -59,6 +69,7 @@ impl Output {
         match signature.output {
             "Access" => &[Self::AccessCondition, Self::Access],
             "AuthStrategyResult" => &[Self::Strategy],
+            "AuthorizedMcp" => &[Self::AuthorizedMcp],
             "bool" | "TransformPlan" => &[Self::Condition],
             "Validity" => &[Self::Validity],
             "Document" => &[Self::OwnDocument],
@@ -75,6 +86,7 @@ impl Output {
             "PromptResponse" => &[Self::Prompt],
             "ResourceResponse" => &[Self::Resource],
             "Response" => &[Self::Response],
+            "ScheduleDecision" => &[Self::Schedule],
             "String" => &[Self::String],
             "TaskOutput" => &[Self::Task],
             "ToolResponse" => &[Self::Tool],
@@ -98,6 +110,7 @@ impl Output {
                 | Self::Date
                 | Self::Document
                 | Self::FieldValue
+                | Self::MaybeDate(_)
                 | Self::MaybeResponse
                 | Self::OptionalString
                 | Self::Response
@@ -112,14 +125,21 @@ impl Output {
             Self::Answer => "Answer",
             Self::AccessCondition | Self::Condition => "bool",
             Self::Count => "i64",
+            Self::BigInt => "i128",
+            Self::Error => "Error",
             Self::Date => "f64",
             Self::Document => "Option<Document>",
             Self::Documents => "Vec<Document>",
             Self::Emails => "Vec<EmailMessage>",
             Self::DefaultOperation => "Option<OperationArgs>",
             Self::Drizzle => "Drizzle",
+            Self::Fetched => "Fetched",
             Self::Link => "Url",
             Self::MaybeDrizzle => "Option<Drizzle>",
+            Self::Map => "Map",
+            Self::MaybeDate(_) => "Option<f64>",
+            Self::Raw => "Bytes",
+            Self::Set => "Set",
             Self::MaybeLink => "Option<Url>",
             Self::MaybeSql => "Option<Sql>",
             Self::Sql => "Sql",
@@ -137,6 +157,8 @@ impl Output {
             Self::Prompt => "PromptResponse",
             Self::Resource => "ResourceResponse",
             Self::Response => "Response",
+            Self::Schedule => "ScheduleDecision",
+            Self::AuthorizedMcp => "AuthorizedMcp",
             Self::Slugs => "Option<Vec<String>>",
             Self::Strategy => "AuthStrategyResult",
             Self::String => "String",
@@ -154,13 +176,7 @@ impl Output {
 impl<'a> Translator<'_, 'a> {
     pub fn leaf(&self, code: impl Into<String>) -> String {
         match self.mode.throws {
-            true => {
-                let code = code.into();
-                match code.strip_suffix('?').filter(|own| is_single(own)) {
-                    Some(own) => own.into(),
-                    None => format!("Ok({})", bare(&code)),
-                }
-            }
+            true => as_result(&code.into()),
             false => code.into(),
         }
     }
@@ -201,6 +217,7 @@ impl<'a> Translator<'_, 'a> {
             | Output::DefaultResult
             | Output::FieldValue
             | Output::MaybeDrizzle
+            | Output::MaybeDate(Nothing::Undefined)
             | Output::MaybeLink
             | Output::MaybeResponse
             | Output::MaybeSql
@@ -215,9 +232,16 @@ impl<'a> Translator<'_, 'a> {
             Output::Validity => "Validity::Valid",
             Output::Value => "Value::Null",
             Output::Count
+            | Output::BigInt
+            | Output::Error
             | Output::Date
+            | Output::Map
+            | Output::MaybeDate(_)
+            | Output::Raw
+            | Output::Set
             | Output::Documents
             | Output::Drizzle
+            | Output::Fetched
             | Output::Link
             | Output::Emails
             | Output::Locales
@@ -226,6 +250,8 @@ impl<'a> Translator<'_, 'a> {
             | Output::Prompt
             | Output::Resource
             | Output::Response
+            | Output::AuthorizedMcp
+            | Output::Schedule
             | Output::Sql
             | Output::String
             | Output::Texts
@@ -247,11 +273,11 @@ impl<'a> Translator<'_, 'a> {
             inner => inner,
         };
         if let Expression::NewExpression(new) = expression.get_inner_expression()
-            && let Some((time, value)) = self.delayed(new)
+            && let Some(delay) = self.delayed(new)
         {
-            let time = self.value(time)?;
+            let time = self.value(delay.time)?;
             let time = self.sleep_for(&time)?.code;
-            let value = match value {
+            let value = match delay.value {
                 Some(value) => self.output(value, output)?,
                 None => self.nothing(output)?,
             };
@@ -367,6 +393,14 @@ impl<'a> Translator<'_, 'a> {
                 let code = self.answer(object, output)?;
                 return Ok(self.leaf(code));
             }
+            Expression::ObjectExpression(object) if output == Output::AuthorizedMcp => {
+                let code = self.authorized_mcp(object)?;
+                return Ok(self.leaf(code));
+            }
+            Expression::ObjectExpression(object) if output == Output::Schedule => {
+                let code = self.decision(object)?;
+                return Ok(self.leaf(code));
+            }
             Expression::ObjectExpression(object) if output == Output::Task => {
                 let mut code = String::from("Document::new()");
                 for property in self.properties(object)? {
@@ -385,10 +419,29 @@ impl<'a> Translator<'_, 'a> {
             }
             _ => {}
         }
+        if output == Output::Error {
+            let error = self.error(expression)?;
+            return Ok(self.leaf(error));
+        }
         let term = self.any_value(expression)?;
+        if output == Output::BigInt {
+            return match term.kind {
+                Kind::BigInt => Ok(self.leaf(bare(&term.code))),
+                _ => stop("does not return a `BigInt`"),
+            };
+        }
         if output == Output::Date {
             return match term.kind {
                 Kind::Date => Ok(self.leaf(bare(&term.code))),
+                _ => stop("does not return a date"),
+            };
+        }
+        if let Output::MaybeDate(nothing) = output {
+            return match term.kind {
+                Kind::MaybeDate(own) if own != nothing => stop("does not return a date"),
+                Kind::Date | Kind::MaybeDate(_) => {
+                    Ok(self.leaf(maybe::optional(&term).unwrap_or_default()))
+                }
                 _ => stop("does not return a date"),
             };
         }
@@ -441,6 +494,7 @@ impl<'a> Translator<'_, 'a> {
             (
                 Output::Document
                 | Output::MaybeDrizzle
+                | Output::MaybeDate(Nothing::Null)
                 | Output::MaybeLink
                 | Output::MaybeResponse
                 | Output::MaybeSql
@@ -471,6 +525,18 @@ impl<'a> Translator<'_, 'a> {
             true => maybe::owned(term),
             false => bare(&term.code).into(),
         }
+    }
+
+    pub fn user_of(&mut self, term: &Term) -> Result<String> {
+        let code = &term.code;
+        if term.is_nothing() || term.constant.is_null() && term.kind == Kind::Constant {
+            return Ok("None".into());
+        }
+        if term.kind == Kind::Optional && code.ends_with("req.user") {
+            return Ok(format!("{code}.clone()"));
+        }
+        let user = self.json_option(term, true)?;
+        Ok(format!("{user}.object().map(User::from)"))
     }
 
     fn returned(&mut self, term: &Term, output: Output) -> Result<String> {
@@ -505,7 +571,11 @@ impl<'a> Translator<'_, 'a> {
         let code = &term.code;
         let code = match (output, term.kind) {
             (Output::Drizzle, Kind::Drizzle)
+            | (Output::Fetched, Kind::Fetched)
             | (Output::Link, Kind::Link)
+            | (Output::Map, Kind::Map)
+            | (Output::Raw, Kind::Raw)
+            | (Output::Set, Kind::Set)
             | (Output::Sql, Kind::Sql) => self.moved(term),
             (Output::Drizzle, Kind::MaybeDrizzle) => {
                 self.must_throw()?;
@@ -524,6 +594,7 @@ impl<'a> Translator<'_, 'a> {
             (Output::Access, Kind::Access)
             | (Output::Count, Kind::Integer)
             | (Output::OwnDocument, Kind::Document)
+            | (Output::Schedule, Kind::Fields(DECISION))
             | (Output::Tool, Kind::Fields(TOOL_RESPONSE)) => code.clone(),
             (Output::Documents, Kind::Documents) if code == "args.data" => code.clone(),
             (Output::Documents | Output::Texts, _) => {
@@ -533,13 +604,7 @@ impl<'a> Translator<'_, 'a> {
             (Output::Locales, _) => {
                 format!("locales_of(&args.locales, {})", self.by_reference(term)?)
             }
-            (Output::User, Kind::Optional) if code.ends_with("req.user") => {
-                format!("{code}.clone()")
-            }
-            (Output::User, _) => {
-                let user = self.json_option(term, true)?;
-                format!("{user}.object().map(User::from)")
-            }
+            (Output::User, _) => self.user_of(term)?,
             (Output::Access, Kind::Bool) if code.starts_with('!') => format!("({code}).into()"),
             (Output::Access, Kind::Bool) => format!("{code}.into()"),
             (Output::Access, Kind::Document) => format!("Access::Where({code}.into())"),
@@ -631,10 +696,7 @@ impl<'a> Translator<'_, 'a> {
                 (Output::Strategy, "responseHeaders", Kind::Headers) => {
                     format!("response_headers: Some({})", term.code)
                 }
-                (Output::Strategy, "user", _) => format!(
-                    "user: {}.object().map(User::from)",
-                    self.json_option(&term, true)?
-                ),
+                (Output::Strategy, "user", _) => format!("user: {}", self.user_of(&term)?),
                 _ => return stop(format!("returns `{key}`")),
             });
         }
@@ -725,6 +787,13 @@ impl<'a> Translator<'_, 'a> {
             return Ok("Where::default()".into());
         };
         Ok(filters.fold(first, |all, filter| format!("{all}.and({filter})")))
+    }
+}
+
+pub fn as_result(code: &str) -> String {
+    match code.strip_suffix('?').filter(|own| is_single(own)) {
+        Some(own) => own.into(),
+        None => format!("Ok({})", bare(code)),
     }
 }
 

@@ -4,7 +4,9 @@ use serde_json::Value;
 use super::{
     Kind, Result, Term, Translator,
     members::{AUTHENTICATED, BULK, COUNT, DISTINCT, LOGIN, PAGE},
+    options::{Given, Options},
     stop,
+    transactions::{is_transaction, lent},
     values::Property,
 };
 use crate::{
@@ -106,6 +108,10 @@ fn known(name: &str, has_id: bool) -> Option<Method> {
     })
 }
 
+pub fn is_method(name: &str) -> bool {
+    known(name, false).is_some()
+}
+
 fn selected(select: &Value) -> String {
     format!("Select(document! {})", json_code(select))
 }
@@ -129,39 +135,63 @@ impl<'a> Translator<'_, 'a> {
     ) -> Result<Term> {
         let options = match call.arguments.as_slice() {
             [] => Vec::new(),
-            [options] => match options
-                .as_expression()
-                .map(Expression::get_inner_expression)
-            {
-                Some(Expression::ObjectExpression(options)) => self.properties(options)?,
-                _ => return stop(format!("computes the options of `{name}`")),
+            [options] => match options.as_expression() {
+                Some(options) => self.options_of(name, options)?,
+                None => return stop("spreads a list"),
             },
             _ => return stop(format!("calls `{name}` with several values")),
         };
         let mut values = Vec::new();
+        let mut parts = Vec::new();
         for option in options {
-            match option {
-                Property::Value(key, value) => values.push((key, value)),
-                _ => return stop(format!("spreads the options of `{name}`")),
+            if let Options::One(key, Given::Own(value)) = &option
+                && key == "req"
+                && let Some(own) = self.request_options(value)?
+            {
+                parts = own;
+                continue;
+            }
+            values.push(option);
+        }
+        let has = |values: &[Options<'_, 'a>], key: &str| {
+            let is_own =
+                |option: &Options<'_, 'a>| matches!(option, Options::One(own, _) if own == key);
+            values.iter().any(is_own)
+        };
+        for (key, value) in parts {
+            match has(&values, &key) {
+                true if key == "context" => return stop("computes the request"),
+                true => {}
+                false => values.push(Options::One(key, Given::Own(value))),
             }
         }
-        if object.kind == Kind::Jobs {
-            return self.jobs(object, name, &values);
+        if object.kind == Kind::Jobs || name == "auth" {
+            let mut own = Vec::new();
+            for option in values {
+                match option {
+                    Options::One(key, Given::Own(value)) => own.push((key, value)),
+                    _ => return stop(format!("spreads the options of `{name}`")),
+                }
+            }
+            return match name {
+                "auth" => self.authenticated(object, &own),
+                _ => self.jobs(object, name, &own),
+            };
         }
-        if name == "auth" {
-            return self.authenticated(object, &values);
-        }
-        let has_id = values.iter().any(|(key, _)| key == "id");
+        let has_id = has(&values, "id");
         let Some(method) = known(name, has_id) else {
             return stop(format!("calls `payload.{name}`"));
         };
         let mut arguments = Vec::new();
         for wanted in method.takes {
-            let value = values.iter().find(|(key, _)| key == wanted);
-            let Some((_, value)) = value else {
+            let value = values.iter().find_map(|option| match option {
+                Options::One(key, value) if key == wanted => Some(value),
+                _ => None,
+            });
+            let Some(value) = value else {
                 return stop(format!("calls `payload.{name}` without `{wanted}`"));
             };
-            let term = self.value(value)?;
+            let term = self.given_option(value)?;
             arguments.push(match *wanted {
                 "data" => self.document(&term)?,
                 "id" => self.id(&term)?,
@@ -169,9 +199,32 @@ impl<'a> Translator<'_, 'a> {
             });
         }
         let mut code = format!("{}::new({})", method.args, arguments.join(", "));
-        let has_request = values.iter().any(|(key, _)| key == "req");
-        for (key, value) in &values {
-            if !method.takes.contains(&key.as_str()) {
+        let has_request = has(&values, "req");
+        for option in &values {
+            let (key, value) = match option {
+                Options::One(key, value) => (key, value),
+                Options::Sometimes(test, is_met, given) => {
+                    if given.iter().any(|(key, _)| method.takes.contains(&&**key)) {
+                        return stop(format!("spreads the options of `{name}`"));
+                    }
+                    code.push_str(&self.option_sometimes((test, *is_met), given, has_request)?);
+                    continue;
+                }
+            };
+            if key == "transactionID" {
+                let id = match value {
+                    Given::Known(term) => (**term).clone(),
+                    Given::Own(value) => self.transaction(value)?,
+                };
+                match is_transaction(&id) {
+                    true => {
+                        let (cms, id) = (&object.code, lent(&id));
+                        code.push_str(&format!(".req(&request_in(&{cms}, {id}))"));
+                    }
+                    false if id.kind == Kind::Undefined => {}
+                    false => return stop("computes the request"),
+                }
+            } else if !method.takes.contains(&key.as_str()) {
                 code.push_str(&self.option(key, value, has_request)?);
             }
         }
@@ -217,19 +270,59 @@ impl<'a> Translator<'_, 'a> {
         self.wait(&code, Kind::Fields(AUTHENTICATED))
     }
 
-    fn option(&mut self, key: &str, value: &Expression<'a>, has_request: bool) -> Result<String> {
+    fn request_options<'e>(
+        &mut self,
+        value: &'e Expression<'a>,
+    ) -> Result<Option<Vec<(String, &'e Expression<'a>)>>> {
+        let Expression::ObjectExpression(object) = value.get_inner_expression() else {
+            return Ok(None);
+        };
+        let mut values = Vec::new();
+        for part in self.properties(object)? {
+            match part {
+                Property::Value(key, _) if key == "payload" => {}
+                Property::Value(key, value)
+                    if matches!(
+                        key.as_str(),
+                        "context" | "locale" | "transactionID" | "user"
+                    ) =>
+                {
+                    values.push((key, value));
+                }
+                _ => return Ok(None),
+            }
+        }
+        Ok(Some(values))
+    }
+
+    fn given_option(&mut self, value: &Given<'_, 'a>) -> Result<Term> {
+        match value {
+            Given::Known(term) => Ok((**term).clone()),
+            Given::Own(value) => self.value(value),
+        }
+    }
+
+    pub fn option(
+        &mut self,
+        key: &str,
+        value: &Given<'_, 'a>,
+        has_request: bool,
+    ) -> Result<String> {
         if key == "where" {
             return Ok(format!(".filter({})", self.condition_of_query(value)?));
         }
         if key == "file" {
-            if let Ok(file) = self.value(value)
+            if let Ok(file) = self.given_option(value)
                 && file.kind == Kind::Upload
             {
                 return Ok(format!(".file({}.clone())", file.code));
             }
-            return Ok(format!(".file({})", self.file(value)?));
+            return match value {
+                Given::Known(_) => stop("computes a file"),
+                Given::Own(value) => Ok(format!(".file({})", self.file(value)?)),
+            };
         }
-        let term = self.value(value)?;
+        let term = self.given_option(value)?;
         if term.kind == Kind::Undefined {
             return Ok(String::new());
         }
@@ -339,7 +432,7 @@ impl<'a> Translator<'_, 'a> {
         values: &[(String, &Expression<'a>)],
     ) -> Result<Term> {
         let (method, arguments) = match name {
-            "cancel" => ("cancel", "CancelJobs"),
+            "cancel" | "cancelByID" => ("cancel", "CancelJobs"),
             "handleSchedules" => ("handle_schedules", "HandleSchedules"),
             "queue" => ("queue", "QueueJob"),
             "run" | "runByID" => ("run", "RunJobs"),
@@ -364,12 +457,31 @@ impl<'a> Translator<'_, 'a> {
                     let term = self.value(value)?;
                     format!("json!({})", self.json(&term, false)?)
                 }
-                "waitUntil" => match self.value(value)? {
-                    term if term.kind == Kind::Text => term.code,
-                    _ => return stop("computes when a job runs"),
-                },
+                "waitUntil" => {
+                    if let Some(time) = self.optional_date(value)? {
+                        code.push_str(&format!(
+                            ".when_some({time}, |query, own| query.wait_until(own))"
+                        ));
+                        continue;
+                    }
+                    let term = self.value(value)?;
+                    match term.kind {
+                        Kind::Undefined => continue,
+                        Kind::Constant if term.constant.is_null() => continue,
+                        Kind::Date => self.iso_text(&term)?,
+                        Kind::Text => term.code,
+                        Kind::Dated | Kind::Json | Kind::Owned | Kind::Scalar => {
+                            let value = self.reference(&term)?;
+                            code.push_str(&format!(
+                                ".when_some({value}.string(), |query, own| query.wait_until(own))"
+                            ));
+                            continue;
+                        }
+                        _ => return stop("computes when a job runs"),
+                    }
+                }
                 _ => {
-                    code.push_str(&self.option(key, value, false)?);
+                    code.push_str(&self.option(key, &Given::Own(value), false)?);
                     continue;
                 }
             };
@@ -386,13 +498,14 @@ impl<'a> Translator<'_, 'a> {
         })
     }
 
-    fn condition_of_query(&mut self, value: &Expression<'a>) -> Result<String> {
-        if let Expression::ObjectExpression(object) = value.get_inner_expression()
+    fn condition_of_query(&mut self, value: &Given<'_, 'a>) -> Result<String> {
+        if let Given::Own(value) = value
+            && let Expression::ObjectExpression(object) = value.get_inner_expression()
             && let Ok(filter) = self.filter(object)
         {
             return Ok(filter);
         }
-        let term = self.value(value)?;
+        let term = self.given_option(value)?;
         match term.constant.is_object() {
             true => Ok(filter(&term.constant)),
             false => Ok(format!("Where::from({})", self.document(&term)?)),

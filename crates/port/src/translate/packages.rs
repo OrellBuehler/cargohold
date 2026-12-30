@@ -20,6 +20,7 @@ use crate::{
 pub enum Package {
     Dates,
     EscapeHtml,
+    Fs(bool),
     Lodash,
     MultiTenant,
     Nanoid,
@@ -78,6 +79,9 @@ fn known(package: &str, name: &str) -> Option<(Package, String)> {
     }
     if matches!(package.trim_start_matches("node:"), "path" | "path/posix") {
         return Some((Package::Path, name.into()));
+    }
+    if let own @ ("fs" | "fs/promises") = package.trim_start_matches("node:") {
+        return Some((Package::Fs(own != "fs"), name.into()));
     }
     if package.starts_with("@sentry/") {
         return Some((Package::Sentry, name.into()));
@@ -139,11 +143,20 @@ impl<'a> Translator<'_, 'a> {
         let Some(Part::Static(member)) = part(callee) else {
             return None;
         };
+        let mut promises = "";
         let object = match part(&member.object) {
             Some(Part::Static(inner)) if inner.property.name == "posix" => &inner.object,
+            Some(Part::Static(inner)) if inner.property.name == "promises" => {
+                promises = "/promises";
+                &inner.object
+            }
             _ => &member.object,
         };
-        let (package, name) = self.imported(object)?;
+        let (mut package, mut name) = self.imported(object)?;
+        if name == "promises" {
+            (promises, name) = ("/promises", "*".into());
+        }
+        package.push_str(promises);
         matches!(&*name, "*" | "default")
             .then(|| known(&package, member.property.name.as_str()))
             .flatten()
@@ -158,6 +171,12 @@ impl<'a> Translator<'_, 'a> {
         };
         match package {
             Package::Dates => self.date_condition(&name, &arguments),
+            Package::Fs(false) if name == "existsSync" => self.file_exists(&arguments),
+            Package::Path if name == "isAbsolute" && arguments.len() == 1 => {
+                self.must_throw()?;
+                let path = self.passed_value(arguments[0])?;
+                Ok(Some(Condition::new(format!("is_absolute({path})?"))))
+            }
             Package::Lodash => self.lodash_condition(&name, &arguments),
             _ => Ok(None),
         }
@@ -176,6 +195,9 @@ impl<'a> Translator<'_, 'a> {
             (Package::EscapeHtml, _, [text]) => {
                 let text = self.passed_value(text)?;
                 Some(Term::new(format!("escaped_html({text})"), Kind::Text))
+            }
+            (Package::Fs(is_promise), name, arguments) => {
+                self.file_function(is_promise, name, arguments)?
             }
             (Package::MultiTenant, name, arguments) => self.tenant_function(name, arguments)?,
             (Package::Nanoid, "nanoid", []) => Some(Term::new("nanoid(21)", Kind::Text)),
@@ -200,17 +222,15 @@ impl<'a> Translator<'_, 'a> {
                 self.must_throw()?;
                 Some(Term::new(format!("{name}({path})?"), Kind::Text))
             }
-            (Package::Path, "join", [_, ..]) => {
-                let mut paths = Vec::new();
-                for path in &arguments {
-                    let path = self.passed_value(path)?;
-                    paths.push(format!("{path}.string()"));
-                }
+            (Package::Path, "relative", [from, to]) => {
+                let (from, to) = (self.passed_value(from)?, self.passed_value(to)?);
                 self.must_throw()?;
-                Some(Term::new(
-                    format!("join_paths([{}])?", paths.join(", ")),
-                    Kind::Text,
-                ))
+                let code = format!("relative_path({from}, {to})?");
+                Some(Term::new(code, Kind::Text))
+            }
+            (Package::Path, "resolve", []) => Some(self.working_folder()),
+            (Package::Path, "join" | "normalize" | "resolve", [_, ..]) => {
+                self.joined_path(&name, &arguments)?
             }
             (Package::RichText, name, [options]) => self.converted_text(name, options)?,
             (Package::Sentry, name, arguments) => self.sentry_function(name, arguments)?,
@@ -260,7 +280,7 @@ impl<'a> Translator<'_, 'a> {
         Ok(Some(Term::new(code, Kind::Text)))
     }
 
-    fn passed_value(&mut self, expression: &Expression<'a>) -> Result<String> {
+    pub fn passed_value(&mut self, expression: &Expression<'a>) -> Result<String> {
         let term = self.value(expression)?;
         self.by_reference(&term)
     }

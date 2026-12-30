@@ -10,14 +10,14 @@ use super::{
     waits::WAITS_IN_CALLBACK,
 };
 
-struct Items {
+pub struct Items {
     name: String,
     shown: String,
     index: Option<String>,
 }
 
 impl Items {
-    fn counted(&self) -> &'static str {
+    pub fn counted(&self) -> &'static str {
         match self.index {
             Some(_) => ".zip(0i64..)",
             None => "",
@@ -31,7 +31,7 @@ impl Items {
         }
     }
 
-    fn borrowed(&self, is_owned: bool) -> String {
+    pub fn borrowed(&self, is_owned: bool) -> String {
         match (&self.index, is_owned) {
             (Some(index), true) if self.shown != "_" => format!("&(ref {}, {index})", self.name),
             (Some(index), _) => format!("&({}, {index})", self.shown),
@@ -39,7 +39,7 @@ impl Items {
         }
     }
 
-    fn alone(&self) -> String {
+    pub fn alone(&self) -> String {
         match self.index {
             Some(_) => format!(".map(|({0}, _)| {0})", self.name),
             None => String::new(),
@@ -47,9 +47,9 @@ impl Items {
     }
 }
 
-const FAILS_IN_CALLBACK: &str = "calls something that can fail inside of a list callback";
+pub const FAILS_IN_CALLBACK: &str = "calls something that can fail inside of a list callback";
 
-fn can_fail(code: &str) -> bool {
+pub fn can_fail(code: &str) -> bool {
     let mut rest = code;
     while let Some(at) = rest.find(['"', '?', '(']) {
         let (before, after) = rest.split_at(at);
@@ -75,7 +75,7 @@ fn can_fail(code: &str) -> bool {
 }
 
 impl<'a> Translator<'_, 'a> {
-    fn visited(
+    pub fn visited(
         &mut self,
         callback: &Expression<'a>,
         kind: Kind,
@@ -112,7 +112,7 @@ impl<'a> Translator<'_, 'a> {
         Ok((code, Items { name, shown, index }))
     }
 
-    fn called<T>(
+    pub fn called<T>(
         &mut self,
         callback: &Expression<'a>,
         given: &[Term],
@@ -126,7 +126,13 @@ impl<'a> Translator<'_, 'a> {
         if self.is_global(callback) || self.package_function(callback).is_some() {
             return unknown(self);
         }
-        let (mut inner, source) = self.helper_at(callback)?;
+        let (mut inner, source) = match self.is_made(callback) {
+            true => self.made_by(callback)?,
+            false => self.helper_at(callback)?,
+        };
+        if !inner.first.is_empty() {
+            return unknown(self);
+        }
         inner.bind_given(&source, given)?;
         let result = work(&mut inner, &source)?;
         self.absorb(inner);
@@ -148,7 +154,7 @@ impl<'a> Translator<'_, 'a> {
         Ok(())
     }
 
-    fn steps(&mut self, source: &Source<'a>, output: Output) -> Result<String> {
+    pub fn steps(&mut self, source: &Source<'a>, output: Output) -> Result<String> {
         let mode = self.mode.clone();
         self.mode.throws = false;
         self.mode.fills_output = false;
@@ -160,7 +166,54 @@ impl<'a> Translator<'_, 'a> {
         Ok(format!("{{\n{}\n}}", code?))
     }
 
-    fn test(&mut self, callback: &Expression<'a>, given: &[Term]) -> Result<Condition> {
+    fn tried(&mut self, object: &Term, method: &str, callback: &Expression<'a>) -> Result<Term> {
+        self.must_throw()?;
+        let (function, kind) = match method {
+            "every" => ("try_all", Kind::Bool),
+            "filter" => ("try_filter", Kind::Owned),
+            "find" => ("try_find", Kind::Owned),
+            "findIndex" => ("try_find_index", Kind::Integer),
+            "some" => ("try_any", Kind::Bool),
+            _ => return stop(FAILS_IN_CALLBACK),
+        };
+        let list = self.listed(object);
+        let list = self.reference(&list)?;
+        let source = self.function_at(callback);
+        let name = self.name(parameter_name(source.as_ref(), 0, "item"));
+        let index = self.name(parameter_name(source.as_ref(), 1, "index"));
+        let given = [
+            Term::place(&*name, Kind::Item),
+            Term::place(&*index, Kind::Integer),
+        ];
+        let is_longer = source.is_some_and(|source| single(source.body).is_none());
+        let mode = self.mode.clone();
+        let code = self.inside_callback(|own| match is_longer {
+            true => own.called(callback, &given, |own, source| {
+                own.mode.fills_output = false;
+                let names = own.names.clone();
+                let lent = std::mem::replace(&mut own.lent, names);
+                let code = own.body(source.body, Output::Condition);
+                own.lent = lent;
+                Ok(format!("{{\n{}\n}}", code?))
+            }),
+            false => Ok(format!("Ok({})", own.test(callback, &given)?.into_code())),
+        });
+        self.mode = mode;
+        self.names.remove(&name);
+        self.names.remove(&index);
+        let code = passed(&code?, &name);
+        let shown = |own: &str| match mentions(&code, own) {
+            true => own.to_string(),
+            false => "_".into(),
+        };
+        let (name, index) = (shown(&name), shown(&index));
+        Ok(Term::new(
+            format!("{list}.{function}(|{name}, {index}| {code})?"),
+            kind,
+        ))
+    }
+
+    pub fn test(&mut self, callback: &Expression<'a>, given: &[Term]) -> Result<Condition> {
         if self.is_global(callback) && self.snippet(callback) == "`Boolean`" {
             return self.truthy(&given[0]);
         }
@@ -247,7 +300,50 @@ impl<'a> Translator<'_, 'a> {
         Ok(format!("|{one}, {two}| {code}"))
     }
 
+    fn or_tried(
+        &mut self,
+        object: &Term,
+        method: &str,
+        callback: &Expression<'a>,
+        work: impl FnOnce(&mut Self) -> Result<Term>,
+    ) -> Result<Term> {
+        let names = self.names.clone();
+        match work(self) {
+            Err(stop) if self.can_try(&stop) => {
+                self.names = names;
+                self.tried(object, method, callback)
+            }
+            result => result,
+        }
+    }
+
+    fn can_try(&self, stop: &Stop) -> bool {
+        match stop {
+            Stop::Reason(reason) => reason.text == FAILS_IN_CALLBACK,
+            Stop::Throws => self.mode.throws,
+            _ => false,
+        }
+    }
+
     pub fn any_or_all(
+        &mut self,
+        object: &Term,
+        callback: &Expression<'a>,
+        is_all: bool,
+    ) -> Result<Condition> {
+        let method = if is_all { "every" } else { "some" };
+        let names = self.names.clone();
+        match self.any_or_all_simply(object, callback, is_all) {
+            Err(stop) if self.can_try(&stop) => {
+                self.names = names;
+                let term = self.tried(object, method, callback)?;
+                self.truthy(&term)
+            }
+            result => result,
+        }
+    }
+
+    fn any_or_all_simply(
         &mut self,
         object: &Term,
         callback: &Expression<'a>,
@@ -324,6 +420,12 @@ impl<'a> Translator<'_, 'a> {
                 _ => Term::new(format!("{}.flat()", term.code), Kind::Owned),
             });
         }
+        self.or_tried(object, method, callback, |own| {
+            own.found_by(object, method, callback)
+        })
+    }
+
+    fn found_by(&mut self, object: &Term, method: &str, callback: &Expression<'a>) -> Result<Term> {
         let is_documents = object.kind == Kind::Documents;
         let (kind, all) = match is_documents {
             true => (Kind::Object, object.clone()),

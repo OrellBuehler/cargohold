@@ -4,6 +4,7 @@ use serde_json::Value;
 use super::{
     Kind, Part, Result, Stop, Term, Translator,
     callbacks::only_expressions,
+    limits::is_signal,
     part, snake, stop,
     values::{Property, constant_code},
 };
@@ -17,7 +18,7 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn crypto_function(&self, callee: &Expression<'a>) -> Option<String> {
+    pub fn crypto_function(&self, callee: &Expression<'a>) -> Option<String> {
         if let Some(Part::Static(member)) = part(callee)
             && let Expression::Identifier(object) = member.object.get_inner_expression()
         {
@@ -37,7 +38,7 @@ impl<'a> Translator<'_, 'a> {
     pub fn web_call(&mut self, call: &CallExpression<'a>) -> Result<Option<Term>> {
         let first = call.arguments.first().and_then(Argument::as_expression);
         if let Some(Part::Static(callee)) = part(&call.callee)
-            && let Some(term) = self.hash(callee.property.name.as_str(), &callee.object, first)?
+            && let Some(term) = self.hash(callee.property.name.as_str(), &callee.object, call)?
         {
             return Ok(Some(term));
         }
@@ -45,13 +46,13 @@ impl<'a> Translator<'_, 'a> {
             return Ok(Some(Term::new(format!("{code}?"), Kind::Response)));
         }
         if self.is_global(&call.callee) {
-            return match (self.snippet(&call.callee).as_str(), first) {
-                ("`fetch`", Some(address)) => {
-                    let options = call.arguments.get(1).and_then(Argument::as_expression);
-                    self.fetch(address, options).map(Some)
-                }
-                _ => Ok(None),
-            };
+            return Ok(None);
+        }
+        if self.snippet(&call.callee) == "`process.cwd`" {
+            return Ok(Some(self.working_folder()));
+        }
+        if let Some(term) = self.new_hash(call)? {
+            return Ok(Some(term));
         }
         if let (Some("randomBytes"), Some(length)) =
             (self.crypto_function(&call.callee).as_deref(), first)
@@ -89,10 +90,7 @@ impl<'a> Translator<'_, 'a> {
         match name.as_str() {
             "commitTransaction" | "initTransaction" | "killTransaction" => {
                 let req = self.value(first)?;
-                if req.kind != Kind::Request || !matches!(&*req.code, "args.req" | "req") {
-                    return stop("starts a transaction for a computed request");
-                }
-                self.changes = true;
+                self.change_request(&req)?;
                 let kind = match name.as_str() {
                     "initTransaction" => Kind::Bool,
                     _ => Kind::Undefined,
@@ -100,6 +98,7 @@ impl<'a> Translator<'_, 'a> {
                 let code = format!("{}(&mut {})", snake(&name), req.code);
                 self.wait(&code, kind).map(Some)
             }
+            "createPayloadRequest" => self.made_request(first).map(Some),
             "createAuthToken"
             | "extractJWT"
             | "generateExpiredPayloadCookie"
@@ -143,70 +142,6 @@ impl<'a> Translator<'_, 'a> {
                 }
             }
             _ => Ok(None),
-        }
-    }
-
-    fn hash(
-        &mut self,
-        method: &str,
-        object: &Expression<'a>,
-        encoding: Option<&Expression<'a>>,
-    ) -> Result<Option<Term>> {
-        if !matches!(method, "digest" | "toString") {
-            return Ok(None);
-        }
-        let Some(Part::Call(call)) = part(object) else {
-            return Ok(None);
-        };
-        let first = call.arguments.first().and_then(Argument::as_expression);
-        let is_hex = match encoding {
-            Some(encoding) => self.value(encoding)?.constant == "hex",
-            None => false,
-        };
-        if method == "toString" {
-            let is_random = self.crypto_function(&call.callee).as_deref() == Some("randomBytes");
-            let length = match first {
-                Some(length) if is_random && is_hex => self.value(length)?.constant.as_u64(),
-                _ => None,
-            };
-            return Ok(length.map(|length| Term::new(format!("random_hex({length})"), Kind::Text)));
-        }
-        let (Some(Part::Static(update)), Some(content)) = (part(&call.callee), first) else {
-            return Ok(None);
-        };
-        let Some(Part::Call(create)) = part(&update.object) else {
-            return Ok(None);
-        };
-        let name = self.crypto_function(&create.callee);
-        let mut arguments = create.arguments.iter().filter_map(Argument::as_expression);
-        let (Some(name @ ("createHash" | "createHmac")), Some(algorithm)) =
-            (name.as_deref(), arguments.next())
-        else {
-            return Ok(None);
-        };
-        let algorithm = self.value(algorithm)?.constant;
-        let Some(algorithm @ ("md5" | "sha1" | "sha256" | "sha512")) = algorithm.as_str() else {
-            return stop(format!("calls `{name}` in an unusual way"));
-        };
-        let content = self.content(content)?;
-        let (function, content) = match (name, arguments.next()) {
-            ("createHmac", Some(_)) if algorithm == "md5" => {
-                return stop("signs with `md5`");
-            }
-            ("createHmac", Some(key)) => {
-                let key = self.content(key)?;
-                (format!("hmac_{algorithm}"), format!("{key}, {content}"))
-            }
-            _ => (algorithm.into(), content),
-        };
-        if is_hex && algorithm == "sha256" {
-            let code = format!("{function}_hex({content})");
-            return Ok(Some(Term::new(code, Kind::Text)));
-        }
-        let bytes = Term::new(format!("{function}({content})"), Kind::Raw);
-        match encoding {
-            Some(encoding) => self.bytes_as_text(&bytes, Some(encoding)).map(Some),
-            None => Ok(Some(bytes)),
         }
     }
 
@@ -305,7 +240,7 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn fetch(
+    pub fn fetch(
         &mut self,
         address: &Expression<'a>,
         options: Option<&Expression<'a>>,
@@ -315,11 +250,31 @@ impl<'a> Translator<'_, 'a> {
         let options = match options.map(Expression::get_inner_expression) {
             None => Vec::new(),
             Some(Expression::ObjectExpression(options)) => self.properties(options)?,
-            Some(_) => return stop("computes the options of `fetch`"),
+            Some(options) => {
+                let options = self.object_of(options)?;
+                if options.kind != Kind::Parts {
+                    let options = self.by_reference(&options)?;
+                    code.push_str(&format!(".options({options})"));
+                    return self.wait(&format!("fetch({code})"), Kind::Fetched);
+                }
+                code.push_str(&self.fetch_parts(&options)?);
+                return self.wait(&format!("fetch({code})"), Kind::Fetched);
+            }
         };
+        let mut has_others = false;
         for option in options {
-            let Property::Value(key, value) = option else {
-                return stop("computes the options of `fetch`");
+            let (key, value) = match option {
+                Property::Value(key, value) => (key, value),
+                Property::Spread(value) => {
+                    let term = self.object_of(value)?;
+                    if !matches!(term.kind, Kind::Undefined) {
+                        let options = self.by_reference(&term)?;
+                        code.push_str(&format!(".options({options})"));
+                        has_others = true;
+                    }
+                    continue;
+                }
+                Property::Computed(..) => return stop("computes the options of `fetch`"),
             };
             match key.as_str() {
                 "body" => {
@@ -330,12 +285,23 @@ impl<'a> Translator<'_, 'a> {
                     });
                 }
                 "headers" => {
-                    let Expression::ObjectExpression(headers) = value.get_inner_expression() else {
-                        return stop("computes the headers of `fetch`");
+                    let own = match value.get_inner_expression() {
+                        Expression::ObjectExpression(own) if !has_others => self.properties(own)?,
+                        _ => Vec::new(),
                     };
-                    for header in self.properties(headers)? {
+                    let is_plain = |own: &Property| matches!(own, Property::Value(..));
+                    if own.is_empty() || !own.iter().all(is_plain) {
+                        let term = self.object_of(value)?;
+                        code.push_str(&match term.kind {
+                            Kind::Headers => format!(".header_map(&{})", term.code),
+                            Kind::Undefined => continue,
+                            _ => format!(".headers({})", self.by_reference(&term)?),
+                        });
+                        continue;
+                    }
+                    for header in own {
                         let Property::Value(name, value) = header else {
-                            return stop("computes the headers of `fetch`");
+                            continue;
                         };
                         let value = self.value(value)?;
                         let value = self.by_reference(&value)?;
@@ -357,13 +323,34 @@ impl<'a> Translator<'_, 'a> {
                         let time = self.value(time)?;
                         code.push_str(&format!(".timeout({})", self.by_reference(&time)?));
                     }
-                    _ => return stop("passes `signal` to `fetch`"),
+                    _ => match self.value(value)? {
+                        term if is_signal(&term) => {
+                            code.push_str(&format!(".signal(&{})", term.code));
+                        }
+                        _ => return stop("passes `signal` to `fetch`"),
+                    },
                 },
                 "cache" | "next" => {}
                 _ => return stop(format!("passes `{key}` to `fetch`")),
             }
         }
         self.wait(&format!("fetch({code})"), Kind::Fetched)
+    }
+
+    fn fetch_parts(&mut self, options: &Term) -> Result<String> {
+        let mut code = String::new();
+        for key in ["method", "headers", "body", "signal"] {
+            let term = self.member(options, key)?;
+            if term.kind == Kind::Undefined {
+                continue;
+            }
+            if key == "signal" {
+                return stop("passes `signal` to `fetch`");
+            }
+            let value = self.by_reference(&term)?;
+            code.push_str(&format!(".{key}({value})"));
+        }
+        Ok(code)
     }
 
     pub fn fetched(&mut self, object: &Term, method: &str) -> Result<Term> {

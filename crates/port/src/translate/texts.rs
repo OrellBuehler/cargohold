@@ -3,11 +3,11 @@ use oxc::ast::ast::{Argument, CallExpression, Expression, NewExpression};
 use serde_json::{Value, json};
 
 use super::{
-    Kind, Result, Term, Translator,
-    callbacks::only_expressions,
+    Kind, Nothing, Output, Result, Term, Translator,
+    callbacks::{FAILS_IN_CALLBACK, can_fail, only_expressions},
     calls::single,
     conditions::Condition,
-    stop,
+    mentions, passed, stop,
     values::{bare, boolean},
 };
 use crate::rust::{quote, raw};
@@ -28,6 +28,27 @@ pub fn pattern(source: &str, flags: &str) -> Result<Term> {
     })
 }
 
+fn groups(source: &str) -> usize {
+    let mut count = 0;
+    let mut is_in_class = false;
+    let mut rest = source;
+    while let Some(letter) = rest.chars().next() {
+        rest = &rest[letter.len_utf8()..];
+        match letter {
+            '\\' => rest = rest.strip_prefix(|_| true).unwrap_or_default(),
+            '[' => is_in_class = true,
+            ']' => is_in_class = false,
+            '(' if !is_in_class => {
+                let is_named =
+                    rest.starts_with("?<") && !rest.starts_with("?<=") && !rest.starts_with("?<!");
+                count += usize::from(is_named || !rest.starts_with('?'));
+            }
+            _ => {}
+        }
+    }
+    count
+}
+
 pub fn pattern_of(text: &str) -> Result<Term> {
     match text
         .strip_prefix('/')
@@ -43,6 +64,14 @@ pub fn pattern_code(text: &str) -> Option<String> {
 }
 
 pub fn date_value(term: &Term) -> Term {
+    if let Kind::MaybeDate(nothing) = term.kind {
+        let code = format!("{}.and_then(iso_date)", term.code);
+        return match nothing {
+            Nothing::Null => Term::new(format!("{code}.or_null()"), Kind::Item),
+            Nothing::Undefined => Term::new(code, Kind::Scalar),
+            Nothing::Either => Term::new(code, Kind::Unknown("a date that can be missing")),
+        };
+    }
     match term.code.as_str() {
         NOW => Term::new("now_iso()", Kind::Text),
         code => Term::new(format!("iso_date({})", bare(code)), Kind::Scalar),
@@ -362,6 +391,34 @@ impl<'a> Translator<'_, 'a> {
         Ok(Some(term))
     }
 
+    pub fn optional_date(&mut self, value: &Expression<'a>) -> Result<Option<String>> {
+        let Expression::ConditionalExpression(own) = value.get_inner_expression() else {
+            return Ok(None);
+        };
+        let (yes, no) = (self.value(&own.consequent)?, self.value(&own.alternate)?);
+        let is_nothing = |term: &Term| term.is_nothing() || term.constant.is_null();
+        let (yes, no) = match (yes.kind, no.kind) {
+            (Kind::Date, Kind::Constant | Kind::Undefined) if is_nothing(&no) => {
+                (format!("Some({})", self.iso_text(&yes)?), "None".into())
+            }
+            (Kind::Constant | Kind::Undefined, Kind::Date) if is_nothing(&yes) => {
+                ("None".into(), format!("Some({})", self.iso_text(&no)?))
+            }
+            _ => return Ok(None),
+        };
+        let test = self.condition(&own.test)?.into_code();
+        Ok(Some(format!("if {test} {{ {yes} }} else {{ {no} }}")))
+    }
+
+    pub fn iso_text(&mut self, date: &Term) -> Result<String> {
+        if is_now(&date.code) {
+            let text = date_value(date);
+            return self.text(&text);
+        }
+        self.must_throw()?;
+        Ok(format!("valid_iso_date({})?", bare(&date.code)))
+    }
+
     pub fn text_method(
         &mut self,
         object: &Term,
@@ -402,6 +459,11 @@ impl<'a> Translator<'_, 'a> {
                 };
                 return Ok(Some(Term::new(code, Kind::Number)));
             }
+            (Kind::BigInt | Kind::Raw, ..)
+                if let Some(term) = self.big_method(object, method, &arguments)? =>
+            {
+                return Ok(Some(term));
+            }
             (Kind::Date, "getTime" | "valueOf", []) => {
                 return Ok(Some(Term::new(&*object.code, Kind::Number)));
             }
@@ -418,7 +480,7 @@ impl<'a> Translator<'_, 'a> {
                 )));
             }
             (Kind::Date, "toISOString", []) if self.mode.throws && !is_now(&object.code) => {
-                let code = format!("valid_iso_date({})?", bare(&object.code));
+                let code = self.iso_text(object)?;
                 return Ok(Some(Term::new(code, Kind::Text)));
             }
             (Kind::Date, "toISOString" | "toJSON", []) => return Ok(Some(date_value(object))),
@@ -493,7 +555,7 @@ impl<'a> Translator<'_, 'a> {
         }
         let scalar = |code: String| Ok(Some(Term::new(code, Kind::Scalar)));
         let (kind, count) = match method {
-            "match" | "replace" | "replaceAll" | "split" => (Kind::Scalar, 0),
+            "match" | "replace" | "replaceAll" | "search" | "split" => (Kind::Scalar, 0),
             "slice" => (Kind::Owned, 2),
             "at" => (Kind::Owned, 1),
             "substring" | "padStart" | "padEnd" => (Kind::Scalar, 2),
@@ -527,6 +589,14 @@ impl<'a> Translator<'_, 'a> {
                 let code = format!("{text}.found({})", search.code);
                 Ok(Some(Term::new(code, kind)))
             }
+            ("search", [pattern]) => {
+                let pattern = self.value(pattern)?;
+                if pattern.kind != Kind::Pattern {
+                    return Ok(None);
+                }
+                let code = format!("{text}.found_at({})", pattern.code);
+                Ok(Some(Term::new(code, Kind::Number)))
+            }
             ("split", [separator]) => {
                 let separator = self.value(separator)?;
                 let separator = self.search(&separator)?;
@@ -539,25 +609,18 @@ impl<'a> Translator<'_, 'a> {
                 Ok(Some(Term::new(code, Kind::Owned)))
             }
             ("replace" | "replaceAll", [search, by]) => {
-                let search = self.value(search)?;
-                let search = self.search(&search)?;
-                if let Some(source) = self.function_at(by) {
-                    let (Some(body), "replace", false) =
-                        (single(source.body), method, source.is_async)
-                    else {
-                        return stop("replaces a text with a longer function");
+                let pattern = self.value(search)?;
+                let search = self.search(&pattern)?;
+                let is_function = self.function_at(by).is_some()
+                    || self.is_own_function(by)
+                    || self.function_called(by).is_some();
+                if is_function || self.is_global(by) {
+                    let by = self.replacement(&pattern, by)?;
+                    let method = match method {
+                        "replace" => "replaced_with",
+                        _ => "replaced_all_with",
                     };
-                    let name = self.name("found");
-                    self.names.remove(&name);
-                    for (at, parameter) in source.parameters.items.iter().enumerate() {
-                        let part = Term::place(format!("{name}.group({at})"), Kind::Scalar);
-                        self.bind(&parameter.pattern, Ok(part));
-                    }
-                    let by = self.inside_callback(|own| {
-                        let term = own.value(body)?;
-                        own.text(&term)
-                    })?;
-                    return scalar(format!("{text}.replaced_with({search}, |{name}| {by})"));
+                    return scalar(format!("{text}.{method}({search}, {by})"));
                 }
                 let by = self.value(by)?;
                 let by = self.by_reference(&by)?;
@@ -593,6 +656,43 @@ impl<'a> Translator<'_, 'a> {
     fn sorted(&mut self, list: &str, order: &Expression<'a>) -> Result<Term> {
         let order = self.compared_by(order, Kind::Item)?;
         Ok(Term::new(format!("{list}.sorted({order})"), Kind::Owned))
+    }
+
+    fn replacement(&mut self, pattern: &Term, by: &Expression<'a>) -> Result<String> {
+        let count = pattern.constant["source"].as_str().map_or(0, groups);
+        let source = match self.function_at(by) {
+            Some(source) => Some(source),
+            None => self.function_called(by).map(|(_, source)| source),
+        };
+        if source.is_some_and(|source| source.parameters.items.len() > count + 1) {
+            return stop("asks where a text was found");
+        }
+        let name = self.name("found");
+        self.names.remove(&name);
+        let given: Vec<Term> = (0..=count)
+            .map(|at| Term::place(format!("{name}.group({at})"), Kind::Scalar))
+            .collect();
+        let is_longer = self
+            .function_at(by)
+            .is_some_and(|source| single(source.body).is_none());
+        let code = self.inside_callback(|own| match is_longer {
+            true => own.called(by, &given, |own, source| {
+                own.steps(source, Output::FieldValue)
+            }),
+            false => {
+                let term = own.converted(by, &given)?;
+                own.text(&term)
+            }
+        })?;
+        let places = given.iter().map(|own| own.code.as_str());
+        let code = places.fold(code, |code, place| passed(&code, place));
+        match can_fail(&code) {
+            true => stop(FAILS_IN_CALLBACK),
+            false => {
+                let shown = if mentions(&code, &name) { &name } else { "_" };
+                Ok(format!("|{shown}| {}", bare(&code)))
+            }
+        }
     }
 
     fn search(&mut self, term: &Term) -> Result<String> {

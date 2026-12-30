@@ -447,7 +447,7 @@ const dump = (value) => {
     return Number.isFinite(value) ? value : { $number: String(value) }
   }
   if (!isObject(value)) {
-    return { $other: String(value) }
+    return { [typeof value === 'bigint' ? '$bigint' : '$other']: String(value) }
   }
   let index = indexes.get(value)
   if (index === undefined) {

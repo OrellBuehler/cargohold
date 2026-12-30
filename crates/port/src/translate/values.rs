@@ -9,16 +9,18 @@ use oxc::{
 use serde_json::Value;
 
 use super::{
-    COLLECTION_IN, HELPER, INFINITY, Kind, MAX_WORK, Part, Result, TOO_MUCH_WORK, Term, Translator,
+    COLLECTION_IN, HELPER, INFINITY, Kind, MAX_WORK, Nothing, Part, Result, Sink, TOO_MUCH_WORK,
+    Term, Translator, big_ints,
     changes::is_field_data,
     conditions::Condition,
+    dates::{certain, is_date},
     intl::intl_name,
-    is_empty_object, is_whole,
+    is_empty_object, is_whole, limits,
     lost::NOTHING,
     maybe,
     members::{OPERATION_RESULT, is_answer},
     operations::{DATA, DOC},
-    part, responses, schemas, sql,
+    part, responses, sql,
     states::is_state,
     stop, texts, waits,
 };
@@ -97,6 +99,9 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn value_of(&mut self, expression: &Expression<'a>) -> Result<Term> {
+        if let Some(target) = self.begun(expression)? {
+            return self.present(&target);
+        }
         if let Some(constant) = json::literal(expression) {
             return Ok(Term::constant(constant));
         }
@@ -130,8 +135,18 @@ impl<'a> Translator<'_, 'a> {
                 if let Some(term) = self.module_part(member)? {
                     return Ok(term);
                 }
-                let object = self.object_of(&member.object)?;
+                let object = match part(&member.object) {
+                    Some(Part::Static(inner)) if self.is_failed_result(inner) => {
+                        let result = self.object_of(&inner.object)?;
+                        self.member(&result, inner.property.name.as_str())?
+                    }
+                    _ => self.object_of(&member.object)?,
+                };
                 let term = self.member(&object, member.property.name.as_str())?;
+                if self.is_failed_result(member) && matches!(term.kind, Kind::Json | Kind::Owned) {
+                    let code = format!("error_from({})", self.by_reference(&term)?);
+                    return Ok(Term::new(code, Kind::Error));
+                }
                 return Ok(self.at_present(term));
             }
             Some(Part::Computed(member)) => {
@@ -161,12 +176,20 @@ impl<'a> Translator<'_, 'a> {
                 Some(condition) => Ok(boolean(condition.into_code())),
                 None => self.arithmetic(binary),
             },
+            Expression::BigIntLiteral(own) => self.big_int_literal(own.value.as_str()),
+            Expression::UnaryExpression(unary)
+                if unary.operator != UnaryOperator::LogicalNot
+                    && let Ok(term) = self.try_out(|own| own.value(&unary.argument))
+                    && term.kind == Kind::BigInt =>
+            {
+                self.big_unary(unary.operator, &term)
+            }
             Expression::UnaryExpression(unary) => match unary.operator {
                 UnaryOperator::LogicalNot => Ok(boolean(self.condition(expression)?.into_code())),
                 UnaryOperator::UnaryNegation => {
                     let term = self.value(&unary.argument)?;
                     let number = self.number(&term)?;
-                    Ok(Term::new(format!("-{number}"), Kind::Number))
+                    Ok(Term::new(format!("(-{number})"), Kind::Number))
                 }
                 UnaryOperator::UnaryPlus => {
                     let term = self.value(&unary.argument)?;
@@ -217,6 +240,7 @@ impl<'a> Translator<'_, 'a> {
                             None => stop("creates a list of a computed length"),
                         }
                     }
+                    ("`AbortController`", None) => Ok(limits::new_controller()),
                     ("`Date`", _) => self.date(new),
                     ("`Uint8Array`", Some(first)) if new.arguments.len() == 1 => {
                         match self.value(first)? {
@@ -235,6 +259,9 @@ impl<'a> Translator<'_, 'a> {
                     }
                     _ => match self.new_web_value(new)? {
                         Some(term) => Ok(term),
+                        None if self.makes_error(&new.callee) => {
+                            Ok(Term::new(self.error(expression)?, Kind::Error))
+                        }
                         None => stop(format!("creates {}", self.snippet(expression))),
                     },
                 }
@@ -399,13 +426,21 @@ impl<'a> Translator<'_, 'a> {
             let code = format!("{}.get({} as usize)", object.code, key.code);
             return Ok(Term::new(code, Kind::Optional));
         }
+        if object.kind == Kind::Documents && object.is_place {
+            if bare(&key.code) == format!("({}.len() as f64) - 1.0", object.code) {
+                return Ok(Term::new(format!("{}.last()", object.code), Kind::Optional));
+            }
+            let list = Term::new(self.json_option(object, true)?, Kind::Owned);
+            return Ok(Term {
+                code: format!("{}.cloned()", self.dynamic(&list, key)?.code),
+                kind: Kind::Owned,
+                ..list
+            });
+        }
         let key = match key.kind {
             Kind::Integer if !key.code.ends_with(".len()") => key.code.clone(),
             Kind::Number => bare(&key.code).into(),
-            Kind::Item | Kind::Json | Kind::Owned | Kind::Scalar | Kind::Text => {
-                self.name_text(key)?
-            }
-            _ => return stop("reads a property by a computed name"),
+            _ => self.name_text(key)?,
         };
         match object.kind {
             Kind::Header | Kind::Scalar | Kind::Text
@@ -459,10 +494,11 @@ impl<'a> Translator<'_, 'a> {
         let mut format = String::new();
         let mut arguments = Vec::new();
         for part in parts {
-            if matches!(part.kind, Kind::Date | Kind::Dated) {
+            if matches!(part.kind, Kind::Date | Kind::Dated | Kind::MaybeDate(_)) {
                 return stop("writes a date as a text");
             }
-            if part.kind == Kind::Constant {
+            if part.kind == Kind::Constant || part.kind == Kind::BigInt && !part.constant.is_null()
+            {
                 let text = constant_text(&part.constant);
                 format.push_str(&text.replace('{', "{{").replace('}', "}}"));
                 continue;
@@ -475,8 +511,10 @@ impl<'a> Translator<'_, 'a> {
             format.push_str("{}");
             arguments.push(match part.kind {
                 Kind::Text => part.code.trim_end_matches(".to_string()").into(),
-                Kind::Error | Kind::Integer | Kind::Link | Kind::Params => part.code.clone(),
-                Kind::SchemaError => self.text(part)?,
+                Kind::BigInt | Kind::Error | Kind::Integer | Kind::Link | Kind::Params => {
+                    part.code.clone()
+                }
+                Kind::Failure | Kind::SchemaError => self.text(part)?,
                 _ => format!("{}.to_text()", self.reference(part)?),
             });
         }
@@ -484,8 +522,8 @@ impl<'a> Translator<'_, 'a> {
             let needs_text = |part: &Term| {
                 matches!(
                     part.kind,
-                    Kind::Error | Kind::Integer | Kind::Link | Kind::Params
-                )
+                    Kind::BigInt | Kind::Error | Kind::Integer | Kind::Link | Kind::Params
+                ) || part.kind == Kind::Text && part.code.ends_with(".to_string()")
             };
             let end = if parts.iter().any(needs_text) {
                 ".to_string()"
@@ -521,6 +559,11 @@ impl<'a> Translator<'_, 'a> {
         let left = self.value(&logical.left)?;
         if left.kind == Kind::Choice && logical.operator != LogicalOperator::And {
             let right = self.value(&logical.right)?;
+            let is_nothing =
+                right.is_nothing() || right.kind == Kind::Constant && right.constant.is_null();
+            if is_nothing {
+                return Ok(left);
+            }
             return match self.with_other(&left, &right) {
                 Some(choice) => Ok(choice),
                 None => stop("uses a function or an object chosen by a name"),
@@ -530,12 +573,18 @@ impl<'a> Translator<'_, 'a> {
             let right = self.value(&logical.right)?;
             return self.other_response(&left, &right);
         }
-        if matches!(left.kind, Kind::MaybeDrizzle | Kind::MaybeSql)
-            && logical.operator != LogicalOperator::And
+        if matches!(
+            left.kind,
+            Kind::MaybeDate(_) | Kind::MaybeDrizzle | Kind::MaybeSql | Kind::MaybeTransaction
+        ) && logical.operator != LogicalOperator::And
         {
             let right = self.value(&logical.right)?;
             return match maybe::first_of(&left, &right) {
                 Some(term) => Ok(term),
+                None if is_date(&left) => {
+                    let left = texts::date_value(&left);
+                    self.when_needed(logical.operator, &left, &right)
+                }
                 None => stop("chooses between the database and a value"),
             };
         }
@@ -544,11 +593,14 @@ impl<'a> Translator<'_, 'a> {
                 Kind::Undefined => Some(true),
                 Kind::Constant => Some(left.constant.is_null()),
                 Kind::Text
+                | Kind::BigInt
                 | Kind::Number
                 | Kind::Bool
+                | Kind::Date
                 | Kind::Document
                 | Kind::Object
                 | Kind::Drizzle
+                | Kind::Fetched
                 | Kind::Sql
                 | Kind::Response => Some(false),
                 _ => None,
@@ -563,6 +615,7 @@ impl<'a> Translator<'_, 'a> {
         }
         let right = self.value(&logical.right)?;
         if logical.operator == LogicalOperator::And
+            && !is_date(&right)
             && let Some(second) = maybe::optional(&right)
         {
             let test = self.truthy(&left)?.into_code();
@@ -681,8 +734,14 @@ impl<'a> Translator<'_, 'a> {
             (yes, no, Kind::MaybeResponse)
         } else if let Some(sides) = maybe::either(&yes, &no) {
             sides
-        } else if yes.kind == Kind::Date && no.kind == Kind::Date {
-            (yes.code, no.code, Kind::Date)
+        } else if yes.kind == no.kind && yes.kind == Kind::Request {
+            let own = |term: Term| match term.is_place {
+                true => format!("{}.clone()", term.code),
+                false => term.code,
+            };
+            (own(yes), own(no), Kind::Request)
+        } else if yes.kind == no.kind && matches!(yes.kind, Kind::BigInt | Kind::Date) {
+            (yes.code, no.code, yes.kind)
         } else if yes.code.ends_with(INFINITY) || no.code.ends_with(INFINITY) {
             let is_number = |term: &Term| {
                 matches!(term.kind, Kind::Integer | Kind::Number) || term.constant.is_number()
@@ -723,14 +782,18 @@ impl<'a> Translator<'_, 'a> {
         let is_number = |term: &Term| {
             matches!(term.kind, Kind::Integer | Kind::Number) || term.constant.is_number()
         };
-        let is_text = |term: &Term| term.kind == Kind::Text || term.constant.is_string();
+        let is_text = |term: &Term| {
+            term.kind == Kind::Text || term.kind == Kind::Constant && term.constant.is_string()
+        };
+        let is_big = left.kind == Kind::BigInt || right.kind == Kind::BigInt;
         match binary.operator {
-            BinaryOperator::Addition if left.kind == Kind::Date || right.kind == Kind::Date => {
+            BinaryOperator::Addition if [&left, &right].into_iter().any(is_date) => {
                 stop("writes a date as a text")
             }
             BinaryOperator::Addition if is_text(&left) || is_text(&right) => {
                 self.concat(&[left, right])
             }
+            operator if is_big => self.big_arithmetic(operator, &left, &right),
             BinaryOperator::Addition if !is_number(&left) || !is_number(&right) => {
                 let (left, right) = (self.by_reference(&left)?, self.by_reference(&right)?);
                 Ok(Term::new(format!("add({left}, {right})"), Kind::Item))
@@ -836,9 +899,12 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn object(&mut self, object: &ObjectExpression<'a>) -> Result<Term> {
+        if let Some(request) = self.request_object(object)? {
+            return Ok(request);
+        }
         match self.object_parts(object)? {
             (term, None) => Ok(term),
-            _ => stop("uses a response as a value"),
+            _ => stop(responses::RESPONSE_AS_VALUE),
         }
     }
 
@@ -927,6 +993,8 @@ impl<'a> Translator<'_, 'a> {
                 })
             }
             (Kind::Date | Kind::Number, _) => Ok(term.code.clone()),
+            (Kind::MaybeDate(Nothing::Null), _) => Ok(format!("{}.unwrap_or_default()", term.code)),
+            (Kind::MaybeDate(_), _) => Ok(certain(term).code),
             (Kind::Integer, _) => Ok(format!("({} as f64)", term.code)),
             _ => match term.code.strip_prefix("add(") {
                 Some(parts) if parts.strip_suffix(')').is_some_and(is_whole) => {
@@ -939,11 +1007,12 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn text(&mut self, term: &Term) -> Result<String> {
         Ok(match (term.kind, &term.constant) {
-            (Kind::Date | Kind::Dated, _) => return stop("writes a date as a text"),
-            (Kind::SchemaError, _) => {
-                let message = self.member(term, "message")?;
-                return self.text(&message);
+            (Kind::BigInt, _) => big_ints::text(term),
+            (Kind::Date | Kind::Dated | Kind::MaybeDate(_), _) => {
+                return stop("writes a date as a text");
             }
+            (Kind::Error, _) => format!("{}.to_string()", term.code),
+            (Kind::Failure | Kind::SchemaError, _) => format!("{}.error_text()", term.code),
             (Kind::Constant, value) => format!("{}.to_string()", quote(&constant_text(value))),
             (Kind::Text, _) if is_owned_text(&term.code) => term.code.clone(),
             (Kind::Integer | Kind::Link | Kind::Params, _) => format!("{}.to_string()", term.code),
@@ -972,7 +1041,7 @@ impl<'a> Translator<'_, 'a> {
             Kind::Unknown(name) => stop(format!("reads `{name}`")),
             Kind::Choice => stop("uses a function or an object chosen by a name"),
             Kind::Data => stop(format!("uses `{}`", term.code)),
-            Kind::Date => stop("uses a date as a value"),
+            Kind::Date | Kind::MaybeDate(_) => self.reference(&texts::date_value(term)),
             Kind::Answer if term.constant.is_null() => Ok(format!("{}.value", term.code)),
             Kind::Answer | Kind::MaybeResponse | Kind::Response => {
                 stop("uses a response as a value")
@@ -981,6 +1050,7 @@ impl<'a> Translator<'_, 'a> {
             Kind::MaybeLink => stop("uses an address that can be missing as a value"),
             Kind::LinkParams | Kind::Params => stop("uses the parameters of an address as a value"),
             Kind::Pattern => stop("uses a pattern as a value"),
+            Kind::Promise => stop("uses a promise as a value"),
             Kind::Function(_) => stop("uses a function as a value"),
             Kind::Collator => stop("uses an order as a value"),
             Kind::Environment => stop("uses `process.env` as a value"),
@@ -989,22 +1059,23 @@ impl<'a> Translator<'_, 'a> {
                 true => format!("{}.iter().cloned().collect::<Value>()", term.code),
                 false => format!("{}.into_iter().collect::<Value>()", term.code),
             }),
+            Kind::Collections => Ok(format!("collections_by_slug(&{})", term.code)),
             Kind::Fields(members) if is_answer(members) => Ok(format!("json!({})", term.code)),
             Kind::Address
+            | Kind::BigInt
             | Kind::Bytes
+            | Kind::Class
             | Kind::Cms
-            | Kind::Collections
             | Kind::Context
             | Kind::Cookies
             | Kind::Database
             | Kind::Drizzle
-            | Kind::Error
-            | Kind::Failure
             | Kind::Fetched
             | Kind::Fields(_)
             | Kind::Flag
             | Kind::Upload
             | Kind::Form
+            | Kind::Hash
             | Kind::Headers
             | Kind::I18n
             | Kind::InlineTask
@@ -1014,11 +1085,16 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Map
             | Kind::MaybeDrizzle
             | Kind::MaybeSql
+            | Kind::MaybeTransaction
+            | Kind::McpItems
+            | Kind::Method
+            | Kind::Parts
             | Kind::Query
             | Kind::Raw
             | Kind::Refinement
             | Kind::Request
             | Kind::ResponseHeaders
+            | Kind::Scheduler
             | Kind::Schema
             | Kind::Sessions
             | Kind::Set
@@ -1026,20 +1102,22 @@ impl<'a> Translator<'_, 'a> {
             | Kind::SqlParts
             | Kind::Stripe
             | Kind::Tasks
+            | Kind::Transaction
             | Kind::Translate => stop(format!("uses `{}` as a value", term.code)),
             Kind::Access => Ok(format!("access_value(&{})", term.code)),
-            Kind::SchemaError => Ok(schemas::error_value(term).code),
+            Kind::Error | Kind::Failure | Kind::SchemaError => self.error_part(term),
             _ => Ok(term.code.clone()),
         }
     }
 
     pub fn by_reference(&mut self, term: &Term) -> Result<String> {
         match term.kind {
-            Kind::Date => self.by_reference(&texts::date_value(term)),
+            Kind::Collections => self.reference(term),
+            Kind::Date | Kind::MaybeDate(_) => self.by_reference(&texts::date_value(term)),
             Kind::Dated if term.code.ends_with(')') || self.is_checked(term) => {
                 self.reference(term)
             }
-            Kind::SchemaError => self.by_reference(&schemas::error_value(term)),
+            Kind::Error | Kind::Failure | Kind::SchemaError => self.error_part(term),
             Kind::Constant => Ok(match &term.constant {
                 Value::Null => "Value::Null".into(),
                 value => constant_code(value),
@@ -1060,8 +1138,8 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn json(&mut self, term: &Term, can_move: bool) -> Result<String> {
         let code = match term.kind {
-            Kind::Date => texts::date_value(term).code,
-            Kind::SchemaError => schemas::error_value(term).code,
+            Kind::Date | Kind::MaybeDate(_) => self.reference(&texts::date_value(term))?,
+            Kind::Error | Kind::Failure | Kind::SchemaError => self.error_part(term)?,
             Kind::Constant => constant_json(&term.constant),
             Kind::Bool | Kind::Integer | Kind::Number | Kind::Text => term.code.clone(),
             Kind::Documents | Kind::Fields(_) => self.reference(term)?,
@@ -1086,8 +1164,14 @@ impl<'a> Translator<'_, 'a> {
         let is_lent = self.is_lent(&term.code) || is_state(&term.code);
         let can_move = can_move && !(term.is_place && is_lent);
         Ok(match term.kind {
-            Kind::Date => self.json_option(&texts::date_value(term), can_move)?,
-            Kind::SchemaError => schemas::error_value(term).code,
+            Kind::Collections => format!("{}.cloned()", self.reference(term)?),
+            Kind::Date | Kind::MaybeDate(_) => {
+                self.json_option(&texts::date_value(term), can_move)?
+            }
+            Kind::Error | Kind::Failure | Kind::SchemaError if self.sink == Some(Sink::Log) => {
+                format!("Some(Value::from({}))", self.error_part(term)?)
+            }
+            Kind::Error | Kind::Failure | Kind::SchemaError => self.error_part(term)?,
             Kind::Link => return stop("keeps an address as a value"),
             Kind::Constant => format!("Some({})", constant_value(&term.constant)),
             Kind::Undefined if !term.is_nothing() => {
