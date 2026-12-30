@@ -31,6 +31,7 @@ use crate::{
 
 const DEPENDS: &str = "depends on environment variables";
 const KEPT: &str = "depends on environment variables and has the value from the port";
+const SAME: &str = "may depend on environment variables and has the value from the port";
 const DECIDED: &str = "was decided by an environment variable while porting";
 const STARTS: &str = "runs when the app starts, which is not ported";
 const MAX_DEPTH: usize = 10;
@@ -47,7 +48,7 @@ pub(super) enum Given {
     Code(String),
     Optional(String),
     Choice(SiteId),
-    Kept,
+    Kept(&'static str),
     Unclear,
 }
 
@@ -186,17 +187,11 @@ impl<'e, 'a> Emitter<'e, 'a> {
             return Given::Unused;
         }
         let Some((file, _, expression)) = self.property(parent, name) else {
-            return match self.is_leaked(value) {
-                true => Given::Unclear,
-                false => Given::Unused,
-            };
+            return self.traced(kind, value, None);
         };
         let (own_file, own) = self.followed(file, expression);
         if !self.project.reads_environment(own_file, own.span()) {
-            return match literal(own).is_none() && self.is_leaked(value) {
-                true => Given::Unclear,
-                false => Given::Unused,
-            };
+            return self.traced(kind, value, Some((own_file, own)));
         }
         if matches!(kind, Kind::Path)
             && let Some(text) = value.as_str()
@@ -252,7 +247,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         self.settle(own_file, own.span());
         match value.is_null() || self.is_held(value) {
             true => Given::Unclear,
-            false => Given::Kept,
+            false => Given::Kept(KEPT),
         }
     }
 
@@ -439,21 +434,77 @@ impl<'e, 'a> Emitter<'e, 'a> {
         });
     }
 
-    fn is_leaked(&self, value: &Value) -> bool {
-        let mut data = self.graph.json(value);
-        let is_text = data.is_string() || data.is_array();
-        if !is_text {
-            return false;
+    pub(super) fn check_parts(
+        &mut self,
+        scope: &Scope,
+        parent: &'e Value,
+        what: &str,
+        names: &[&str],
+    ) -> bool {
+        for name in names {
+            let Some(value) = self.graph.get(parent, name) else {
+                continue;
+            };
+            let own = self.property(parent, name);
+            let own = own.map(|(file, _, own)| self.followed(file, own));
+            let given = match own {
+                Some((file, own)) if self.project.reads_environment(file, own.span()) => {
+                    self.reason = None;
+                    match self.is_held(value) {
+                        true => Given::Unclear,
+                        false => Given::Kept(KEPT),
+                    }
+                }
+                _ => self.traced(&Kind::Json, value, own),
+            };
+            match given {
+                Given::Unclear => {
+                    self.leave_unclear(scope, parent, what, name);
+                    return false;
+                }
+                Given::Kept(reason) => self.leave_kept(scope, parent, name, name, reason),
+                _ => {}
+            }
         }
+        true
+    }
+
+    fn traced(
+        &mut self,
+        kind: &Kind,
+        value: &Value,
+        own: Option<(FileId, &'a Expression<'a>)>,
+    ) -> Given {
+        if own.is_some_and(|(_, own)| literal(own).is_some()) {
+            return Given::Unused;
+        }
+        let mut data = match self.graph.array(value) {
+            Some(items) if has_checked_parts(kind) => {
+                let texts = items.iter().filter(|item| item.is_string());
+                texts.cloned().collect()
+            }
+            None if !value.is_string() && !is_data(kind) => return Given::Unused,
+            _ => self.graph.json(value),
+        };
         self.relative_paths(&mut data);
-        let data = data.to_string();
-        let mut known = self.graph.environment.iter();
-        known.any(|(name, own)| {
-            own.len() > 5
-                && self.variables.contains_key(name)
-                && name != closure::NODE_ENV
-                && data.contains(own.as_str())
-        })
+        let is_known = |name: &str| {
+            let variables = &self.graph.variables;
+            name != closure::NODE_ENV
+                && (self.variables.contains_key(name) || variables.contains(name))
+        };
+        let is_constant =
+            |(file, own): (FileId, &Expression<'a>)| self.project.is_constant(file, own.span());
+        let Some(trace) = self.graph.trace(&data, &is_known) else {
+            return Given::Unused;
+        };
+        if trace.is_written && own.is_some_and(is_constant) {
+            return Given::Unused;
+        }
+        self.reason = Some(format!("contains the value of `{}`", trace.variable));
+        match trace.is_written {
+            true => Given::Kept(SAME),
+            false => Given::Unclear,
+        }
     }
 
     fn is_held(&self, value: &Value) -> bool {
@@ -703,8 +754,15 @@ impl<'e, 'a> Emitter<'e, 'a> {
         }
     }
 
-    pub(super) fn leave_kept(&mut self, scope: &Scope, parent: &'e Value, path: &str, name: &str) {
-        self.leave(scope, parent, path, name, KEPT);
+    pub(super) fn leave_kept(
+        &mut self,
+        scope: &Scope,
+        parent: &'e Value,
+        path: &str,
+        name: &str,
+        reason: &'static str,
+    ) {
+        self.leave(scope, parent, path, name, reason);
         if let Some(left) = self.left.last_mut() {
             left.detail = self.reason.take();
         }
@@ -779,7 +837,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 continue;
             }
             let Some(test) = test else {
-                self.leave_kept(scope, parent, path, "");
+                self.leave_kept(scope, parent, path, "", KEPT);
                 out.push_str(&own);
                 continue;
             };
@@ -960,6 +1018,35 @@ fn expressions<'a>(array: &'a ArrayExpression<'a>) -> Option<Vec<&'a Expression<
 
 pub(super) fn token(at: usize) -> String {
     format!("environment variable {at}")
+}
+
+fn is_data(kind: &Kind) -> bool {
+    matches!(
+        kind,
+        Kind::Custom
+            | Kind::DefaultValue
+            | Kind::Document
+            | Kind::Json
+            | Kind::Label
+            | Kind::Labels
+            | Kind::Select
+            | Kind::Where
+    )
+}
+
+fn has_checked_parts(kind: &Kind) -> bool {
+    match kind {
+        Kind::Each(kind) | Kind::List(kind) | Kind::Maybe(kind) | Kind::Toggle(kind) => {
+            has_checked_parts(kind)
+        }
+        Kind::Block
+        | Kind::Collection
+        | Kind::Field
+        | Kind::Global
+        | Kind::Shape(_)
+        | Kind::Struct(_) => true,
+        _ => false,
+    }
 }
 
 fn is_plain(value: &Value) -> bool {

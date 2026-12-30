@@ -88,6 +88,8 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), Vec<Str
         references: Vec::new(),
         root: Default::default(),
         schemas: Vec::new(),
+        variables: Default::default(),
+        written: Vec::new(),
     };
     literals::add(&mut graph, &project);
     let rule = functions

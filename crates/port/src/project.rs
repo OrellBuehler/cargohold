@@ -1,6 +1,6 @@
 use std::{
     cell::{Cell, RefCell},
-    collections::{BTreeMap, HashMap, HashSet, VecDeque},
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque},
     fs,
     path::{Path, PathBuf},
 };
@@ -622,6 +622,39 @@ impl<'a> Project<'a> {
             })
     }
 
+    pub fn is_constant(&self, file: FileId, span: Span) -> bool {
+        let scoping = self.files[file].semantic.scoping();
+        let mut used = self.free_variables_in(file, span, None).into_iter();
+        used.all(|symbol| scoping.symbol_scope_id(symbol) == scoping.root_scope_id())
+            && self.is_written(file, span)
+    }
+
+    pub fn texts(&self) -> BTreeSet<String> {
+        let mut found = BTreeSet::new();
+        for file in &self.files {
+            for node in file.semantic.nodes().iter() {
+                let text = match node.kind() {
+                    AstKind::JSXText(text) => Some(text.value.as_str()),
+                    AstKind::StringLiteral(text) => text.value.as_str(),
+                    AstKind::TemplateElement(text) => {
+                        text.value.cooked.as_ref().and_then(|text| text.as_str())
+                    }
+                    _ => None,
+                };
+                found.extend(text.map(str::to_string));
+            }
+            for specifier in file.specifiers() {
+                if specifier.ends_with(".json") {
+                    let places = self.aliases.places(&file.path, specifier);
+                    let text = places.iter().find_map(|path| fs::read(path).ok());
+                    let data = text.and_then(|text| serde_json::from_slice(&text).ok());
+                    json::add_texts(&data.unwrap_or_default(), &mut found);
+                }
+            }
+        }
+        found
+    }
+
     pub fn decisions(&self, file: FileId, span: Span) -> Vec<SiteId> {
         let mut found = Vec::new();
         self.reaches(file, span, &mut HashSet::new(), &mut |id, span| {
@@ -1206,13 +1239,20 @@ impl Aliases {
     }
 
     fn resolve(&self, from: &Path, specifier: &str) -> Option<PathBuf> {
-        if specifier.starts_with('.') {
-            return find_file(&from.parent()?.join(specifier));
-        }
         if specifier == "payload" || specifier.starts_with("@payloadcms/") {
             return None;
         }
-        self.paths.iter().find_map(|(alias, target)| {
+        self.places(from, specifier)
+            .iter()
+            .find_map(|path| find_file(path))
+    }
+
+    fn places(&self, from: &Path, specifier: &str) -> Vec<PathBuf> {
+        if specifier.starts_with('.') {
+            let folder = from.parent().unwrap_or(from);
+            return vec![folder.join(specifier)];
+        }
+        let places = self.paths.iter().filter_map(|(alias, target)| {
             let path = match alias.split_once('*') {
                 Some((before, after)) => {
                     target.replacen('*', specifier.strip_prefix(before)?.strip_suffix(after)?, 1)
@@ -1220,8 +1260,9 @@ impl Aliases {
                 None if alias == specifier => target.clone(),
                 None => return None,
             };
-            find_file(&self.base.join(path))
-        })
+            Some(self.base.join(path))
+        });
+        places.collect()
     }
 }
 

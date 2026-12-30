@@ -531,8 +531,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
                     }
                 });
             }
-            Given::Kept => {
-                self.leave_kept(scope, parent, path, prop.key);
+            Given::Kept(reason) => {
+                self.leave_kept(scope, parent, path, prop.key, reason);
                 self.set(scope, prop, item, parent, path, out);
             }
             Given::Unclear => self.leave_unclear(scope, parent, path, prop.key),
@@ -1133,7 +1133,9 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 self.leave_unclear(scope, parent, &join(path, name), name);
                 return None;
             }
-            Given::Kept => self.leave_kept(scope, parent, &join(path, name), name),
+            Given::Kept(reason) => {
+                self.leave_kept(scope, parent, &join(path, name), name, reason);
+            }
             Given::Choice(_) | Given::Unused => {}
         }
         match kind {
@@ -1179,13 +1181,13 @@ impl<'e, 'a> Emitter<'e, 'a> {
             }
             let text = match self.environment(&prop.kind, value, prop.key, item) {
                 Given::Unused if item.is_null() && !takes_null(&prop.kind) => continue,
-                Given::Unused | Given::Kept if !self.fits(&prop.kind, item) => {
+                Given::Unused | Given::Kept(_) if !self.fits(&prop.kind, item) => {
                     self.leave(scope, value, &own, name, "has an unknown form");
                     continue;
                 }
                 Given::Unused => self.exact(scope, &prop.kind, item, prop.setter, &own),
-                Given::Kept => {
-                    self.leave_kept(scope, value, &own, name);
+                Given::Kept(reason) => {
+                    self.leave_kept(scope, value, &own, name, reason);
                     self.exact(scope, &prop.kind, item, prop.setter, &own)
                 }
                 Given::Code(code) => Some(code),
@@ -1304,6 +1306,16 @@ impl<'e, 'a> Emitter<'e, 'a> {
             },
             _ => None,
         };
+        let parts: &[&str] = match (kind, name) {
+            ("collapsible", _) | ("tab", None) => &["label"],
+            ("select" | "radio", _) => &["name", "options"],
+            ("relationship" | "upload", _) => &["name", "relationTo"],
+            ("join", _) => &["name", "collection", "on"],
+            _ => &["name"],
+        };
+        if !self.check_parts(scope, value, "field", parts) {
+            return None;
+        }
         let options = |this: &mut Self| {
             let options = this.graph.get(value, "options");
             options.map_or_else(|| "[]".into(), |options| this.options(&inner, options))

@@ -1,4 +1,5 @@
 use std::{
+    cmp::Reverse,
     collections::{BTreeMap, BTreeSet, HashMap},
     fs,
     path::{Path, PathBuf},
@@ -41,6 +42,16 @@ pub struct Graph {
     pub references: Vec<Value>,
     #[serde(skip)]
     pub root: PathBuf,
+    #[serde(default)]
+    pub variables: BTreeSet<String>,
+    #[serde(skip)]
+    pub written: Vec<Vec<String>>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Trace<'g> {
+    pub is_written: bool,
+    pub variable: &'g str,
 }
 
 #[derive(Debug, Deserialize)]
@@ -149,14 +160,63 @@ impl Graph {
             Value::String(text) => {
                 let inner = Path::new(text).strip_prefix(&self.root).ok();
                 let inner = inner.map_or(text.as_str().into(), Path::to_string_lossy);
-                self.environment.iter().any(|(_, own)| {
+                self.environment.iter().enumerate().any(|(at, (_, own))| {
                     let is_inside = Path::new(own).starts_with(&self.root) && **own != *self.root;
-                    own.len() > MAX_COMMON
-                        && (inner.contains(own) || is_inside && text.contains(own))
+                    let text = if is_inside { text } else { &*inner };
+                    own.len() > MAX_COMMON && self.keeps(at, text)
                 })
             }
             _ => false,
         }
+    }
+
+    pub fn trace(&self, value: &Value, is_known: &impl Fn(&str) -> bool) -> Option<Trace<'_>> {
+        let own = |text: &str| {
+            let variables = self.environment.iter().enumerate();
+            let known = variables.filter(|(at, (name, own))| {
+                own.len() > MAX_COMMON && is_known(name) && self.keeps(*at, text)
+            });
+            let traces = known.map(|(at, (name, own))| Trace {
+                is_written: self.written[at].contains(own),
+                variable: name,
+            });
+            traces.min()
+        };
+        match value {
+            Value::Array(items) => {
+                let traces = items.iter().filter_map(|item| self.trace(item, is_known));
+                traces.min()
+            }
+            Value::Object(object) => {
+                let keys = object.keys().filter_map(|key| own(key));
+                let values = object
+                    .values()
+                    .filter_map(|item| self.trace(item, is_known));
+                keys.chain(values).min()
+            }
+            Value::String(text) => own(text),
+            _ => None,
+        }
+    }
+
+    fn keeps(&self, at: usize, text: &str) -> bool {
+        let (_, own) = &self.environment[at];
+        let longer = self.written[at].iter().filter(|text| *text != own);
+        text.contains(own)
+            && longer
+                .fold(text.to_string(), |text, longer| text.replace(longer, "\0"))
+                .contains(own)
+    }
+
+    pub fn find_written(&mut self, texts: &BTreeSet<String>) {
+        let written = self.environment.iter().map(|(_, own)| {
+            let is_common = own.len() <= MAX_COMMON;
+            let holding = texts.iter().filter(|text| !is_common && text.contains(own));
+            let mut holding: Vec<String> = holding.cloned().collect();
+            holding.sort_by_key(|text| Reverse(text.len()));
+            holding
+        });
+        self.written = written.collect();
     }
 
     pub fn read(
@@ -331,5 +391,45 @@ impl Graph {
                 NodeKind::Other { text, .. } => text.clone().into(),
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn texts_of_the_app_do_not_count_as_values_of_variables() {
+        let known = json!({
+            "configs": [],
+            "environment": [["SHOP_NAME", "Corner shop"], ["TOKEN", "token-1234"], ["USER", "shop"]],
+            "nodes": [],
+            "used": 0,
+        });
+        let mut graph: Graph = serde_json::from_value(known).unwrap();
+        let texts = ["Corner shop", "Seen by the Corner shop.", "shop"];
+        graph.find_written(&texts.map(str::to_string).into());
+        let trace = |value: Value| {
+            let found = graph.trace(&value, &|_| true);
+            found.map(|trace| (trace.variable, trace.is_written))
+        };
+        let same = Some(("SHOP_NAME", true));
+        let secret = Some(("TOKEN", false));
+        assert_eq!(trace(json!("Seen by the Corner shop.")), None);
+        assert_eq!(
+            trace(json!(["the shop", "Seen by the Corner shop. Not here."])),
+            None
+        );
+        assert_eq!(trace(json!("News of the Corner shop")), same);
+        assert_eq!(trace(json!("Corner shop: Seen by the Corner shop.")), same);
+        assert_eq!(
+            trace(json!({ "key": ["Corner shop", "is token-1234"] })),
+            secret
+        );
+        assert_eq!(trace(json!({ "token-1234": 1 })), secret);
+        assert!(!graph.holds_environment(&json!(["Seen by the Corner shop."])));
+        assert!(graph.holds_environment(&json!("Corner shop")));
     }
 }

@@ -1,6 +1,9 @@
 import type { CollectionConfig } from 'payload'
 import { isProduction, serverURL } from './environment'
 
+const SHOP = 'Corner shop'
+const described = (description: string) => ({ description })
+
 export const Users: CollectionConfig = {
   slug: 'users',
   auth: {
@@ -20,6 +23,7 @@ export const Users: CollectionConfig = {
 export const Posts: CollectionConfig = {
   slug: 'posts',
   admin: {
+    description: `News of the ${SHOP}`,
     useAsTitle: 'title',
     ...(process.env.PREVIEW_SECRET
       ? { preview: ({ slug }) => `${serverURL}/preview/${slug}` }
@@ -27,7 +31,16 @@ export const Posts: CollectionConfig = {
   },
   fields: [
     { name: 'title', type: 'text', defaultValue: process.env.DEFAULT_TITLE },
-    { name: 'slug', type: 'text' },
+    { name: 'slug', type: 'text', admin: described('Part of the address of the Corner shop.') },
+    {
+      name: 'place',
+      type: 'select',
+      admin: { description: 'Where the Corner shop shows it.' },
+      options: [
+        { label: 'Page of the Corner shop', value: 'page' },
+        { label: 'Letter', value: 'letter' },
+      ],
+    },
     ...(process.env.WITH_PRICES ? [{ name: 'price', type: 'number' } as const] : []),
   ],
   versions: process.env.DRAFTS === 'off' ? false : { drafts: { autosave: isProduction } },

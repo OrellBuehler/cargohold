@@ -356,7 +356,7 @@ collections: [Users, ...(process.env.WITH_NOTES ? [Notes] : [])],
 .when(env::var("WITH_NOTES").ok().is_truthy(), |config| config.collection(notes::notes()))
 ```
 
-The tool reads both sides of a choice such as `test ? a : b` or `...(test && { … })` in a config, so it writes the same Rust whatever is set on the machine that runs it. No value of a variable ends up in the code. A setting that it cannot convert keeps the value from the port when that holds nothing of the environment, and is left out otherwise. The report lists both, every `if` or `switch` that a variable decided while the config was read, and the variables that the app reads but the Rust code does not.
+The tool reads both sides of a choice such as `test ? a : b` or `...(test && { … })` in a config, so it writes the same Rust whatever is set on the machine that runs it. No value of a variable ends up in the code. A setting that it cannot convert keeps the value from the port when that holds nothing of the environment, and is left out otherwise. A text that stands in the app's own files is no such value, even when a variable holds a word of it, such as the name of the shop. When a setting gets exactly that word in a way that the tool cannot follow, it keeps it, and the report says that it may depend on the variable. The report lists both, every `if` or `switch` that a variable decided while the config was read, and the variables that the app reads but the Rust code does not.
 
 An app that stops when a variable is missing still does, whether a helper throws or a check at the top of a file ends the process:
 

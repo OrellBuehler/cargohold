@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use oxc::ast::ast::{
     ArrayExpressionElement, Expression, ObjectPropertyKind, PropertyKey, UnaryOperator,
 };
@@ -39,6 +41,17 @@ pub fn literal(expression: &Expression<'_>) -> Option<Value> {
         }
         _ => return None,
     })
+}
+
+pub fn add_texts(value: &Value, found: &mut BTreeSet<String>) {
+    match value {
+        Value::Array(items) => items.iter().for_each(|item| add_texts(item, found)),
+        Value::Object(object) => object.values().for_each(|item| add_texts(item, found)),
+        Value::String(text) => {
+            found.insert(text.clone());
+        }
+        _ => {}
+    }
 }
 
 pub fn key(key: &PropertyKey<'_>) -> Option<String> {
