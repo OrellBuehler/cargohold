@@ -423,8 +423,9 @@ fn a_transaction_that_ended_early_is_an_error() {
 
     let work = async |req: Req| {
         let id = req.transaction.clone().unwrap();
-        assert!(!id.is_lost());
+        assert!(id.is_open() && !id.is_lost());
         req.cms.rollback_transaction(&id).await?;
+        assert!(!id.is_open());
         assert!(id.is_lost());
         Ok(id)
     };
@@ -435,7 +436,7 @@ fn a_transaction_that_ended_early_is_an_error() {
     let work = async |req: Req| {
         let id = req.transaction.clone().unwrap();
         req.cms.commit_transaction(&id).await?;
-        assert!(!id.is_lost());
+        assert!(!id.is_open() && !id.is_lost());
         Ok(id)
     };
     let id = run(req.transaction(work)).unwrap();
