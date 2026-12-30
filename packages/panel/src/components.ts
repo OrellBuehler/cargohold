@@ -34,6 +34,8 @@ export const getComponent = (name: string): Component | undefined => {
   return appComponents.get(name) ?? (modules.get(path)?.[exportName] as Component | undefined)
 }
 
+export const hasComponent = (name: string) => name in appLoaders || getComponent(name) !== undefined
+
 export const loadComponents = async (names: Iterable<string>) => {
   await Promise.all(
     [...names].map(async (name) => {

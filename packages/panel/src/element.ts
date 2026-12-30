@@ -1,10 +1,17 @@
 import { createElement, Fragment } from 'react'
 
-import { getComponent, loadComponents } from './components.ts'
+import { getComponent, hasComponent, loadComponents } from './components.ts'
 
-type Rendered = { $component: string; key?: null | string; props?: Record<string, unknown> }
+type Rendered = {
+  $component: string
+  fallback?: unknown
+  key?: null | string
+  props?: Record<string, unknown>
+}
 
 type Reference = { $reference: string }
+
+const conditionName = '@payloadcms/ui#WatchCondition'
 
 const isRendered = (value: object): value is Rendered => '$component' in value
 
@@ -20,6 +27,10 @@ const collectNames = (value: unknown, names: Set<string>) => {
     const name = isRendered(value) ? value.$component : isReference(value) ? value.$reference : ''
     if (name.includes('#')) {
       names.add(name)
+    }
+    if (isRendered(value) && hasComponent(name)) {
+      collectNames(value.props, names)
+      return
     }
   }
   for (const item of Object.values(value)) {
@@ -51,12 +62,15 @@ const build = (value: unknown): unknown => {
   if (!isRendered(value)) {
     return buildAll(value)
   }
-  const { $component: name, key, props = {} } = value
+  const { $component: name, fallback, key, props = {} } = value
   const type = name === 'Fragment' ? Fragment : name.includes('#') ? find(name) : name
-  if (!type) {
-    return null
-  }
   const all = buildAll(props)
+  if (!type) {
+    return fallback === undefined ? all.children : build(fallback)
+  }
+  if (name === conditionName && all.children === undefined) {
+    return undefined
+  }
   const element = createElement(type, key === null || key === undefined ? all : { ...all, key })
   const { _store: store } = element as { _store?: { validated: number } }
   if (store) {
@@ -68,8 +82,9 @@ const build = (value: unknown): unknown => {
 const buildAll = (value: object) => {
   const result: Record<string, unknown> = {}
   for (const [key, item] of Object.entries(value)) {
-    if (key !== '__proto__') {
-      result[key.startsWith('$$') ? key.slice(1) : key] = build(item)
+    const built = build(item)
+    if (key !== '__proto__' && built !== undefined) {
+      result[key.startsWith('$$') ? key.slice(1) : key] = built
     }
   }
   return result

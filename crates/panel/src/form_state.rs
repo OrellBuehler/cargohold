@@ -993,7 +993,12 @@ impl<'a> Walk<'a> {
             }
         }
         if let Some(component) = &own.field {
-            add("Field", watch(render(component, key("Field"))));
+            let mut field = element(component, key("Field"));
+            if let Some(field) = &mut field {
+                field.fallback = custom.swap_remove("Field");
+            }
+            let field = field.map_or_else(Node::default, Node::from);
+            custom.insert("Field".into(), watch(field));
         }
         state.custom_components = custom;
     }

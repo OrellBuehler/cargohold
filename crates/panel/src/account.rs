@@ -79,9 +79,10 @@ pub(crate) async fn account(context: &Context) -> Result<Option<Node>> {
     let versions = versions?;
     let views = config.admin.components.get("views");
     let own = views.and_then(|views| views.get("account")?.get("Component"));
+    let default_view = ui("DefaultEditView").into();
     let view = match own.and_then(component::parse) {
-        Some(custom) => component::node(&custom, &Props::new()),
-        None => ui("DefaultEditView").into(),
+        Some(custom) => component::node_or(&custom, &Props::new(), default_view),
+        None => default_view,
     };
     let settings =
         panel("AccountSettings").prop("languageOptions", json!(language_options(config)));

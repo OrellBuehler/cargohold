@@ -114,9 +114,10 @@ pub(crate) async fn template(
         actions.insert(key, component::node(&action, &props));
     }
 
+    let default_nav = default_nav(req, &props, &short_props).await?.into();
     let nav = match own("Nav").and_then(component::parse) {
-        Some(nav) => component::node(&nav, &props),
-        None => default_nav(req, &props, &short_props).await?.into(),
+        Some(nav) => component::node_or(&nav, &props, default_nav),
+        None => default_nav,
     };
     let mut template = Props::new();
     if let Some(header) = own("header").and_then(component::parse) {

@@ -317,7 +317,16 @@ impl Page<'_> {
             )
         );
         if let Some(custom) = custom.filter(|_| !has_props) {
-            return Ok(Rendered::View(self.custom_view(custom, Props::new())));
+            let standard = match route.view {
+                Some(View::Account) => account::account(&self.context).await?,
+                _ => None,
+            };
+            let standard = standard.unwrap_or_else(|| ui("NotFoundClient").into());
+            return Ok(Rendered::View(self.custom_view(
+                custom,
+                Props::new(),
+                standard,
+            )));
         }
         let leaves = req.user.is_some() && custom.is_none();
         let view: Element = match route.view {
@@ -389,7 +398,7 @@ impl Page<'_> {
             _ => ui("NotFoundClient"),
         };
         Ok(Rendered::View(match custom {
-            Some(custom) => self.custom_view(custom, view.props),
+            Some(custom) => self.custom_view(custom, view.props.clone(), view.into()),
             None => view.into(),
         }))
     }
@@ -447,7 +456,7 @@ impl Page<'_> {
         url::safe_redirect(self.search_params.get("redirect"), admin).into()
     }
 
-    fn custom_view(&self, component: &Component, mut props: Props) -> Node {
+    fn custom_view(&self, component: &Component, mut props: Props, standard: Node) -> Node {
         let route = &self.route;
         let slug = |slug: Option<&String>| json!(slug).into();
         props.extend(component::props([
@@ -469,7 +478,7 @@ impl Page<'_> {
         if let Some(logo) = logo(&self.context.req) {
             props.insert("CustomLogo".into(), logo);
         }
-        component::node(component, &props)
+        component::node_or(component, &props, standard)
     }
 
     async fn verify(&self) -> Result<Element> {

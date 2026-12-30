@@ -72,9 +72,6 @@ pub(crate) fn tabs(req: &Req, entity: &EntityConfig, permissions: &Permissions) 
         of(a).total_cmp(&of(b))
     });
     let nodes = tabs.into_iter().map(|(is_versions, path, tab)| {
-        if let Some(own) = tab.get("Component").and_then(component::parse) {
-            return component::node(&own, &component::props([("path", path.into())]));
-        }
         let href = tab.get("href").and_then(Value::as_str).unwrap_or_default();
         let label = text(tab.get("label"), req).unwrap_or_default();
         let own_pill = tab.get("Pill").and_then(component::parse);
@@ -88,12 +85,21 @@ pub(crate) fn tabs(req: &Req, entity: &EntityConfig, permissions: &Permissions) 
                 link.insert(key.into(), true.into());
             }
         }
-        match own_pill {
-            Some(pill) => link.insert("Pill".into(), component::node(&pill, &Props::new())),
-            None if is_versions => link.insert("Pill".into(), ui("VersionsPill").into()),
-            None => None,
-        };
-        Node::object(link)
+        let mut pill = Node::default();
+        if is_versions {
+            pill = ui("VersionsPill").into();
+        }
+        if let Some(own) = own_pill {
+            pill = component::node_or(&own, &Props::new(), pill);
+        }
+        if !component::is_empty(&pill) {
+            link.insert("Pill".into(), pill);
+        }
+        let link = Node::object(link);
+        match tab.get("Component").and_then(component::parse) {
+            Some(own) => component::node_or(&own, &component::props([("path", path.into())]), link),
+            None => link,
+        }
     });
     nodes.collect()
 }

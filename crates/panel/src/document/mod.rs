@@ -8,9 +8,9 @@ mod view;
 use std::sync::Arc;
 
 use cargohold_contracts::{
-    BuildFormState, Create, Document, Element, EntityConfig, Error, FallbackLocale, FindById,
-    FindGlobal, Id, Node, Permissions, PreviewUrl, RenderDocument, RenderDocumentResult,
-    RenderDocumentSlots, Req, Result, Select, Value, VisibleEntities, json,
+    BuildFormState, Create, Document, EntityConfig, Error, FallbackLocale, FindById, FindGlobal,
+    Id, Node, Permissions, PreviewUrl, RenderDocument, RenderDocumentResult, RenderDocumentSlots,
+    Req, Result, Select, Value, VisibleEntities, json,
 };
 use http::StatusCode;
 use tracing::error;
@@ -173,7 +173,7 @@ impl DocumentPage<'_> {
         let holder = holder?;
         let root_override = view::root_override(&self.entity);
         let view = match (&root_override, &allowed.document) {
-            (Some(custom), _) => View::Custom(custom.clone()),
+            (Some(custom), _) => View::Custom(custom.clone(), Box::new(View::Default)),
             (None, Some(document)) if is_permitted(&document.read) => {
                 view::view(&config, &self.entity, self.segments, document)
             }
@@ -387,13 +387,13 @@ impl DocumentPage<'_> {
         form_state: &Node,
         has_published: bool,
     ) -> Result<Option<Node>> {
-        let with_props = |element: Element| {
-            let mut element = element.prop("formState", form_state.clone());
-            element.props.extend(slots.clone());
+        let props = || {
+            let mut props = slots.clone();
             if let Some(sub_view) = self.sub_view {
-                element = element.prop("documentSubViewType", sub_view);
+                props.insert("documentSubViewType".into(), sub_view.into());
             }
-            element.prop("viewType", self.view_type)
+            props.insert("viewType".into(), self.view_type.into());
+            props
         };
         let versions = Versions {
             req: &self.req,
@@ -402,9 +402,14 @@ impl DocumentPage<'_> {
             has_published,
         };
         Ok(Some(match view {
-            View::Default => with_props(ui("DefaultEditView")).into(),
-            View::Custom(custom) => component::element(&custom, &Props::new())
-                .map_or_else(Node::default, |element| with_props(element).into()),
+            View::Default => ui("DefaultEditView").props(props()).into(),
+            View::Custom(custom, standard) => {
+                let standard = self.content(*standard, slots.clone(), form_state, has_published);
+                let standard = Box::pin(standard).await?.unwrap_or_default();
+                let mut props = props();
+                props.insert("formState".into(), form_state.clone());
+                component::node_or(&custom, &props, standard)
+            }
             View::Api => ui("APIViewClient").into(),
             View::Unauthorized => panel("UnauthorizedView").prop("withGutter", true).into(),
             View::Versions => {

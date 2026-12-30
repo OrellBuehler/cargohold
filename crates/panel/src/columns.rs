@@ -1,6 +1,6 @@
 use cargohold_contracts::{
-    ColumnPreference, Component, DisabledIn, Document, Field, FieldKind, FlattenedField, Req,
-    SanitizedCollection, Toggle, Value, json,
+    ColumnPreference, Component, DisabledIn, Document, EditorComponents, Field, FieldKind,
+    FlattenedField, Req, SanitizedCollection, Toggle, Value, json,
 };
 
 use crate::form_state::is_hidden_or_disabled;
@@ -302,10 +302,15 @@ pub(crate) fn to_select(columns: &[ColumnPreference]) -> Document {
 }
 
 pub(crate) fn cell(field: &Field) -> Option<Component> {
-    let own = field.admin.components.cell.as_ref();
-    match (&field.kind, own) {
-        (_, Some(cell)) => Some(cell.clone()).filter(|cell| *cell != Component::Disabled),
-        (FieldKind::RichText(kind), None) => Some(kind.editor.as_ref()?.components().cell.clone()),
+    match &field.admin.components.cell {
+        Some(cell) => Some(cell.clone()).filter(|cell| *cell != Component::Disabled),
+        None => editor(field).map(|editor| editor.cell),
+    }
+}
+
+pub(crate) fn editor(field: &Field) -> Option<EditorComponents> {
+    match &field.kind {
+        FieldKind::RichText(kind) => Some(kind.editor.as_ref()?.components()),
         _ => None,
     }
 }

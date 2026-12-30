@@ -5,7 +5,7 @@ use cargohold_contracts::{
 use indexmap::IndexMap;
 
 use crate::{
-    columns::{Allowed, Column, cell, columns},
+    columns::{Allowed, Column, cell, columns, editor},
     component::{self, Props},
     form_state::is_hidden_or_disabled,
     url,
@@ -156,7 +156,11 @@ pub(crate) async fn custom_cells(args: &TableArgs<'_>) -> Result<IndexMap<String
                 let is_linked = is_linked(&shown, args.columns, &column.accessor);
                 instructions(links, column, is_linked, args.docs).await?
             }
-            _ => component::node(&own, &Props::new()),
+            _ => {
+                let editor = editor(column.field).filter(|editor| editor.cell != own);
+                let standard = editor.map(|editor| component::node(&editor.cell, &Props::new()));
+                component::node_or(&own, &Props::new(), standard.unwrap_or_default())
+            }
         };
         cells.insert(column.accessor.clone(), node);
     }

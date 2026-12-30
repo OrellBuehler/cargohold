@@ -56,6 +56,8 @@ bun build.ts --components components.json --styles custom.css --out dist
 
 `components.json` maps the name that the server sends to a file and its export: `{"/components/Logo#Logo": "app/components/Logo.tsx#Logo"}`. The file is relative to `components.json`, or an import from a package such as `@acme/plugin/rsc#Banner`. Each component is loaded when a page needs it. Environment variables that start with `NEXT_PUBLIC_` are replaced by their values. `--development` leaves out the minifier and turns on React's warnings.
 
+A component that is not in `components.json` leaves its place to Payload's standard one, and the browser's console names it: `The panel has no component /components/Logo#Logo`.
+
 ### Server components
 
 Components without `'use client'` run on the server in Payload. Here they run in the browser, and anyone can read their code there, also without a login. So the build stops until the app has marked each of them as safe:

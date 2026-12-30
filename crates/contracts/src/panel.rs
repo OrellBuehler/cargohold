@@ -144,6 +144,7 @@ model! {
         key: Option<String>,
         #[serde(skip_serializing_if = "IndexMap::is_empty")]
         props: IndexMap<String, Node>,
+        fallback: Option<Node>,
     }
 }
 
