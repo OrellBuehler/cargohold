@@ -108,6 +108,7 @@ impl Comparison {
             });
             return;
         }
+        let is_page = original.contains_key("docs");
         let own = ported.keys().filter(|key| !original.contains_key(*key));
         for key in original.keys().chain(own) {
             let inner = match place {
@@ -117,6 +118,7 @@ impl Comparison {
             match (original.get(key), ported.get(key)) {
                 (Some(_), Some(_)) if is_session_key(key) => {}
                 (Some(one), Some(other)) => self.values(&inner, one, other),
+                (None, Some(other)) if key == "limit" && is_page && *other == 0 => {}
                 (one, other) => self.add(&inner, one, other),
             }
         }
@@ -294,6 +296,16 @@ mod tests {
         assert_eq!(found[0].original, "1, 2");
         assert_eq!(found[0].ported, "1, 3");
         assert_eq!(found.len(), 1);
+    }
+
+    #[test]
+    fn an_empty_page_may_leave_out_that_it_has_no_limit() {
+        let original = json!({ "docs": [], "totalDocs": 0 });
+        let page = |limit: i64| json!({ "docs": [], "totalDocs": 0, "limit": limit });
+        assert!(places(Phase::Read, original.clone(), page(0)).is_empty());
+        assert_eq!(places(Phase::Read, original, page(10)), ["limit"]);
+        let found = places(Phase::Read, json!({}), json!({ "limit": 0 }));
+        assert_eq!(found, ["limit"]);
     }
 
     #[test]

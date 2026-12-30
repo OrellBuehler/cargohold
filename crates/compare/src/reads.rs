@@ -112,16 +112,21 @@ pub fn about_documents(base: &str, docs: &[Document], versions: &[Document]) -> 
         asks.push(Ask::get(format!("{base}/versions/{version}?depth=0")));
     }
     for (path, value) in found {
+        let is_kind = path.ends_with(".blockType") || path.ends_with(".relationTo");
         let path = encode(&path);
         let value = encode(&plain(&value));
         asks.extend([
             Ask::get(format!("{base}?depth=0&where[{path}][equals]={value}")),
-            Ask::get(format!(
-                "{base}?depth=0&where[{path}][not_equals]={value}&limit=3"
-            )),
-            Ask::get(format!("{base}?depth=0&where[{path}][exists]=true&limit=3")),
             Ask::get(format!("{base}?depth=0&sort={path},id&limit=5")),
         ]);
+        if !is_kind {
+            asks.extend([
+                Ask::get(format!(
+                    "{base}?depth=0&where[{path}][not_equals]={value}&limit=3"
+                )),
+                Ask::get(format!("{base}?depth=0&where[{path}][exists]=true&limit=3")),
+            ]);
+        }
     }
     asks
 }

@@ -63,11 +63,12 @@ The work below is written. Migrations and changes to existing tables are an area
 - `exists` on a join field over a has-many relationship, and `not_equals` with `null`, look only at that relationship. Payload also counts documents that another relationship of the joined collection points to.
 - Text in a JSON or rich text field that would be too large as a number, such as `1e999`, stays text. Payload returns `null`.
 - An `id` field inside a group is not stored, as in Payload, and a condition on it is refused. Payload answers with a database error.
-- An empty page with `limit: 0` says so. Payload leaves out `limit` when it had to look into other tables.
+- An empty page with `limit: 0` says so. Payload leaves out `limit` when it had to look into other tables, for example for a read rule that asks for a field of a related document.
 - Sorting by a field inside an array, a block or a has-many relationship gives full pages. Payload gives fewer documents when several rows belong to one.
 - Versions with the same creation time, as after restoring one twice, come newest first. Payload leaves their order to the database, which usually gives the same.
 - Sorting works for fields in blocks inside arrays and in translated tabs. Payload ignores such a sort.
-- `not_equals`, `not_in` and `not_like` on `relationTo` and `blockType` negate the condition.
+- `not_equals`, `not_in` and `not_like` on `relationTo` and `blockType` negate the condition, as on MongoDB. Payload ignores the `not`: `not_equals=text` finds the documents that have a `text` block.
+- `exists` on `blockType` finds the documents that have any block in that field, as on MongoDB. Payload answers with status 400, for blocks inside blocks with a database error, or it looks at a field with the same name in another block.
 - A translated group keeps a language that has only lists in it, such as a select field with several values. Payload leaves the language out of the answer.
 - Blocks with a slug such as `block_4` come back complete. Payload returns them empty.
 - A block field set to `null` also removes the relationships inside its blocks. Payload leaves those rows behind.
