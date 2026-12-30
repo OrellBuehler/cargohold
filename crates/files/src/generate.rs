@@ -9,7 +9,7 @@ use tracing::error;
 use crate::{
     address::{check_policy, resolve},
     checks::check_with_boxes,
-    content::{Content, blocking, is_complete},
+    content::{Content, blocking, is_complete, temp_path},
     data::ExternalFile,
     edits::{
         Edits, Input, Point, Resolved, changes_crop, of_copy, set_focal_point, with_upright_size,
@@ -335,8 +335,10 @@ pub async fn generate(args: Generate<'_>) -> Result<Generated> {
     if !waits_for_check(upload, &file)? {
         file = check_type(collection, file).await?;
     }
+    let mut replaced = None;
     if upload.remove_metadata {
-        file = remove_metadata(file).await?;
+        file = remove_metadata(req, file, args.downloads).await?;
+        replaced = Some(file.clone()).filter(|file| temp_path(file).is_some());
     }
     if processed.resolved.waits_for_file {
         let content = Content::of(&file)?;
@@ -369,7 +371,6 @@ pub async fn generate(args: Generate<'_>) -> Result<Generated> {
     }
 
     let mut source = None;
-    let mut downloaded = None;
     let provider = ProviderUpload::of(req, collection, &file);
     if let Some(provider) = provider.filter(|_| !is_complete(&file)) {
         let (stages, owners) = plan.work();
@@ -381,7 +382,7 @@ pub async fn generate(args: Generate<'_>) -> Result<Generated> {
             let probed_type = file.mimetype.clone();
             file = args.downloads.get(&provider).await?.complete(file);
             file = check_type(collection, file).await?;
-            downloaded = Some(file.clone());
+            replaced = Some(file.clone());
             if file.mimetype != probed_type {
                 processed.set_file(&file);
                 plan = processed
@@ -437,7 +438,7 @@ pub async fn generate(args: Generate<'_>) -> Result<Generated> {
     } = built;
     let data = finish(incoming.clone(), details);
     let mut req = req.clone();
-    if let Some(file) = file.or(downloaded) {
+    if let Some(file) = file.or(replaced) {
         req = req.with(|parts| parts.file = Some(Arc::new(file)));
     }
     Ok(Generated {

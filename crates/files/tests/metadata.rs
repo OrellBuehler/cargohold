@@ -18,6 +18,8 @@ mod pictures;
 
 const ALL: [&str; 4] = ["red", "green", "blue", "yellow"];
 const JSON: &str = "application/json";
+const DATE: &[u8] = b"whenwhen";
+const FRAMES: &[u8] = b"the pictures and the sound of this video";
 const SECRET: &[u8] = b"47.3769 N 8.5417 E";
 
 struct Media {
@@ -54,6 +56,8 @@ impl Media {
         let sizes = SharpCollection::new().variants([ImageSize::new("icon").width(30)]);
         let sharp = sharp_transformer().collection("sized", sizes);
         config.settings.upload.transformers.push(sharp.into());
+        let temp = directory.join("temp").to_str().unwrap().to_owned();
+        config.settings.upload.temp_file_dir = Some(temp);
         let cms = start_with(config, Start::Command).await.unwrap();
         let user = document! { "email": "a@example.com", "password": "test" };
         let create = Create::new("users", user.clone()).override_access(true);
@@ -293,6 +297,157 @@ fn heic(kinds: [&[u8; 4]; 3], picture: &[u8]) -> Vec<u8> {
     [head, meta(first), part(b"mdat", &contents), id, motion].concat()
 }
 
+fn numbers(numbers: &[usize]) -> Vec<u8> {
+    let numbers = numbers.iter().map(|number| u32::try_from(*number).unwrap());
+    numbers.flat_map(u32::to_be_bytes).collect()
+}
+
+struct Movie {
+    is_clean: bool,
+}
+
+impl Movie {
+    fn text(&self, text: &[u8]) -> Vec<u8> {
+        match self.is_clean {
+            true => vec![0; text.len()],
+            false => text.to_vec(),
+        }
+    }
+
+    fn hidden(&self, kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+        part(
+            if self.is_clean { b"free" } else { kind },
+            &[&self.text(body)],
+        )
+    }
+
+    fn track(
+        &self,
+        id: usize,
+        handler: &[u8; 4],
+        tables: &[Vec<u8>],
+        others: &[Vec<u8>],
+    ) -> Vec<u8> {
+        let head = [&[0; 4], &self.text(DATE)[..], &numbers(&[id]), b"turned"].concat();
+        let kind = [&[0; 8], &handler[..], &[0; 12], &self.text(SECRET)].concat();
+        let format = part(b"avc1", &[&[1; 42], &self.text(&[2; 32]), &[3; 9]]);
+        let formats = part(b"stsd", &[&numbers(&[0, 1]), &format]);
+        let samples = part(b"stbl", &[&formats, &tables.concat()]);
+        let media = [
+            part(b"mdhd", &[&[0; 4], &self.text(DATE), b"time"]),
+            part(b"hdlr", &[&kind]),
+            part(b"minf", &[&samples]),
+        ];
+        let media = part(b"mdia", &[&media.concat()]);
+        [part(b"tkhd", &[&head]), media, others.concat()].concat()
+    }
+
+    fn file(&self) -> Vec<u8> {
+        let head = [
+            part(b"ftyp", &[b"mp42\0\0\0\0isommp42"]),
+            self.hidden(b"uuid", &[&[7; 16], SECRET].concat()),
+        ]
+        .concat();
+        let length = SECRET.len();
+        let first = head.len() + 8 + FRAMES.len();
+        let contents = [
+            FRAMES,
+            &self.text(SECRET),
+            FRAMES,
+            &self.text(&[SECRET, SECRET].concat()),
+            FRAMES,
+            &self.text(SECRET),
+        ];
+        let second = first + length + FRAMES.len();
+        let third = second + 2 * length + FRAMES.len();
+        let kept = [
+            part(
+                b"tref",
+                &[
+                    &part(b"tmcd", &[&numbers(&[1])]),
+                    &self.hidden(b"cdsc", &numbers(&[9, 3])),
+                ],
+            ),
+            part(
+                b"uuid",
+                &[
+                    b"\xff\xcc\x82\x63\xf8\x55\x4a\x93\x88\x14\x58\x7a\x02\x52\x1f\xdd",
+                    b"360",
+                ],
+            ),
+            self.hidden(b"uuid", SECRET),
+            self.hidden(b"udta", SECRET),
+        ];
+        let places = [
+            part(b"stsz", &[&numbers(&[0, 0, 3, length, 9, length - 9])]),
+            part(b"stsc", &[&numbers(&[0, 2, 1, 1, 1, 2, 2, 1])]),
+            part(b"co64", &[&numbers(&[0, 2, 0, first, 0, second])]),
+        ];
+        let same_size = [
+            part(b"stsz", &[&numbers(&[0, length, 2])]),
+            part(b"stsc", &[&numbers(&[0, 1, 1, 1, 1])]),
+            part(b"stco", &[&numbers(&[0, 2, second + length, third])]),
+        ];
+        let movie = [
+            part(b"mvhd", &[&[0; 4], &self.text(DATE), b"rate"]),
+            part(b"trak", &[&self.track(1, b"vide", &[], &kept)]),
+            self.hidden(b"trak", &self.track(3, b"meta", &places, &[])),
+            self.hidden(b"trak", &self.track(4, b"text", &same_size, &[])),
+            self.hidden(b"meta", SECRET),
+            self.hidden(b"udta", &part(b"\xa9xyz", &[SECRET])),
+        ];
+        [
+            head,
+            part(b"mdat", &contents),
+            part(b"moov", &[&movie.concat()]),
+            self.hidden(b"skip", SECRET),
+        ]
+        .concat()
+    }
+}
+
+fn element(id: &[u8], body: &[u8]) -> Vec<u8> {
+    [id, &[0x40, body.len() as u8], body].concat()
+}
+
+fn webm(is_clean: bool, track: u8) -> Vec<u8> {
+    let movie = Movie { is_clean };
+    let hidden = |id: &[u8], body: &[u8]| match is_clean {
+        true => {
+            let length = (id.len() + 2 + body.len() - 9) as u8;
+            [
+                &[0xec, 1, 0, 0, 0, 0, 0, 0, length][..],
+                &vec![0; length.into()],
+            ]
+            .concat()
+        }
+        false => element(id, body),
+    };
+    let info = [
+        element(b"\x2a\xd7\xb1", b"scale"),
+        element(b"\x7b\xa9", &movie.text(SECRET)),
+        element(b"\x44\x61", &movie.text(DATE)),
+        element(b"\x57\x41", &movie.text(b"camera")),
+    ];
+    let track = [
+        element(b"\x83", &[track]),
+        element(b"\x53\x6e", &movie.text(SECRET)),
+        element(b"\x86", b"V_VP9"),
+    ];
+    [
+        element(b"\x1a\x45\xdf\xa3", b"\x42\x82\x84webm"),
+        b"\x18\x53\x80\x67\x01\xff\xff\xff\xff\xff\xff\xff".to_vec(),
+        element(b"\x15\x49\xa9\x66", &info.concat()),
+        element(b"\x16\x54\xae\x6b", &element(b"\xae", &track.concat())),
+        hidden(b"\x12\x54\xc3\x67", SECRET),
+        b"\x1f\x43\xb6\x75\xff".to_vec(),
+        element(b"\xa3", FRAMES),
+        hidden(b"\x19\x41\xa4\x69", SECRET),
+        hidden(b"\xec", SECRET),
+    ]
+    .concat()
+}
+
 #[tokio::test]
 async fn photos_are_stored_without_metadata() {
     let media = Media::new("formats").await;
@@ -487,5 +642,74 @@ async fn a_photo_without_metadata_stays_the_same() {
         let name = format!("a.{extension}");
         let doc = media.create("clean", file(&name, mime_type, photo.clone()));
         assert!(media.read("clean", &doc.await.unwrap()) == photo, "{name}");
+    }
+}
+
+#[tokio::test]
+async fn videos_are_stored_without_metadata() {
+    let media = Media::new("videos").await;
+    let video = Movie { is_clean: false }.file();
+    let clean = Movie { is_clean: true }.file();
+    for (name, mime_type, video, clean) in [
+        ("a.mp4", "video/mp4", video, clean),
+        ("a.webm", "video/webm", webm(false, 1), webm(true, 1)),
+    ] {
+        assert!(is_secret_in(&video));
+        assert!(!is_secret_in(&clean));
+        let doc = media.create("clean", file(name, mime_type, video.clone()));
+        assert!(media.read("clean", &doc.await.unwrap()) == clean, "{name}");
+        let doc = media.create("clean", file(name, mime_type, clean.clone()));
+        assert!(media.read("clean", &doc.await.unwrap()) == clean, "{name}");
+
+        let path = media.directory.join(name);
+        fs::write(&path, &video).unwrap();
+        let mut on_disk = file(name, mime_type, Bytes::new());
+        on_disk.size = video.len() as u64;
+        on_disk.temp_file_path = Some(path.clone());
+        let doc = media.create("clean", on_disk).await.unwrap();
+        assert!(media.read("clean", &doc) == clean, "{name}");
+        assert!(fs::read(path).unwrap() == video, "{name}");
+        assert_eq!(
+            fs::read_dir(media.directory.join("temp")).unwrap().count(),
+            0
+        );
+    }
+}
+
+#[tokio::test]
+async fn videos_that_cannot_be_cleaned_are_refused() {
+    let media = Media::new("refused").await;
+    let video = Movie { is_clean: false }.file();
+    let clean = Movie { is_clean: true }.file();
+    let fragment = part(b"moof", &[b"fragment"]);
+    let list = part(b"moov", &[&part(b"gps ", &[SECRET])]);
+    let doc = media.create(
+        "clean",
+        file("a.mp4", "video/mp4", [&clean[..], &fragment].concat()),
+    );
+    doc.await.unwrap();
+    for (name, mime_type, data) in [
+        (
+            "fragments.mp4",
+            "video/mp4",
+            [&video[..], &fragment].concat(),
+        ),
+        ("dashcam.mp4", "video/mp4", [&clean[..], &list].concat()),
+        ("subtitles.webm", "video/webm", webm(false, 17)),
+        (
+            "a.avi",
+            "video/x-msvideo",
+            b"RIFF\x04\0\0\0AVI LIST".to_vec(),
+        ),
+        ("a.mpg", "video/mpeg", b"\0\0\x01\xba\x44\0".to_vec()),
+    ] {
+        let refused = media.create("clean", file(name, mime_type, data)).await;
+        let error = refused.expect_err(name);
+        assert_eq!(error.status, StatusCode::BAD_REQUEST, "{name}");
+        assert_eq!(
+            message(&error),
+            "The metadata of this video cannot be removed.",
+            "{name}"
+        );
     }
 }

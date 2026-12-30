@@ -3,7 +3,7 @@ use std::{
     path::PathBuf,
     pin::Pin,
     sync::{
-        Arc,
+        Arc, Mutex, PoisonError,
         atomic::{AtomicU8, Ordering},
     },
     task::{Context, Poll, ready},
@@ -49,6 +49,10 @@ fn wrong_size() -> Error {
 pub struct TempFile(PathBuf);
 
 impl TempFile {
+    pub fn new(path: PathBuf) -> Self {
+        Self(path)
+    }
+
     pub fn keep(mut self) -> PathBuf {
         mem::take(&mut self.0)
     }
@@ -86,11 +90,20 @@ impl Downloaded {
 }
 
 #[derive(Default)]
-pub struct Downloads(OnceCell<Downloaded>);
+pub struct Downloads {
+    cleaned: Mutex<Vec<TempFile>>,
+    downloaded: OnceCell<Downloaded>,
+}
 
 impl Downloads {
     pub async fn get(&self, upload: &ProviderUpload) -> Result<&Downloaded> {
-        self.0.get_or_try_init(|| upload.download()).await
+        let download = || upload.download();
+        self.downloaded.get_or_try_init(download).await
+    }
+
+    pub fn keep(&self, file: TempFile) {
+        let mut cleaned = self.cleaned.lock().unwrap_or_else(PoisonError::into_inner);
+        cleaned.push(file);
     }
 }
 
