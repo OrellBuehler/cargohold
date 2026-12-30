@@ -26,6 +26,7 @@ What a delete does differently from Payload:
 What a duplicate does differently from Payload:
 
 - With `selectedLocales`, a named tab that is localized keeps its values. Payload loses them.
+- `selectedLocales=en,de` in an address names two languages. Payload understands only a list there, such as `selectedLocales[0]=en`, and loses every translated value otherwise.
 - The copy is made in the language of the request. If the document has a virtual field that reads a related document, Payload goes on in all languages halfway through, and loses the new value of a translated field.
 
 What storing does differently from Payload:
