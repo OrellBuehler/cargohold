@@ -3,7 +3,7 @@ use std::fs;
 use oxc::allocator::Allocator;
 use serde_json::{Value, json};
 
-use super::{blockers, replaced, translate};
+use super::{blockers, copies::KEPT, replaced, translate};
 use crate::{
     graph::{Graph, Node, NodeKind},
     literals,
@@ -445,7 +445,7 @@ fn a_value_that_two_places_share_is_not_changed_in_one() {
                 return data
             }"
         ),
-        "changes a value that is also kept elsewhere"
+        KEPT
     );
     assert_eq!(
         reason(
@@ -474,7 +474,7 @@ fn a_value_that_two_places_share_is_not_changed_in_one() {
                 return { ...data, roots }
             }"
         ),
-        "changes a value that is also kept elsewhere"
+        KEPT
     );
     assert_eq!(
         reason(
@@ -2238,7 +2238,7 @@ fn an_entry_that_is_kept_in_a_map_is_changed_there() {
                 entries.set(data.name, names)"
             )
         ),
-        "changes a value that is also kept elsewhere"
+        KEPT
     );
 }
 
@@ -2549,10 +2549,7 @@ fn a_list_inside_of_a_copied_object_is_still_shared() {
             }}"
         )
     };
-    assert_eq!(
-        reason(&BEFORE_CHANGE, &rule("{ ...data }")),
-        "changes a value that is also kept elsewhere"
-    );
+    assert_eq!(reason(&BEFORE_CHANGE, &rule("{ ...data }")), KEPT);
     assert_eq!(
         body(&BEFORE_CHANGE, &rule("structuredClone(data)")),
         "let copy = args.data.clone();\n\
@@ -4623,9 +4620,148 @@ fn a_list_that_shrinks_in_a_loop_stays_by_hand() {
         first.name = 'x'
         return { first, queue }
     }";
+    assert_eq!(reason(&BEFORE_CHANGE, shifted), KEPT);
+}
+
+#[test]
+fn a_change_of_a_copy_does_not_get_lost() {
+    for lines in [
+        "let { meta } = data; meta = meta ?? {}; meta.x = 1; return data",
+        "let own = {}; if (data.meta) own = data.meta; own.x = 1; return data",
+        "const own = { ...data }; own.meta.x = 1; return data",
+        "const own = Object.assign({}, data); own.meta.x = 1; return data",
+        "const { name, ...rest } = data; rest.meta.x = 1; return data",
+        "const own = data.items.slice(); own[0].x = 1; return data",
+        "const own = [...data.items, { id: 5 }]; for (const item of own) item.x = 1; return data",
+        "const own = new Map(data.items.map((item) => [item.id, item])); own.get(1).x = 1; return data",
+        "const own = Object.fromEntries(data.items.map((item) => [item.id, item])); own.a.x = 1; return data",
+        "const own = data.items.filter((item) => item.x); own.forEach((item) => { item.y = 1 }); return data",
+        "let node = data.tree; while (node.next) { node.seen = true; node = node.next } return data",
+        "let list = data.list ?? []; list.push(1); if (data.x) list = []; return { ...data, size: list.length }",
+    ] {
+        let rule = format!("const rule = ({{ data }}) => {{ {lines} }}");
+        assert_eq!(reason(&BEFORE_CHANGE, &rule), KEPT, "{lines}");
+    }
+    for (helper, lines) in [
+        (
+            "(list, x) => { list = list ?? []; list.push(x) }",
+            "helper(data.tags, 1); return data",
+        ),
+        (
+            "(data) => { const own = { ...data }; own.meta.x = 1 }",
+            "helper(data); return data",
+        ),
+        (
+            "(data) => ({ meta: data.meta })",
+            "const own = helper(data); own.meta.x = 1; return data",
+        ),
+        (
+            "async (data) => data.meta",
+            "const own = await helper(data); own.x = 1; return data",
+        ),
+    ] {
+        let rule =
+            format!("const helper = {helper}\nconst rule = async ({{ data }}) => {{ {lines} }}");
+        assert_eq!(reason(&BEFORE_CHANGE, &rule), KEPT, "{helper} {lines}");
+    }
+}
+
+#[test]
+fn a_copy_is_not_read_after_its_original_changed() {
+    for lines in [
+        "const first = data.items[0]; data.items[0].x = 1; return { first }",
+        "const own = { ...data }; data.meta.x = 1; return { own }",
+        "const { name, ...rest } = data; data.meta.x = 1; return rest",
+        "const own = data.items.filter((item) => item.x); data.items.forEach((item) => { item.y = 1 }); return { own }",
+        "const own = new Map(data.items.map((item) => [item.id, item])); for (const item of data.items) item.x = 1; return own.get(1)",
+        "const own = data.items.map((item) => ({ item })); data.items[0].x = 1; return { own }",
+        "let list = data.lines; data.lines.push(1); list = list.slice(); return { list }",
+        "let best = data.items[0]; for (const item of data.items) { item.sum = item.a + 1; if (item.sum > best.sum) best = item } return { best }",
+    ] {
+        let rule = format!("const rule = ({{ data }}) => {{ {lines} }}");
+        let reason = reason(&BEFORE_CHANGE, &rule);
+        assert!(reason.ends_with("` after it changed"), "{lines}: {reason}");
+    }
+}
+
+#[test]
+fn a_variable_that_is_given_back_may_change() {
     assert_eq!(
-        reason(&BEFORE_CHANGE, shifted),
-        "changes a value that is also kept elsewhere"
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                let lines = data.lines ?? []
+                lines = lines.filter((line) => line.on)
+                lines.push({ on: true })
+                data.lines = lines
+                return data
+            }"
+        ),
+        "let mut lines: Option<Value> = args.data.prop(\"lines\").defined_or(json!([]));\n\
+         lines = lines.list().map(|items| items.iter().filter(|line| \
+         line.prop(\"on\").is_truthy()).cloned().collect::<Value>());\n\
+         lines.append(json!({ \"on\": true }));\n\
+         args.data.assign(\"lines\", &lines);\n\
+         Some(args.data)"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const { ids } = JSON.parse(data.text)
+                ids.push(data.id)
+                const own = Object.assign({}, data.meta, { ids })
+                own.size = ids.length
+                return { ...data, own }
+            }"
+        ),
+        "let source = parse_json(args.data.prop(\"text\"))?;\n\
+         let mut ids: Option<Value> = source.prop(\"ids\").cloned();\n\
+         ids.append(args.data.prop(\"id\"));\n\
+         let mut own = \
+         Document::new().with_all(args.data.prop(\"meta\")).with_all(Document::new().with(\"ids\", \
+         &ids));\n\
+         own.assign(\"size\", ids.length());\n\
+         Ok(Some(args.data.with(\"own\", &own)))"
+    );
+}
+
+#[test]
+fn objects_are_only_compared_where_they_are() {
+    for lines in [
+        "const last = data.items.at(-1); return data.items.map((item) => ({ id: item.id, last: item === last }))",
+        "const main = data.items.find((item) => item.main); return data.items.filter((item) => item !== main)",
+        "const picked = data.items.filter((item) => item.main); return data.items.filter((item) => !picked.includes(item))",
+        "const main = data.items.find((item) => item.main); return data.items.indexOf(main)",
+        "let best = null; for (const item of data.items) if (!best || item.x > best.x) best = item; return data.items.filter((item) => item !== best)",
+    ] {
+        let rule = format!("const rule = ({{ data }}) => {{ {lines} }}");
+        let reason = reason(&BEFORE_CHANGE, &rule);
+        assert_eq!(reason, "compares two copies of an object", "{lines}");
+    }
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const first = data.items[0]
+                const tag = data.tags.at(-1)
+                return {
+                    ...data,
+                    items: data.items.filter((item) => item !== first && item.on),
+                    tags: data.tags.filter((own, at) => own !== tag && data.tags.indexOf(own) === at),
+                    isSame: data.author === data.editor,
+                }
+            }"
+        ),
+        "let first = args.data.prop(\"items\").prop(0);\n\
+         let tag = args.data.prop(\"tags\").at(-1);\n\
+         Some(args.data.clone().with(\"items\", args.data.prop(\"items\").list().map(|items| \
+         items.iter().filter(|item| !item.is(first) && \
+         item.prop(\"on\").is_truthy()).cloned().collect::<Value>())).with(\"tags\", \
+         args.data.prop(\"tags\").list().map(|items| items.iter().zip(0i64..).filter(|&(own, \
+         at)| !own.is(&tag) && args.data.prop(\"tags\").index_of(own).is(at)).map(|(own, _)| \
+         own).cloned().collect::<Value>())).with(\"isSame\", \
+         args.data.prop(\"author\").is(args.data.prop(\"editor\"))))"
     );
 }
 

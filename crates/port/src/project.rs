@@ -24,7 +24,7 @@ use crate::{
     Result,
     components::relative,
     globals, json, methods,
-    translate::{Definitions, MAX_WORK, States, is_zod},
+    translate::{Definitions, Losses, MAX_WORK, States, is_zod},
 };
 
 const ENVIRONMENT: &str = "process.env";
@@ -49,6 +49,7 @@ pub struct Project<'a> {
     pub unclear: RefCell<HashSet<(FileId, Span)>>,
     pub followed: RefCell<HashMap<(FileId, Span), bool>>,
     pub states: States,
+    pub losses: RefCell<Losses>,
     pub work: Cell<usize>,
     pub definitions: Definitions,
 }
@@ -252,6 +253,7 @@ impl<'a> Project<'a> {
             unclear: RefCell::default(),
             followed: RefCell::default(),
             states: States::default(),
+            losses: RefCell::default(),
             work: Cell::default(),
             definitions: Definitions::default(),
             root: root.to_path_buf(),

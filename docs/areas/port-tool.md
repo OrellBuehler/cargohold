@@ -85,7 +85,8 @@ The migrations of Payload's templates and test suites are converted too, and eve
 - A list of the app that holds functions, such as the columns of a table, is gone through while the tool runs. The port has one line for each entry and no list any more.
 - `value instanceof Date` is false for a value of a document, because there a date is a text in Rust.
 - A property that is set to `undefined` is not there in Rust. So `Object.keys(…)` does not list it.
-- A function that changes a value which is also kept in another place is not converted. The copy in Rust would not change with it, and nobody would notice.
+- A function that changes a value which is also kept in another place is not converted. The copy in Rust would not change with it, and nobody would notice. `translate/copies.rs` follows a value through variables, parts of shallow copies, lists, Maps and the app's own helpers, in both directions: a changed copy, and a copy that is read after its original changed. What it cannot follow, such as a value that a package gives back, counts as new.
+- Two objects are only compared with `===`, `includes` or `indexOf` where both are read from the same place in memory. If one of them is a copy, the function is not converted.
 - The app's own plugins run while its config is read, so what they add is ported like the rest. Payload's official ones do not run, because Cargohold has its own.
 - A function in the options of an official plugin that changes its fields, such as `overrides.fields` of redirects, gets the plugin's fields once while the tool runs. The port changes only what is different afterwards. A function that decides by the field's type or name is gone then, but nothing is lost, because the plugin always has the same fields.
 - The options of the plugin for Sentry lose their client, because Cargohold sends errors to Sentry itself. It reads `SENTRY_DSN`.

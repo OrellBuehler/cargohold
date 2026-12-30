@@ -1,9 +1,9 @@
 use cargohold::Collection;
 
 use crate::apps::port_samples::{
-    addresses, callers, changes, codes, counters, country, everyday, failures, given, growing,
-    integers, kept, known, later, lists, makers, moments, moves, order, packages, recursion,
-    schemas, services, shared, stored, texts, values, waiting,
+    addresses, callers, changes, codes, copies, counters, country, everyday, failures, given,
+    growing, integers, kept, known, later, lists, makers, moments, moves, order, packages,
+    recursion, schemas, services, shared, stored, texts, values, waiting,
 };
 
 pub fn collections() -> Vec<Collection> {
@@ -13,6 +13,7 @@ pub fn collections() -> Vec<Collection> {
         changes(),
         callers(),
         codes(),
+        copies(),
         counters(),
         country(),
         everyday(),
@@ -157,6 +158,40 @@ fn codes() -> Collection {
         .before_change(codes::codes_before_change_5)
         .before_change(codes::codes_before_change_6)
         .before_change(codes::codes_before_change_7)
+}
+
+fn copies() -> Collection {
+    Collection::new("copies")
+        .before_change(copies::copies_before_change)
+        .before_change(copies::copies_before_change_2)
+        .before_change(copies::copies_before_change_3)
+        .before_change(copies::copies_before_change_4)
+        .before_change(copies::copies_before_change_5)
+        .before_change(copies::copies_before_change_6)
+        .before_change(copies::copies_before_change_7)
+        .before_change(copies::copies_before_change_8)
+        .before_change(copies::copies_before_change_9)
+        .before_change(copies::copies_before_change_10)
+        .before_change(copies::copies_before_change_11)
+        .before_change(copies::copies_before_change_12)
+        .before_change(copies::copies_before_change_13)
+        .before_change(copies::copies_before_change_14)
+        .before_change(copies::copies_before_change_15)
+        .before_change(copies::copies_before_change_16)
+        .before_change(copies::copies_before_change_17)
+        .before_change(copies::copies_before_change_18)
+        .before_change(copies::copies_before_change_19)
+        .before_change(copies::copies_before_change_20)
+        .before_change(copies::copies_before_change_21)
+        .before_change(copies::copies_before_change_22)
+        .before_change(copies::copies_before_change_23)
+        .before_change(copies::copies_before_change_24)
+        .before_change(copies::copies_before_change_25)
+        .before_change(copies::copies_before_change_26)
+        .before_change(copies::copies_before_change_27)
+        .before_change(copies::copies_before_change_28)
+        .before_change(copies::copies_before_change_29)
+        .before_change(copies::copies_before_change_30)
 }
 
 fn counters() -> Collection {

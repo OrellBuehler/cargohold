@@ -158,6 +158,7 @@ impl<'a> Translator<'_, 'a> {
         let Some(Part::Static(callee)) = part(&call.callee) else {
             return Ok(None);
         };
+        self.check_search(call)?;
         let method = callee.property.name.as_str();
         let given = only_expressions(&call.arguments).unwrap_or_default();
         let owned = match (method, self.snippet(&callee.object).as_str(), &*given) {
@@ -353,6 +354,8 @@ impl<'a> Translator<'_, 'a> {
         if let Some(chosen) = self.chosen_call(call) {
             return self.call(&chosen);
         }
+        self.check_given(call)?;
+        self.check_search(call)?;
         let term = self.poured(None, |own| {
             own.while_called(call, |own| own.call_result(call))
         })?;

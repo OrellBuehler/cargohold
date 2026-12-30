@@ -4,6 +4,7 @@ import { addresses } from './addresses'
 import { callers } from './callers'
 import { changes } from './changes'
 import { codes } from './codes'
+import { copies } from './copies'
 import { counters } from './counters'
 import { country } from './country'
 import { everyday } from './everyday'
@@ -35,6 +36,7 @@ export const collections: CollectionConfig[] = [
   { slug: 'changes', fields: [], hooks: { beforeChange: changes } },
   { slug: 'callers', fields: [], hooks: { beforeChange: callers } },
   { slug: 'codes', fields: [], hooks: { beforeChange: codes } },
+  { slug: 'copies', fields: [], hooks: { beforeChange: copies } },
   { slug: 'counters', fields: [], hooks: { beforeChange: counters } },
   { slug: 'country', fields: [], hooks: { beforeChange: country } },
   { slug: 'everyday', fields: [], hooks: { beforeChange: everyday } },

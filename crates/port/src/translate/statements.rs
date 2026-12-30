@@ -206,11 +206,13 @@ impl<'a> Translator<'_, 'a> {
                                 || self.is_address_changed(symbol)
                                 || self.moved.contains_key(&declaration.span.start)
                             {
+                                let start = lines.len();
                                 self.declare_variable(
                                     identifier,
                                     declarator.init.as_ref(),
                                     &mut lines,
                                 )?;
+                                self.check_copies(&declarator.id, &lines[start..])?;
                                 self.share(identifier, &mut lines)?;
                                 if let Some(moved) = self.moved.remove(&declaration.span.start) {
                                     self.declared_store(&declarator.id, moved)?;
@@ -288,6 +290,7 @@ impl<'a> Translator<'_, 'a> {
                             }
                             None => stop("declares a variable without a value"),
                         };
+                        let start = lines.len();
                         let term = match term {
                             Ok(term) if self.acts(&term) && self.is_unused(&declarator.id) => {
                                 lines.push(term.into_line());
@@ -296,6 +299,7 @@ impl<'a> Translator<'_, 'a> {
                             term => self.declare(&declarator.id, term, &mut lines),
                         };
                         self.bind_here(&declarator.id, term, &mut lines);
+                        self.check_copies(&declarator.id, &lines[start..])?;
                         if let BindingPattern::BindingIdentifier(identifier) = &declarator.id {
                             self.share(identifier, &mut lines)?;
                         }
@@ -467,6 +471,26 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
+    fn check_copies(&self, pattern: &BindingPattern<'a>, lines: &[String]) -> Result<()> {
+        let is_declared = |code: &str| {
+            let mut names = lines.iter().filter_map(|line| line.strip_prefix("let "));
+            names.any(|line| {
+                let rest = line.strip_prefix(code);
+                rest.is_some_and(|rest| rest.starts_with([' ', ':']))
+            })
+        };
+        for name in pattern.get_binding_identifiers() {
+            let symbol = name.symbol_id();
+            if let Some(Local::Term(term)) = self.locals.get(&symbol)
+                && !self.aliases.contains_key(&symbol)
+                && is_declared(&term.code)
+            {
+                self.check_copy(symbol)?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn bind_here(
         &mut self,
         pattern: &BindingPattern<'a>,
@@ -621,6 +645,7 @@ impl<'a> Translator<'_, 'a> {
             },
             _ => match part(expression) {
                 Some(Part::Call(call)) => {
+                    self.check_given(call)?;
                     let first = self.begin(expression)?;
                     let effect = match self.try_effect(call) {
                         Err(Stop::Reason(reason)) => match self.started(expression, call)? {
@@ -648,6 +673,7 @@ impl<'a> Translator<'_, 'a> {
             let term = self.awaited(expression)?;
             return Ok(is_effect(&term).then(|| format!("{};", term.code)));
         };
+        self.check_given(call)?;
         if self.snippet(&call.callee) == "`Promise.all`"
             && let Some(first) = Self::first_argument(call)
         {
