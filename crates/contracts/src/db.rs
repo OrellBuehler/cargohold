@@ -29,6 +29,10 @@ impl TransactionId {
         &self.id
     }
 
+    pub fn is_open(&self) -> bool {
+        self.state().end.is_none()
+    }
+
     pub fn is_lost(&self) -> bool {
         let state = self.state();
         state.is_owned && state.end.is_some_and(|end| end != Outcome::Saved)
