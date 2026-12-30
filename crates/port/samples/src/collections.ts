@@ -9,10 +9,13 @@ import { country } from './country'
 import { everyday } from './everyday'
 import { failures } from './failures'
 import { given } from './given'
+import { growing } from './growing'
 import { integers } from './integers'
+import { makers } from './makers'
 import { moments } from './moments'
 import { moves } from './moves'
 import { kept } from './kept'
+import { known } from './known'
 import { later } from './later'
 import { lists } from './lists'
 import { order } from './order'
@@ -37,10 +40,13 @@ export const collections: CollectionConfig[] = [
   { slug: 'everyday', fields: [], hooks: { beforeChange: everyday } },
   { slug: 'failures', fields: [], hooks: { beforeChange: failures } },
   { slug: 'given', fields: [], hooks: { beforeChange: given } },
+  { slug: 'growing', fields: [], hooks: { beforeChange: growing } },
   { slug: 'integers', fields: [], hooks: { beforeChange: integers } },
+  { slug: 'makers', fields: [], hooks: { beforeChange: makers } },
   { slug: 'moments', fields: [], hooks: { beforeChange: moments } },
   { slug: 'moves', fields: [], hooks: { beforeChange: moves } },
   { slug: 'kept', fields: [], hooks: { beforeChange: kept } },
+  { slug: 'known', fields: [], hooks: { beforeChange: known } },
   { slug: 'later', fields: [], hooks: { beforeChange: later } },
   { slug: 'lists', fields: [], hooks: { beforeChange: lists } },
   { slug: 'order', fields: [], hooks: { beforeChange: order } },

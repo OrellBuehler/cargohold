@@ -311,7 +311,7 @@ fn visited<'e, 'a>(call: &'e CallExpression<'a>) -> Option<&'e Expression<'a>> {
     }
 }
 
-fn is_loop(node: AstKind<'_>) -> bool {
+pub fn is_loop(node: AstKind<'_>) -> bool {
     matches!(
         node,
         AstKind::ArrowFunctionExpression(_)

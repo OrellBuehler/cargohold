@@ -13,7 +13,7 @@ use std::{
 use cargohold::{
     AccessArgs, Collection, Config, Document, Endpoint, Error, Jobs, LocalApi, Program, QueueJob,
     Req, Response, Result, RunJobs, Task, TaskArgs, Value,
-    js::{capture_exception, capture_message},
+    js::{add_breadcrumb, capture_exception, capture_message},
     json,
     plugins::sentry::{SentryOptions, sentry_plugin},
     run_command, sqlite, text,
@@ -64,6 +64,12 @@ fn config() -> Config {
             Ok::<_, Error>(Response::default())
         }))
         .endpoint(Endpoint::get("/captured", |_| async {
+            add_breadcrumb(json!({
+                "category": "checkout",
+                "level": "debug",
+                "message": "the card is read",
+                "data": { "last4": "4242" },
+            }));
             let error = Error::internal("the card was refused").with_name("CardError");
             let context = json!({ "contexts": { "shop": { "id": 3 } }, "tags": { "step": "pay" } });
             capture_exception(&error, context);
@@ -424,6 +430,14 @@ fn errors_are_reported_to_sentry_once() {
         let card = event("the card was refused");
         assert_eq!(card["exception"]["values"][0]["type"], "CardError");
         assert_eq!(card["tags"], json!({ "step": "pay" }));
+        let own = card["breadcrumbs"]["values"].as_array().unwrap();
+        let own = own
+            .iter()
+            .find(|own| own["category"] == "checkout")
+            .unwrap();
+        assert_eq!(own["message"], "the card is read");
+        assert_eq!(own["level"], "debug");
+        assert_eq!(own["data"], json!({ "last4": "4242" }));
         assert_eq!(card["contexts"]["shop"]["id"], 3);
         assert_eq!(card["contexts"]["trace"]["op"], "http.server");
         assert_eq!(event("the stock is low")["level"], "warning");

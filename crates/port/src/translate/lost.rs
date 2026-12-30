@@ -137,6 +137,9 @@ impl<'a> Translator<'_, 'a> {
             let Expression::ObjectExpression(object) = argument.get_inner_expression() else {
                 continue;
             };
+            if self.project.takes_options(file, parameter, None) {
+                continue;
+            }
             let keys: Vec<Option<String>> = match &parameter.pattern {
                 BindingPattern::ObjectPattern(pattern) if pattern.rest.is_none() => {
                     let keys = pattern.properties.iter();

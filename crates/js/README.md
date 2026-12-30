@@ -40,7 +40,7 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `Math.random().toString(36)`, `size.toString(16)` | `in_radix(random(), 36)`, `in_radix(size, 16)` |
 | `Math.max(a, b)`, `Math.random()`, `crypto.randomUUID()` | `largest([a, b])`, `random()`, `random_uuid()` |
 | `a > b` when both can be a text | `a.is_above(b)`, also `is_below`, `is_at_least`, `is_at_most` |
-| `[...items].sort((a, b) => a.order - b.order)` | `items.sorted(\|a, b\| a.prop("order").to_number() - b.prop("order").to_number())` |
+| `[...items].sort((a, b) => a.order - b.order)` | `items.sorted(\|a, b\| a.prop("order").to_number() - b.prop("order").to_number())`, and `try_sorted` when the order can fail |
 | `a.localeCompare(b)`, `new Intl.Collator('de', { numeric: true }).compare(a, b)` | `a.locale_compare(b)`, `Collator::new("de").numeric().compare(a, b)` |
 | `new Date(doc.date).getTime()`, `new Date(time).toISOString()` | `time_of(doc.prop("date"))`, `iso_date(time)` |
 | `date.setDate(date.getDate() + 7)`, `date.getUTCFullYear()` | `date = set_date(date, [get_date(date) + 7.0])`, `get_utc_full_year(date)` |
@@ -63,23 +63,27 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `tags.push(...more)`, `tags.pop()`, `tags.shift()`, `tags.splice(1, 2, 'a')` | `tags.append_all(more)`, `tags.take_last()`, `tags.take_first()`, `tags.splice(1, 2, json!(["a"]))` |
 | `data.tags.pop()`, `data.tags.sort()` | `data.take_last_at(&["tags"])`, `data.rearrange_at(&["tags"], \|list\| list.sorted_as_texts())` |
 | `Math.max(...prices, 0)`, `flags \| 4`, `new Array(3)` | `largest(numbers(prices).into_iter().chain([0.0]))`, `to_int32(flags) \| 4`, `empty_list(3)` |
+| `Math.imul(a, b)`, `Math.clz32(a)`, `Math.fround(a)` | `imul(a, b)`, `clz32(a)`, `fround(a)` |
 | `Math.hypot(a, b)`, `Math.sign(a)`, `text.charCodeAt(0)`, `String.fromCharCode(65)` | `hypot([a, b])`, `sign(a)`, `text.char_code_at(0)`, `letters_of([65.0])` |
 | `price.toLocaleString('de-CH', { style: 'currency', currency: 'CHF' })`, `new Intl.NumberFormat('fr', { maximumFractionDigits: 1 }).format(count)` | `NumberFormat::new("de-CH").currency("CHF").shown(price)`, `NumberFormat::new("fr").max_digits(1).format(count)` |
 | `date.toLocaleDateString('de', { month: 'long', timeZone: 'Europe/Zurich' })`, `date.toLocaleString()` | `DateFormat::new("de").month("long").time_zone("Europe/Zurich").format(date)`, `DateFormat::default().with_date().with_time().format(date)` |
 | `Buffer.from(text).toString('base64')`, `atob(text)` | `recode(text, "utf8", "base64")`, `recode(text, "base64", "latin1")` |
+| `bytes[0]`, `bytes.subarray(0, 16)`, `Buffer.concat([a, b])` | `byte_at(&bytes, 0)`, `byte_part(&bytes, 0, 16)`, `join_bytes([a, b])` |
 | `JSON.parse(text)`, `JSON.stringify(doc, null, 2)`, `await req.text()` | `parse_json(text)?`, `stringify_with(doc, 2)`, `read_text(&req).await?` |
 | `const form = await req.formData()`, `form.get('file')`, `file instanceof File`, `await file.arrayBuffer()` | `let form = read_form(&req).await?`, `form.entry("file")`, `file.is_file()`, `file.bytes()?` |
 | `new URL(req.url).searchParams.get('page')`, `searchParams.getAll('tag')` | `req.uri.query_param("page")`, also `null` when it is missing, `req.uri.params().all("tag")` |
+| `new URL(req.url)` | `request_url(&req)?` |
 | `new URL('/a', site)`, `url.hostname`, `url.searchParams.set('a', 'b')`, `URL.canParse(text)` | `Url::based("/a", site)?`, `url.hostname()`, `url.set_param("a", "b")`, `Url::is_known(text)` |
 | `sendMail(doc).catch(log)` without `await` | `in_background(async move { … })` |
 | `await fetch(url, { method: 'POST', headers: { a: 'b' }, body })`, `answer.ok`, `await answer.json()` | `fetch(Fetch::new(url).method("POST").set("a", "b").body(body)).await?`, `answer.is_ok()`, `answer.json()?` |
 | `return { ok: false, response }` in a function that others call | `Answer::of(json!({ "ok": false })).and(response)`, read with `.value` and `.response` |
 | `error.code`, `error.cause?.detail`, `'code' in error` | `error.part("code")`, `error.part("cause").prop("detail")`, `!error.part("code").is_undefined()` |
 | ``drizzle.execute(sql`SELECT * FROM "posts" WHERE "id" = ${id}`)`` | `req.cms.drizzle().execute(sql(r#"SELECT * FROM "posts" WHERE "id" = $1"#, [id])).await?` |
+| `pool.query('SELECT * FROM "posts" WHERE "id" = $1', [id])` | `req.cms.drizzle().query("SELECT * FROM \"posts\" WHERE \"id\" = $1", [id]).await?` |
 | ``sql.join(parts, sql` AND `)``, `sql.identifier(name)`, `sql.raw(text)` | `sql_list(parts, &sql(" AND ", []))`, `sql_name(name)`, `sql(text, [])` |
 | `path.basename(file)`, `path.extname(file)`, `path.join('a', name)` | `basename(file, None::<String>)?`, `extname(file)?`, `join_paths(["a".string(), name.string()])?` |
 | `args.where`, `args.draft = true`, `{ ...args, limit: 1 }` before an operation | `args.args.arg("where")`, `args.args.set_arg("draft", true)?`, `args.args.with_arg("limit", 1)?` |
-| `Sentry.captureException(error, { tags })` | `capture_exception(&error, json!({ "tags": tags }))` |
+| `Sentry.captureException(error, { tags })`, `Sentry.addBreadcrumb({ message })` | `capture_exception(&error, json!({ "tags": tags }))`, `add_breadcrumb(json!({ "message": message }))` |
 | `text(value, options)` of `payload/shared` | `args.valid_text(value)`, which gives `true` or the message |
 | `new Response(csv, { headers: { 'Content-Type': 'text/csv' } })`, `new Response(await answer.arrayBuffer())` | `text_response(StatusCode::OK, csv).with_header("Content-Type", "text/csv")`, `bytes_response(StatusCode::OK, answer.bytes())` |
 | `new Headers({ a: 'b' })`, `req.responseHeaders.set('a', 'b')` | `headers(json!({ "a": "b" }))?`, `set_response_header(&req, "a", "b")?` |
@@ -94,6 +98,7 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `error.status = 404`, `value.constructor.name`, `error.constructor.name` | `error.set_part("status", 404)`, `value.constructor_name()`, `error.class_name()` |
 | `Object.values(groups)`, `Object.entries(groups)` in a loop that changes the groups | `values_mut(&mut groups)`, `entries_mut(&mut groups)` |
 | `let total = 0`, changed in a function that another one calls while it waits | `let total_lock: Common<Option<Value>> = Common::new(Some(json!(0)))`, `total_lock.lock()` |
+| `if (req.transactionID)` in work that goes on after the request | `open_transaction(&req).is_some()` |
 | `payload.db.commitTransaction(id)`, `req: { payload, transactionID: id }` | `commit_if_open(cms, id.as_ref()).await?`, `request_in(cms, id.as_ref())` |
 
 These methods work on every type that can stand for a JavaScript value: `Value`, `Document`, `User`, `Id`, texts, numbers, booleans, and `Option` or `Arc` of them.

@@ -29,6 +29,7 @@ mod custom_graphql;
 mod dashboard;
 mod database;
 mod dataloader;
+mod db_adapters;
 mod email;
 mod email_nodemailer;
 mod email_resend;

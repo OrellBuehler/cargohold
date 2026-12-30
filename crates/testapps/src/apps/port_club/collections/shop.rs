@@ -9,7 +9,7 @@ use cargohold::{
 };
 
 use crate::apps::port_club::{
-    endpoints::{shop, stock},
+    endpoints::{notes, shop, stock},
     lib::db,
 };
 
@@ -26,6 +26,9 @@ pub fn goods() -> Collection {
         .endpoint(stock::keys_endpoint())
         .endpoint(stock::move_endpoint())
         .endpoint(stock::move_all())
+        .endpoint(notes::note_all())
+        .endpoint(notes::notes())
+        .endpoint(notes::raw())
         .endpoint(stock::try_move())
         .field(
             text("name")

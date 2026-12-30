@@ -99,7 +99,7 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `args.where = { and: [args.where, own] }`, `return { ...args, draft: false }` before an operation | `args.args.set_arg("where", …)?`, `args.args.with_arg("draft", false)?` |
 | `req.context[key]`, `` req.context[`count:${name}`] = 1 `` | `req.context.get(&key)`, `req.context.assign(&key, 1)` |
 | `path.basename(file)`, `path.join('a', name)` of `node:path` | `basename(file, …)?`, `join_paths([…])?` |
-| `Sentry.captureException(error, { tags, extra })` | `capture_exception(&error, …)`, which [the feature `sentry`](../../docs/monitoring.md) sends |
+| `Sentry.captureException(error, { tags, extra })`, `Sentry.addBreadcrumb({ message })` | `capture_exception(&error, …)`, `add_breadcrumb(…)`, which [the feature `sentry`](../../docs/monitoring.md) sends |
 | `validate: text`, `text(value, options)` of `payload/shared`, also `number`, `email` and others that do not wait | `args.valid_text(value)` |
 | `payload.find({ …, populate, joins, select })` | `Find::new(…).populate(…).joins(…).select(…)` |
 | `new Set(tags)`, `new Map(rows.map((row) => [row.id, row]))` | `Set::new(…)`, `Map::new(…)`, which keep the order like JavaScript |
@@ -131,6 +131,12 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `value.constructor === Object`, `error.constructor.name` | `value.constructor_name().is("Object")`, `error.class_name()` |
 | `for (const [key, group] of Object.entries(groups)) group.key = key` | `for (key, group) in entries_mut(&mut groups) { group.assign("key", key); }` |
 | `req.payload.config.collections`, `req.payload.collections[slug].config` | `listed_collections(&req.cms.config)`, `req.cms.config.collection(&slug)` |
+| `const store = client(payload)`, `store.find({ … })`, with a `client` that gives an object of functions | `Find::new("posts")…`, with the options that `client` adds |
+| `let last`, changed in a loop or a `catch` and thrown at the end | `let mut last: Option<Error> = None`, `Err(last.unwrap_or_else(…))` |
+| `ids.sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1))` | `ids.try_sorted(\|a, b\| …)?`, because `BigInt` can fail |
+| `new URL(req.url).pathname`, `url.searchParams.delete('page')` | `request_url(&req)?`, `url.delete_param("page")` |
+| `payload.db.pool.query('SELECT … WHERE "id" = $1', [id])` | `req.cms.drizzle().query("SELECT … WHERE \"id\" = $1", [id]).await?` |
+| `Buffer.concat([iv, sealed])`, `bytes[0]`, `bytes.subarray(0, 16)`, `Math.imul(hash, 31)` | `join_bytes([iv, sealed])`, `byte_at(&bytes, 0)`, `byte_part(&bytes, 0, 16)`, `imul(hash, 31.0)` |
 | `const send = makeSender('shop')` at the top of a file, with a function that gives a function | a function `send` with the values it was made with |
 | `void (async () => { … })()`, `const kind = (() => { … })()` | `in_background(async move { … })`, `let kind = run(\|\| { … })` |
 
@@ -199,9 +205,12 @@ Rust copies a value where JavaScript shares it. So a function that changes a val
 
 These stay by hand too:
 
-- errors that are kept in a list or an object, and `error.errno`
-- the forms of `fs` with a callback, streams, and a `Buffer` that is kept in memory
-- `BigInt` with more than 128 bits, which ends with a `RangeError` in Rust
+- errors that are kept in a list or an object, `AggregateError`, and `error.errno`
+- the forms of `fs` with a callback, streams, and a `Buffer` that is kept in memory, a list or an object
+- `BigInt` with more than 128 bits, which ends with a `RangeError` in Rust, and lists of `BigInt`s
+- a list that gets shorter while a loop goes over it
+- an object of functions that uses `this`, or that is given to another function
+- `JSON.stringify` with a function as its second argument
 - `Promise.race` with something else than one call and one time limit
 
 ### SQL
@@ -278,6 +287,45 @@ match run_async(async {
 ```
 
 Committing a transaction that is saved already does nothing, as in Payload. One that was lost in between, such as by a statement that the database refused, is an error, where Payload answers with success.
+
+Work that waits until the transaction of a request has ended goes on in the background, and reads the state of the transaction each time:
+
+```ts
+export function afterTransaction(req: PayloadRequest, work: () => void) {
+  const started = Date.now()
+  const look = () => {
+    if (req.transactionID && Date.now() - started < 30_000) {
+      setTimeout(look, 25).unref?.()
+      return
+    }
+    work()
+  }
+  setTimeout(look, 25).unref?.()
+}
+```
+
+```rust
+pub fn after_transaction(req: &Req, work: impl Future<Output = Result<()>> + Send + 'static) {
+    let started = now_ms();
+    {
+        let req = req.clone();
+        in_background(async move {
+            sleep(25).await;
+            loop {
+                if open_transaction(&req).is_some() && (now_ms() - started) < 30000.0 {
+                    sleep(25).await;
+                    continue;
+                }
+                work.await?;
+                break;
+            }
+            Ok(())
+        });
+    }
+}
+```
+
+Payload removes `transactionID` from the request when it commits or rolls back. A copy of a request in Rust keeps it, so `open_transaction` asks whether the transaction is still open.
 
 ### Files of the app
 

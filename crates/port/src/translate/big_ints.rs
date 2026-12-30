@@ -222,6 +222,17 @@ impl<'a> Translator<'_, 'a> {
                 Ok(Some(Term::new(code, Kind::Text)))
             }
             (Kind::BigInt, "valueOf", []) => Ok(Some(object.clone())),
+            (Kind::Raw, "slice" | "subarray", [_] | [_, _]) => {
+                let mut code = format!("byte_part(&{}", object.code);
+                for argument in arguments {
+                    let at = self.value(argument)?;
+                    code.push_str(&format!(", {}", self.by_reference(&at)?));
+                }
+                if arguments.len() == 1 {
+                    code.push_str(", None::<Value>");
+                }
+                Ok(Some(Term::new(format!("{code})"), Kind::Raw)))
+            }
             (Kind::Raw, method, [] | [_]) => {
                 let read = READS.iter().find(|(name, _)| *name == method);
                 let Some((_, kind)) = read else {

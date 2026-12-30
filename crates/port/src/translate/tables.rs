@@ -88,7 +88,9 @@ impl<'t, 'a> Translator<'t, 'a> {
         (list.kind == Kind::Data).then(|| {
             let items = items.iter().enumerate();
             items
-                .map(|(at, item)| self.known_part(item.clone(), format!("{}[{at}]", list.code)))
+                .map(|(at, item)| {
+                    self.known_part(item.clone(), format!("{}[{at}]", list.code), &list.constant)
+                })
                 .collect()
         })
     }
@@ -463,12 +465,27 @@ impl<'t, 'a> Translator<'t, 'a> {
         files.any(|file| changes.iter().any(|change| file.source.contains(change)))
     }
 
-    pub fn known_part(&self, value: Value, name: String) -> Result<Term> {
+    fn is_written_value(&self, value: &Value) -> bool {
+        let Item::Node(_, node) = self.graph.item(value) else {
+            return false;
+        };
+        node.site.is_some_and(|site| {
+            let site = &self.project.sites[site];
+            self.project.is_written(site.file, site.span)
+        })
+    }
+
+    pub fn known_part(&self, value: Value, name: String, owner: &Value) -> Result<Term> {
+        let is_setting = |plain: &Value| {
+            self.graph.holds_environment(plain)
+                && !self.is_written_value(owner)
+                && !self.is_written_value(&value)
+        };
         if let Some(term) = self.known_schema(&value)? {
             return Ok(term);
         }
         if let Some(plain) = self.graph.plain(&value, 0) {
-            return match self.graph.holds_environment(&plain) {
+            return match is_setting(&plain) {
                 true => stop(format!("reads `{name}`")),
                 false => Ok(Term::constant(plain)),
             };
@@ -489,7 +506,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             }
             Item::Node(..)
                 if let Some((class @ ("Map" | "Set"), items)) = self.graph.collection(&value)
-                    && !self.graph.holds_environment(&items)
+                    && !is_setting(&items)
                     && !self.is_filled_later(&name) =>
             {
                 let kind = if class == "Map" { Kind::Map } else { Kind::Set };

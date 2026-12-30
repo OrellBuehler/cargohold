@@ -364,6 +364,7 @@ const withoutOverrides = (value: any, hasTypes: boolean): any => {
 
 const runTestApp = async (args: string[], input = ''): Promise<any> => {
   const child = Bun.spawn([process.env.CARGOHOLD_TESTAPP!, ...args], {
+    env: { ...process.env, PAYLOAD_DATABASE: 'postgres' },
     stderr: 'pipe',
     stdin: new Blob([input]),
     stdout: 'pipe',

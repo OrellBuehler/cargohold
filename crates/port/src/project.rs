@@ -23,7 +23,7 @@ use oxc::{
 use crate::{
     Result,
     components::relative,
-    globals, json,
+    globals, json, methods,
     translate::{Definitions, MAX_WORK, States, is_zod},
 };
 
@@ -34,6 +34,7 @@ pub type FileId = usize;
 pub type SiteId = usize;
 
 pub struct Project<'a> {
+    pub allocator: &'a Allocator,
     pub root: PathBuf,
     pub files: Vec<File<'a>>,
     pub sites: Vec<Site>,
@@ -240,6 +241,7 @@ impl<'a> Project<'a> {
         let aliases = Aliases::read(root)?;
         let source = root.join("src");
         let mut project = Self {
+            allocator,
             is_in_src: entries.iter().all(|entry| entry.starts_with(&source)),
             folder: match entries.first().and_then(|entry| entry.parent()) {
                 Some(folder) => folder.to_path_buf(),
@@ -606,6 +608,18 @@ impl<'a> Project<'a> {
         })
     }
 
+    pub fn is_written(&self, file: FileId, span: Span) -> bool {
+        !self.reads_environment(file, span)
+            && !self.reaches(file, span, &mut HashSet::new(), &mut |id, span| {
+                let references = &self.files[id].references;
+                let from = references.partition_point(|own| own.start < span.start);
+                let mut own = references[from..]
+                    .iter()
+                    .take_while(|own| own.start < span.end);
+                own.any(|own| !matches!(self.resolve(id, own.symbol), Resolved::Local(..)))
+            })
+    }
+
     pub fn decisions(&self, file: FileId, span: Span) -> Vec<SiteId> {
         let mut found = Vec::new();
         self.reaches(file, span, &mut HashSet::new(), &mut |id, span| {
@@ -889,6 +903,7 @@ impl<'a> File<'a> {
         }
         let mut program = parsed.program;
         globals::shorten(allocator, &mut program);
+        methods::as_functions(allocator, &mut program);
         let program: &'a Program<'a> = allocator.alloc(program);
         let semantic = SemanticBuilder::new()
             .with_build_nodes(true)

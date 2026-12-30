@@ -21,7 +21,7 @@
   },
   "endpoints/mod.rs": {
     "cancel": "6dd9e648",
-    "cancel_handler": "094590a5",
+    "cancel_handler": "767771e2",
     "contact": "e0ac2ae5",
     "contact_handler": "9ca4c815",
     "stats": "3ddc9531",

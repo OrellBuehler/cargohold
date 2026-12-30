@@ -1,5 +1,21 @@
-import type { TaskConfig, WorkflowConfig } from 'payload'
+import type { AfterScheduleFn, TaskConfig, WorkflowConfig } from 'payload'
 import { chunk, groupBy, sleep } from '../lib/list'
+
+const tracked =
+  (next?: AfterScheduleFn): AfterScheduleFn =>
+  async (args) => {
+    const { job, queueable, req, status } = args
+    await req.payload.create({
+      collection: 'audit-log',
+      data: {
+        action: `schedule ${status}`,
+        changes: [{ field: queueable.taskConfig?.slug, to: Boolean(job) }],
+        slug: 'jobs',
+      },
+      overrideAccess: true,
+    })
+    return (next ?? args.defaultAfterSchedule)?.(args)
+  }
 
 export const remindMembers: TaskConfig<'remindMembers'> = {
   handler: async ({ input, req }) => {
@@ -41,7 +57,7 @@ export const remindMembers: TaskConfig<'remindMembers'> = {
   inputSchema: [{ name: 'days', type: 'number' }],
   outputSchema: [{ name: 'sent', type: 'number' }],
   retries: 2,
-  schedule: [{ cron: '0 6 * * *', queue: 'nightly' }],
+  schedule: [{ cron: '0 6 * * *', hooks: { afterSchedule: tracked() }, queue: 'nightly' }],
   slug: 'remindMembers',
 }
 
@@ -60,6 +76,25 @@ export const cleanUp: TaskConfig<'cleanUp'> = {
   },
   outputSchema: [{ name: 'deleted', type: 'number' }],
   slug: 'cleanUp',
+}
+
+export const noteGood: TaskConfig<'noteGood'> = {
+  handler: async ({ input, req }) => {
+    const { totalDocs } = await req.payload.count({
+      collection: 'goods',
+      overrideAccess: true,
+      where: { name: { equals: input.name } },
+    })
+    await req.payload.create({
+      collection: 'audit-log',
+      data: { action: 'noted', changes: [{ found: totalDocs }], document: input.name, slug: 'goods' },
+      overrideAccess: true,
+      req,
+    })
+    return { output: {} }
+  },
+  inputSchema: [{ name: 'name', type: 'text', required: true }],
+  slug: 'noteGood',
 }
 
 export const report: WorkflowConfig<'report'> = {

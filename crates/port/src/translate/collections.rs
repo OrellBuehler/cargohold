@@ -211,7 +211,8 @@ impl<'a> Translator<'_, 'a> {
             ("Array", [length]) => match self.value(length)? {
                 length
                     if matches!(length.kind, Kind::Integer | Kind::Number)
-                        || length.constant.is_number() =>
+                        || length.constant.is_number()
+                        || length.code.ends_with(".length()") =>
                 {
                     let length = self.by_reference(&length)?;
                     Term::new(format!("empty_list({length})"), Kind::Item)
@@ -393,6 +394,7 @@ impl<'a> Translator<'_, 'a> {
 pub fn encoding_name(name: &str) -> Option<&'static str> {
     Some(match name {
         "utf8" | "utf-8" => "utf8",
+        "ascii" => "ascii",
         "base64" => "base64",
         "base64url" => "base64url",
         "binary" | "latin1" => "latin1",

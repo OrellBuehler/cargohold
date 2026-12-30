@@ -7,7 +7,7 @@ import { AuditLog, Events, News, Teams, Users } from './collections'
 import { Goods, Numbers, Orders } from './collections/shop'
 import { feed } from './endpoints/feeds'
 import { search } from './endpoints/members'
-import { cleanUp, remindMembers, report } from './jobs'
+import { cleanUp, noteGood, remindMembers, report } from './jobs'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -25,7 +25,7 @@ export default buildConfig({
     },
     autoRun: [{ cron: '*/5 * * * *', queue: 'nightly' }],
     deleteJobOnComplete: true,
-    tasks: [remindMembers, cleanUp],
+    tasks: [remindMembers, cleanUp, noteGood],
     workflows: [report],
   },
   localization: { defaultLocale: 'de', fallback: true, locales: ['de', 'en'] },

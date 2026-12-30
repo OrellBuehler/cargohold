@@ -1,6 +1,6 @@
 use std::fmt;
 
-use cargohold_contracts::{Error, Result};
+use cargohold_contracts::{Error, Req, Result};
 
 use crate::{Js, Query, SearchParams};
 
@@ -10,6 +10,22 @@ pub struct Url(url::Url);
 fn known<E>(address: std::result::Result<url::Url, E>) -> Result<Url> {
     let address = address.map_err(|_| Error::internal("Invalid URL").with_name("TypeError"))?;
     Ok(Url(address))
+}
+
+pub fn request_url(req: &Req) -> Result<Url> {
+    let path = req.uri.path_and_query().map_or("/", |own| own.as_str());
+    let header = |name: &str| req.headers.get(name)?.to_str().ok();
+    let config = &req.cms.config;
+    if !config.server_url.is_empty() {
+        return Url::based(path, &config.server_url);
+    }
+    let scheme = req.uri.scheme_str().or_else(|| {
+        let forwarded = header("x-forwarded-proto")?.split(',').next()?;
+        Some(forwarded.trim())
+    });
+    let host = header("host").or_else(|| req.uri.authority().map(|own| own.as_str()));
+    let (scheme, host) = (scheme.unwrap_or("http"), host.unwrap_or("localhost"));
+    Url::new(format!("{scheme}://{host}{path}"))
 }
 
 impl Url {
@@ -127,5 +143,46 @@ impl fmt::Display for Url {
 impl Query for Url {
     fn params(&self) -> SearchParams {
         self.0.query().unwrap_or_default().into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use http::{HeaderMap, HeaderValue};
+
+    use super::*;
+    use crate::next::tests::request;
+
+    #[tokio::test]
+    async fn the_address_of_a_request_is_complete() {
+        let request = request().await;
+        let with = |uri: &str, headers: &[(&'static str, &'static str)]| {
+            let headers: HeaderMap = headers
+                .iter()
+                .map(|(name, value)| (name.parse().unwrap(), HeaderValue::from_static(value)))
+                .collect();
+            request.with(|parts| {
+                parts.uri = uri.parse().unwrap();
+                parts.headers = Arc::new(headers);
+            })
+        };
+        let host = ("host", "shop.example:3000");
+        let address = |req: Req| request_url(&req).unwrap().to_string();
+        assert_eq!(
+            address(with("/api/a?b=c", &[host])),
+            "http://shop.example:3000/api/a?b=c"
+        );
+        let proxy = ("x-forwarded-proto", "https, http");
+        assert_eq!(
+            address(with("/api", &[host, proxy])),
+            "https://shop.example:3000/api"
+        );
+        assert_eq!(address(with("/", &[])), "http://localhost/");
+        assert_eq!(
+            address(with("https://a.example/x", &[])),
+            "https://a.example/x"
+        );
     }
 }

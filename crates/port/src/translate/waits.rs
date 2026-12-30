@@ -10,7 +10,9 @@ use super::{
     Body, Kind, LATER_WAIT, Part, Result, Sink, Source, Stop, Term, Translator,
     blocks::{always_leaves, before_returns, end_of, optional_returns},
     calls::{is_plain, single},
-    can_fail, ends, is_whole,
+    can_fail,
+    changes::READS_LATER,
+    ends, is_whole,
     loops::CONTINUE_EACH,
     mentions,
     outputs::{Output, as_result},
@@ -775,6 +777,29 @@ impl<'a> Translator<'_, 'a> {
             ),
             false => self.package_function(&call.callee).as_deref() == Some("after"),
         };
+        if is_later && let Some(first) = first {
+            let delay = call.arguments.get(1).and_then(Argument::as_expression);
+            if let Some(code) = self.started_again(first, delay)? {
+                return Ok(Some(code));
+            }
+        }
+        if let Some(code) = self.started_now(call)? {
+            return Ok(Some(code));
+        }
+        if is_later
+            && let Some(first) = first
+            && self.function_at(first).is_none()
+            && let Ok(function) = self.value(first)
+            && let Kind::Function(work) = function.kind
+            && work.is_later
+        {
+            let delay = call.arguments.get(1).and_then(Argument::as_expression);
+            return self
+                .in_background(delay, span, |own| {
+                    Ok(format!("{};", own.call_with(first, &[])?.code))
+                })
+                .map(Some);
+        }
         if is_later && let Some(source) = first.and_then(|first| self.function_at(first)) {
             let delay = call.arguments.get(1).and_then(Argument::as_expression);
             return self
@@ -799,7 +824,8 @@ impl<'a> Translator<'_, 'a> {
             Some(Part::Static(callee))
                 if matches!(callee.property.name.as_str(), "catch" | "finally" | "then")
         );
-        if is_chain && code.is_err() {
+        let is_too_late = matches!(&code, Err(Stop::Reason(reason)) if reason.is(READS_LATER));
+        if is_chain && code.is_err() || is_too_late {
             return code.map(Some);
         }
         Ok(code.ok().filter(|code| code.contains(LATER_WAIT)))

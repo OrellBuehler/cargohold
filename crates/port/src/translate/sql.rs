@@ -121,8 +121,53 @@ impl<'a> Translator<'_, 'a> {
             Kind::Text | Kind::Constant if term.constant.is_string() || term.constant.is_null() => {
                 Ok(format!("sql({}, [])", self.by_reference(&term)?))
             }
+            Kind::Json | Kind::Optional | Kind::Owned | Kind::Scalar => {
+                Ok(format!("sql({}, [])", self.by_reference(&term)?))
+            }
             _ => stop("runs a query that is not written as SQL"),
         }
+    }
+
+    fn pool_query(&mut self, call: &CallExpression<'a>) -> Result<Option<Term>> {
+        let Some(Part::Static(callee)) = part(&call.callee) else {
+            return Ok(None);
+        };
+        let arguments = only_expressions(&call.arguments).unwrap_or_default();
+        let (text, values) = match arguments.as_slice() {
+            [options]
+                if let Expression::ObjectExpression(options) = options.get_inner_expression() =>
+            {
+                let mut given = (None, None);
+                for option in self.properties(options)? {
+                    match option {
+                        Property::Value(name, value) if name == "text" => given.0 = Some(value),
+                        Property::Value(name, value) if name == "values" => given.1 = Some(value),
+                        _ => return stop("runs SQL with computed options"),
+                    }
+                }
+                (given.0, given.1)
+            }
+            [text] => (Some(*text), None),
+            [text, values] => (Some(*text), Some(*values)),
+            _ => return Ok(None),
+        };
+        let (Some(text), Ok(object)) = (text, self.try_out(|own| own.value(&callee.object))) else {
+            return Ok(None);
+        };
+        if object.kind != Kind::Drizzle {
+            return Ok(None);
+        }
+        let text = self.value(text)?;
+        let text = self.by_reference(&text)?;
+        let values = match values {
+            Some(values) => {
+                let values = self.value(values)?;
+                self.by_reference(&values)?
+            }
+            None => "Value::Null".into(),
+        };
+        let code = format!("{}.query({text}, {values})", object.code);
+        self.wait(&code, Kind::Owned).map(Some)
     }
 
     fn connection(&mut self, term: &Term) -> Result<String> {
@@ -143,6 +188,9 @@ impl<'a> Translator<'_, 'a> {
         let method = callee.property.name.as_str();
         if self.is_sql(&callee.object) {
             return self.sql_function(method, call).map(Some);
+        }
+        if method == "query" {
+            return self.pool_query(call);
         }
         if !matches!(method, "all" | "execute" | "get" | "run") {
             return Ok(None);

@@ -498,6 +498,16 @@ impl<'a> Translator<'_, 'a> {
         })
     }
 
+    pub fn known_option(&mut self, key: &str, value: &Expression<'a>) -> Result<Term> {
+        if key == "where"
+            && let Expression::ObjectExpression(object) = value.get_inner_expression()
+            && let Ok(filter) = self.filter(object)
+        {
+            return Ok(Term::new(filter, Kind::Unknown("where")));
+        }
+        self.value(value)
+    }
+
     fn condition_of_query(&mut self, value: &Given<'_, 'a>) -> Result<String> {
         if let Given::Own(value) = value
             && let Expression::ObjectExpression(object) = value.get_inner_expression()
@@ -506,6 +516,9 @@ impl<'a> Translator<'_, 'a> {
             return Ok(filter);
         }
         let term = self.given_option(value)?;
+        if term.kind == Kind::Unknown("where") {
+            return Ok(term.code);
+        }
         match term.constant.is_object() {
             true => Ok(filter(&term.constant)),
             false => Ok(format!("Where::from({})", self.document(&term)?)),

@@ -255,6 +255,16 @@ impl<'a> Translator<'_, 'a> {
                 }
                 Property::Computed(..) => return stop("returns other arguments of an operation"),
             };
+            if key == "data" {
+                let data = self.object_of(value)?;
+                let data = self.document(&data)?;
+                let name = self.name("data");
+                self.names.remove(&name);
+                lines.push_str(&format!("let {name} = {data};\n"));
+                code.push_str(&format!(".with_data_of({name})"));
+                self.filled.insert(DATA.into());
+                continue;
+            }
             if !ARGUMENTS.contains(&key.as_str()) {
                 return stop(format!("sets \"{key}\" of the arguments of an operation"));
             }

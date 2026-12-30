@@ -4381,11 +4381,11 @@ fn the_reason_is_what_a_helper_was_given() {
             }
             const rule = async (req) => {
                 const url = new URL(req.url)
-                await save(req, url.hostname)
+                await save(req, url.fragment)
                 return Response.json({})
             }"
         ),
-        "reads `hostname`"
+        "reads `fragment`"
     );
 }
 
@@ -4404,5 +4404,253 @@ fn large_numbers_have_a_type() {
          let most = req.query.prop(\"most\").defined_or(5000000000_i64);\n\
          json_response(StatusCode::OK, &Document::new().with(\"at\", \
          valid_iso_date(at)?).with(\"most\", &most).with(\"least\", 2))"
+    );
+}
+
+#[test]
+fn work_can_wait_until_a_transaction_ends() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const afterwards = (req, work) => {
+                const started = Date.now()
+                const look = () => {
+                    if (req.transactionID && Date.now() - started < 9000) {
+                        setTimeout(look, 25).unref?.()
+                        return
+                    }
+                    work()
+                }
+                setTimeout(look, 25).unref?.()
+            }
+            const rule = (req) => {
+                afterwards(req, () => {
+                    void req.payload.sendEmail({ to: 'a@b.ch', subject: 'Saved' })
+                })
+                return Response.json({})
+            }"
+        ),
+        "fn afterwards(req: &Req, work: impl Future<Output = Result<()>> + Send + 'static) {\n\
+         let started = now_ms();\n\
+         {\n\
+         let req = req.clone();\n\
+         in_background(async move {\n\
+         sleep(25).await;\n\
+         loop {\n\
+         if open_transaction(&req).is_some() && (now_ms() - started) < 9000.0 {\n\
+         sleep(25).await;\n\
+         continue;\n\
+         }\n\
+         work.await?;\n\
+         break;\n\
+         }\n\
+         Ok(())\n\
+         });\n\
+         }\n\
+         }\n\
+         afterwards(&req, {\n\
+         let req = req.clone();\n\
+         async move {\n\
+         {\n\
+         let req = req.clone();\n\
+         in_background(async move {\n\
+         req.cms.send_email(EmailMessage::default().to([\"a@b.ch\"]).subject(\"Saved\")).await?;\n\
+         Ok(())\n\
+         });\n\
+         }\n\
+         Ok(())\n\
+         }\n\
+         });\n\
+         json_response(StatusCode::OK, &json!({}))"
+    );
+}
+
+#[test]
+fn a_helper_can_do_without_a_request() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import type { BasePayload, PayloadRequest } from 'payload'
+            const count = async (payload: BasePayload, name: string, req?: PayloadRequest) => {
+                let found: { totalDocs: number }
+                try {
+                    found = await payload.count({ collection: 'posts', where: { name: { equals: name } }, req })
+                } catch (error) {
+                    if (!(await req?.transactionID)) return 0
+                    throw error
+                }
+                return found.totalDocs
+            }
+            const rule = async (req) => {
+                const one = await count(req.payload, 'a')
+                return Response.json({ one, two: await count(req.payload, 'b', req) })
+            }"
+        ),
+        "async fn count(cms: &Cms, name: Option<&Value>) -> Result<Option<Value>> {\n\
+         let found = match \
+         cms.count(Count::new(\"posts\").filter(field(\"name\").equals(name.cloned()))).await \
+         {\n\
+         Ok(found) => found,\n\
+         Err(_) => {\n\
+         return Ok(Some(json!(0)));\n\
+         }\n\
+         };\n\
+         Ok(Some(Value::from(found.total_docs)))\n\
+         }\n\
+         async fn count(cms: &Cms, name: Option<&Value>, req: &Req) -> Result<Option<Value>> {\n\
+         let found = match \
+         cms.count(Count::new(\"posts\").filter(field(\"name\").equals(name.cloned())).req(req)).await \
+         {\n\
+         Ok(found) => found,\n\
+         Err(error) => {\n\
+         if req.transaction.is_none() {\n\
+         return Ok(Some(json!(0)));\n\
+         }\n\
+         return Err(error);\n\
+         }\n\
+         };\n\
+         Ok(Some(Value::from(found.total_docs)))\n\
+         }\n\
+         let one = count(&req.cms, Some(&Value::from(\"a\"))).await?;\n\
+         json_response(StatusCode::OK, &Document::new().with(\"one\", &one).with(\"two\", \
+         count(&req.cms, Some(&Value::from(\"b\")), &req).await?))"
+    );
+}
+
+#[test]
+fn the_arguments_of_an_operation_get_new_data() {
+    assert_eq!(
+        body(
+            &BEFORE_OPERATION,
+            "const rule = ({ args, operation }) => {
+                if (operation !== 'create') return args
+                return { ...args, data: { ...args.data, title: 'x' }, overrideAccess: true }
+            }"
+        ),
+        "if args.operation != HookOperation::Create {\n\
+         return Ok(None);\n\
+         }\n\
+         let data = Document::new().with_all(args.args.data_ref()).with(\"title\", \"x\");\n\
+         Ok(Some(args.args.with_data_of(data).with_arg(\"overrideAccess\", true)?))"
+    );
+}
+
+#[test]
+fn breadcrumbs_and_parts_of_the_config_are_ported() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import * as Sentry from '@sentry/nextjs'
+            const rule = (req) => {
+                Sentry.addBreadcrumb({ category: 'shop', message: 'opened', data: { id: req.query.id } })
+                const { admin, custom } = req.payload.config
+                return Response.json({ shop: custom?.shop, user: admin.user })
+            }"
+        ),
+        "add_breadcrumb(Document::new().with(\"category\", \"shop\").with(\"message\", \
+         \"opened\").with(\"data\", Document::new().with(\"id\", req.query.prop(\"id\"))));\n\
+         json_response(StatusCode::OK, &Document::new().with(\"shop\", \
+         part_of(&req.cms.config.custom).prop(\"shop\")).with(\"user\", \
+         part_of(&req.cms.config.admin).prop(\"user\")))"
+    );
+}
+
+#[test]
+fn parts_of_the_address_of_a_request_are_read() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = (req) => {
+                const url = new URL(req.url)
+                const next = new URL(req.url)
+                next.pathname = '/login'
+                next.searchParams.delete('page')
+                return Response.json({ host: url.host, origin: url.origin, next: next.toString() })
+            }"
+        ),
+        "let mut next = request_url(&req)?;\n\
+         next.set_pathname(\"/login\");\n\
+         next.delete_param(\"page\");\n\
+         json_response(StatusCode::OK, &Document::new().with(\"host\", \
+         request_url(&req)?.host()).with(\"origin\", \
+         request_url(&req)?.origin()).with(\"next\", next.to_string()))"
+    );
+}
+
+#[test]
+fn queries_are_kept_in_variables() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { sql } from '@payloadcms/db-postgres'
+            const rule = async (req) => {
+                let query = sql`SELECT * FROM posts`
+                if (req.query.id) query = sql`${query} WHERE id = ${Number(req.query.id)}`
+                const { rows } = await req.payload.db.drizzle.execute(query)
+                const { rowCount } = await req.payload.db.pool.query('SELECT $1', [req.query.name])
+                return Response.json({ rowCount, rows })
+            }"
+        ),
+        "let mut query: Sql = sql(\"SELECT * FROM posts\", []);\n\
+         if req.query.prop(\"id\").is_truthy() {\n\
+         query = sql(\"\", []).then(query.clone()).then(sql(\" WHERE id = $1\", \
+         [sql_number(req.query.prop(\"id\").to_number())]));\n\
+         }\n\
+         let source = req.cms.drizzle().execute(query.clone()).await?;\n\
+         let source_2 = req.cms.drizzle().query(\"SELECT $1\", \
+         json!([req.query.prop(\"name\").cloned()])).await?;\n\
+         json_response(StatusCode::OK, &Document::new().with(\"rowCount\", \
+         source_2.prop(\"rowCount\")).with(\"rows\", source.prop(\"rows\")))"
+    );
+}
+
+#[test]
+fn a_list_that_shrinks_in_a_loop_stays_by_hand() {
+    let shrinking = "const rule = ({ data }) => {
+        data.items.forEach((item, index) => {
+            if (!item.name) data.items.splice(index, 1)
+        })
+        return data
+    }";
+    assert_eq!(
+        reason(&BEFORE_CHANGE, shrinking),
+        "changes a list while it loops over it"
+    );
+    let shifted = "const rule = ({ data }) => {
+        const queue = [...data.items]
+        const first = queue[0]
+        queue.shift()
+        first.name = 'x'
+        return { first, queue }
+    }";
+    assert_eq!(
+        reason(&BEFORE_CHANGE, shifted),
+        "changes a value that is also kept elsewhere"
+    );
+}
+
+#[test]
+fn a_place_is_not_a_part_of_another_place() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const pages = [{ items: [] }]
+                const { items } = data
+                for (const item of items) {
+                    if (pages.at(-1).items.length > 1) pages.push({ items: [] })
+                    pages.at(-1).items.push(item)
+                }
+                return { pages }
+            }"
+        ),
+        "let mut pages: Option<Value> = Some(json!([{ \"items\": [] }]));\n\
+         for item in args.data.prop(\"items\").each().iter() {\n\
+         if pages.at(-1).prop(\"items\").length().to_number() > 1.0 {\n\
+         pages.append(json!({ \"items\": [] }));\n\
+         }\n\
+         pages.append_at(&[&(pages.length().to_number() - 1.0).to_string(), \"items\"], item);\n\
+         }\n\
+         Some(Document::new().with(\"pages\", &pages))"
     );
 }

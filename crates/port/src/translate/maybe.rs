@@ -1,22 +1,23 @@
 use oxc::ast::{
     AstKind,
     ast::{
-        AssignmentOperator, AssignmentTarget, BindingPattern, Expression, IfStatement, Statement,
-        VariableDeclaration,
+        AssignmentOperator, AssignmentTarget, BindingPattern, CatchClause, Expression, IfStatement,
+        Statement, VariableDeclaration,
     },
 };
 use oxc::semantic::SymbolId;
 use oxc::syntax::operator::UnaryOperator;
 
 use super::{
-    Kind, Local, Nothing, Part, Result, Term, Translator,
+    Kind, Local, Nothing, Part, Result, Stop, Term, Translator,
     blocks::always_leaves,
     can_fail, ends,
-    outputs::Output,
+    outputs::{Output, as_result},
     part,
     statements::branch,
     stop,
     values::{bare, is_only_for_need},
+    waits,
 };
 
 pub const LINK_OUTPUTS: [Output; 2] = [Output::Link, Output::MaybeLink];
@@ -26,6 +27,15 @@ pub const SQL_OUTPUTS: [Output; 4] = [
     Output::Sql,
     Output::MaybeSql,
 ];
+
+struct Tried<'a> {
+    name: &'a str,
+    symbol: SymbolId,
+    first: &'a [Statement<'a>],
+    value: &'a Expression<'a>,
+    last: &'a [Statement<'a>],
+    handler: &'a CatchClause<'a>,
+}
 
 pub fn whole(kind: Kind) -> Option<Kind> {
     match kind {
@@ -185,65 +195,159 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    pub fn tried_link(
+    fn tried_step(
+        &self,
+        declaration: &'a VariableDeclaration<'a>,
+        next: Option<&'a Statement<'a>>,
+    ) -> Option<Tried<'a>> {
+        let ([declarator], Statement::TryStatement(tried)) =
+            (declaration.declarations.as_slice(), next?)
+        else {
+            return None;
+        };
+        let (BindingPattern::BindingIdentifier(name), None) = (&declarator.id, &tried.finalizer)
+        else {
+            return None;
+        };
+        let init = declarator
+            .init
+            .as_ref()
+            .map(Expression::get_inner_expression);
+        let is_empty = match init {
+            None | Some(Expression::NullLiteral(_)) => true,
+            Some(init) => self.snippet(init) == "`undefined`",
+        };
+        let handler = tried.handler.as_ref()?;
+        let symbol = name.symbol_id();
+        let steps = &tried.block.body;
+        let (at, assignment) = steps.iter().enumerate().find_map(|(at, step)| match step {
+            Statement::ExpressionStatement(step) => match &step.expression {
+                Expression::AssignmentExpression(own) => match &own.left {
+                    AssignmentTarget::AssignmentTargetIdentifier(name)
+                        if self.symbol(name) == Some(symbol) =>
+                    {
+                        Some((at, own))
+                    }
+                    _ => None,
+                },
+                _ => None,
+            },
+            _ => None,
+        })?;
+        let semantic = &self.project.files[self.file].semantic;
+        let mut uses = semantic.symbol_references(symbol);
+        let writes = semantic.symbol_references(symbol);
+        let is_early = |at: u32| {
+            (tried.span.start..assignment.span.end).contains(&at)
+                || (handler.span.start..handler.span.end).contains(&at)
+        };
+        let is_whole = is_empty
+            && assignment.operator == AssignmentOperator::Assign
+            && writes.filter(|own| own.is_write()).count() == 1
+            && uses.all(|own| own.is_write() || !is_early(semantic.reference_span(own).start))
+            && ends(&handler.body.body);
+        is_whole.then_some(Tried {
+            name: name.name.as_str(),
+            symbol,
+            first: &steps[..at],
+            value: &assignment.right,
+            last: &steps[at + 1..],
+            handler,
+        })
+    }
+
+    pub fn tried_value(
         &mut self,
         declaration: &'a VariableDeclaration<'a>,
         next: Option<&'a Statement<'a>>,
         output: Option<Output>,
-    ) -> Result<Option<String>> {
-        let ([declarator], Some(Statement::TryStatement(tried))) =
-            (declaration.declarations.as_slice(), next)
-        else {
-            return Ok(None);
+        lines: &mut Vec<String>,
+    ) -> Result<bool> {
+        let Some(tried) = self.tried_step(declaration, next) else {
+            return Ok(false);
         };
-        let (BindingPattern::BindingIdentifier(name), None, None, Some(handler)) = (
-            &declarator.id,
-            &declarator.init,
-            &tried.finalizer,
-            &tried.handler,
-        ) else {
-            return Ok(None);
-        };
-        let [Statement::ExpressionStatement(step)] = tried.block.body.as_slice() else {
-            return Ok(None);
-        };
-        let Expression::AssignmentExpression(assignment) = &step.expression else {
-            return Ok(None);
-        };
-        let symbol = name.symbol_id();
-        let is_own = matches!(&assignment.left, AssignmentTarget::AssignmentTargetIdentifier(own)
-            if self.symbol(own) == Some(symbol));
-        let semantic = &self.project.files[self.file].semantic;
-        let writes = semantic.symbol_references(symbol);
-        if !is_own
-            || assignment.operator != AssignmentOperator::Assign
-            || self.makes_link(&assignment.right) != Some(Kind::Link)
-            || writes.filter(|reference| reference.is_write()).count() != 1
-            || !ends(&handler.body.body)
-        {
-            return Ok(None);
-        }
+        let before = self.clone();
         let throws = std::mem::replace(&mut self.mode.throws, true);
-        let link = self.value(&assignment.right);
+        let jumps = std::mem::take(&mut self.jumps);
+        let work = self.work_to_try(&tried);
         self.mode.throws = throws;
-        let link = link?;
-        let Some(link) = link.code.strip_suffix('?').filter(|code| !can_fail(code)) else {
-            return Ok(None);
+        self.jumps = jumps;
+        let (work, term) = match work {
+            Ok(Some(work)) => work,
+            Ok(None) | Err(Stop::Reason(_)) => {
+                *self = before;
+                return Ok(false);
+            }
+            Err(stop) => return Err(stop),
         };
-        let link = link.to_string();
-        let (error, steps) = self.handled(handler, output)?;
+        let (error, steps) = self.handled(tried.handler, output)?;
         if !always_leaves(&steps) {
+            *self = before;
+            return Ok(false);
+        }
+        let own = self.name(tried.name);
+        self.names.remove(&own);
+        if term.kind == Kind::Link {
+            self.names.insert(own.clone());
+            lines.push(match error.as_str() {
+                "_" => format!("let Ok({own}) = {work} else {{\n{steps}\n}};"),
+                _ => format!(
+                    "let {own} = match {work} {{\nOk({own}) => {own},\nErr({error}) => {{\n{steps}\n}}\n}};"
+                ),
+            });
+            let link = Local::Term(Term::place(own, Kind::Link));
+            self.locals.insert(tried.symbol, link);
+            return Ok(true);
+        }
+        let code =
+            format!("match {work} {{\nOk({own}) => {own},\nErr({error}) => {{\n{steps}\n}}\n}}");
+        let term = self.declare_as(tried.name, Term { code, ..term }, lines);
+        self.locals.insert(tried.symbol, Local::Term(term));
+        Ok(true)
+    }
+
+    fn work_to_try(&mut self, tried: &Tried<'a>) -> Result<Option<(String, Term)>> {
+        let first = self.statements(tried.first, None, None)?;
+        let term = self.any_value(tried.value)?;
+        let is_known = matches!(
+            term.kind,
+            Kind::Document
+                | Kind::Documents
+                | Kind::Fetched
+                | Kind::Fields(_)
+                | Kind::Item
+                | Kind::Link
+                | Kind::Optional
+                | Kind::Owned
+                | Kind::Text
+        );
+        if !is_known || term.is_place {
             return Ok(None);
         }
-        let name = self.name(name.name.as_str());
-        self.locals
-            .insert(symbol, Local::Term(Term::place(&*name, Kind::Link)));
-        Ok(Some(match error.as_str() {
-            "_" => format!("let Ok({name}) = {link} else {{\n{steps}\n}};"),
-            _ => format!(
-                "let {name} = match {link} {{\nOk({name}) => {name},\nErr({error}) => {{\n{steps}\n}}\n}};"
-            ),
-        }))
+        let mut lines = vec![first];
+        let result = match tried.last {
+            [] => as_result(&term.code),
+            last => {
+                let own = self.declare_as(tried.name, term.clone(), &mut lines);
+                let name = own.code.clone();
+                self.locals.insert(tried.symbol, Local::Term(own));
+                lines.push(self.statements(last, None, None)?);
+                self.names.remove(&name);
+                format!("Ok({name})")
+            }
+        };
+        let first = lines.join("\n");
+        if !can_fail(&term.code) && !can_fail(&first) {
+            return Ok(None);
+        }
+        let work = match (first.is_empty() && !can_fail(&result), waits(&first)) {
+            (true, _) if !result.starts_with("Ok(") => result,
+            (_, false) if !waits(&result) => {
+                format!("run(|| -> Result<_> {{\n{first}\n{result}\n}})")
+            }
+            _ => format!("run_async(async {{\n{first}\n{result}\n}}).await"),
+        };
+        Ok(Some((work, term)))
     }
 
     pub fn without_nothing(

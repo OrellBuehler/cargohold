@@ -162,7 +162,7 @@ impl<'a> Translator<'_, 'a> {
         match expression.get_inner_expression() {
             Expression::Identifier(identifier) => self.identifier(identifier),
             Expression::ThisExpression(_) => match self.owner.clone() {
-                Some(owner) => self.known_part(owner, "this".into()),
+                Some(owner) => self.known_part(owner.clone(), "this".into(), &owner),
                 None => stop("uses `this`"),
             },
             Expression::TemplateLiteral(template) => self.template(template),
@@ -208,7 +208,7 @@ impl<'a> Translator<'_, 'a> {
             inner @ (Expression::ArrayExpression(_) | Expression::ObjectExpression(_))
                 if let Some(value) = self.literal(inner.span()) =>
             {
-                self.known_part(value, self.snippet(expression))
+                self.known_part(value.clone(), self.snippet(expression), &value)
             }
             Expression::ObjectExpression(object) => self.object(object),
             Expression::ArrayExpression(array) => self.array(array),
@@ -421,6 +421,11 @@ impl<'a> Translator<'_, 'a> {
             let name = self.text(key)?;
             return Ok(Term::new(format!("env::var({name}).ok()"), Kind::Scalar));
         }
+        if object.kind == Kind::Raw {
+            let bytes = self.by_reference(&Term::place(&*object.code, Kind::Document))?;
+            let at = self.by_reference(key)?;
+            return Ok(Term::new(format!("byte_at({bytes}, {at})"), Kind::Owned));
+        }
         let term_kind = key.kind;
         if object.kind == Kind::Documents && object.is_place && key.kind == Kind::Integer {
             let code = format!("{}.get({} as usize)", object.code, key.code);
@@ -443,8 +448,9 @@ impl<'a> Translator<'_, 'a> {
             _ => self.name_text(key)?,
         };
         match object.kind {
-            Kind::Header | Kind::Scalar | Kind::Text
-                if matches!(term_kind, Kind::Integer | Kind::Number) =>
+            Kind::Constant | Kind::Header | Kind::Scalar | Kind::Text
+                if (object.kind != Kind::Constant || object.constant.is_string())
+                    && matches!(term_kind, Kind::Integer | Kind::Number) =>
             {
                 let text = self.reference(object)?;
                 Ok(Term::new(
@@ -599,8 +605,11 @@ impl<'a> Translator<'_, 'a> {
                 | Kind::Date
                 | Kind::Document
                 | Kind::Object
+                | Kind::Cms
                 | Kind::Drizzle
                 | Kind::Fetched
+                | Kind::Raw
+                | Kind::Request
                 | Kind::Sql
                 | Kind::Response => Some(false),
                 _ => None,
@@ -714,6 +723,14 @@ impl<'a> Translator<'_, 'a> {
         let test = test.into_code();
         let yes = self.value(&conditional.consequent)?;
         let no = self.value(&conditional.alternate)?;
+        if yes.kind == Kind::Error && no.kind == Kind::Error {
+            let [yes, no] = [yes, no].map(|own| match own.is_place {
+                true => format!("{}.rethrown()", own.code),
+                false => own.code,
+            });
+            let code = format!("if {test} {{\n{yes}\n}} else {{\n{no}\n}}");
+            return Ok(Term::new(code, Kind::Error));
+        }
         if let Some(choice) = self.either(&test, &yes, &no) {
             return Ok(choice);
         }
@@ -1061,8 +1078,11 @@ impl<'a> Translator<'_, 'a> {
             }),
             Kind::Collections => Ok(format!("collections_by_slug(&{})", term.code)),
             Kind::Fields(members) if is_answer(members) => Ok(format!("json!({})", term.code)),
-            Kind::Address
-            | Kind::BigInt
+            Kind::Address => {
+                let link = self.request_url(term)?;
+                self.reference(&link)
+            }
+            Kind::BigInt
             | Kind::Bytes
             | Kind::Class
             | Kind::Cms

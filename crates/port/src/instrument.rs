@@ -14,6 +14,7 @@ use oxc::{
 
 use crate::{
     json,
+    methods::is_method,
     project::{FileId, Project, SiteId, SiteKind, Source},
 };
 
@@ -224,11 +225,20 @@ fn own_methods(project: &Project<'_>, id: FileId, site: SiteId) -> String {
         .properties
         .iter()
         .filter_map(|property| {
-            let ObjectPropertyKind::MethodProperty(method) = property else {
-                return None;
+            let (key, function) = match property {
+                ObjectPropertyKind::MethodProperty(method) => (&method.key, &method.value),
+                ObjectPropertyKind::ObjectProperty(own) => match &own.value {
+                    Expression::FunctionExpression(function)
+                        if is_method(function, project.files[id].source) =>
+                    {
+                        (&own.key, function)
+                    }
+                    _ => return None,
+                },
+                ObjectPropertyKind::SpreadProperty(_) => return None,
             };
-            let name = json::key(&method.key)?;
-            let site = project.site_of(id, method.value.span)?;
+            let name = json::key(key)?;
+            let site = project.site_of(id, function.span)?;
             Some(format!(
                 "{}: [{site}, {}]",
                 serde_json::Value::from(name),
@@ -302,7 +312,7 @@ fn instrument_function(project: &Project<'_>, id: FileId, site: SiteId, edits: &
         let is_method = matches!(
             nodes.parent_kind(node),
             AstKind::ObjectMethodProperty(_) | AstKind::MethodDefinition(_)
-        );
+        ) || is_method(function, file.source);
         if is_method || function.params.kind == FormalParameterKind::Signature {
             return;
         }

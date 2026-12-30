@@ -265,7 +265,38 @@ impl<'a> Translator<'_, 'a> {
         })
     }
 
-    pub fn compared_by(&mut self, order: &Expression<'a>, kind: Kind) -> Result<String> {
+    pub fn sorted(&mut self, list: &str, order: &Expression<'a>) -> Result<String> {
+        let names = self.names.clone();
+        match self.compared_by(order, Kind::Item, false) {
+            Err(stop) if self.can_try(&stop) => {
+                self.names = names;
+                self.must_throw()?;
+                let order = self.compared_by(order, Kind::Item, true)?;
+                Ok(format!("{list}.try_sorted({order})?"))
+            }
+            order => Ok(format!("{list}.sorted({})", order?)),
+        }
+    }
+
+    pub fn sorted_documents(&mut self, list: &str, order: &Expression<'a>) -> Result<String> {
+        let names = self.names.clone();
+        match self.compared_by(order, Kind::Object, false) {
+            Err(stop) if self.can_try(&stop) => {
+                self.names = names;
+                self.must_throw()?;
+                let order = self.compared_by(order, Kind::Object, true)?;
+                Ok(format!("try_sort_documents(&mut {list}, {order})?;"))
+            }
+            order => Ok(format!("sort_documents(&mut {list}, {});", order?)),
+        }
+    }
+
+    fn compared_by(
+        &mut self,
+        order: &Expression<'a>,
+        kind: Kind,
+        can_throw: bool,
+    ) -> Result<String> {
         let source = self.function_at(order);
         let one = self.name(parameter_name(source.as_ref(), 0, "one"));
         let two = self.name(parameter_name(source.as_ref(), 1, "two"));
@@ -282,6 +313,17 @@ impl<'a> Translator<'_, 'a> {
         }
         let code = self.inside_callback(|own| {
             own.called(order, &given, |own, source| {
+                if can_throw {
+                    own.mode.fills_output = false;
+                    let names = own.names.clone();
+                    let lent = std::mem::replace(&mut own.lent, names);
+                    let code = own.body(source.body, Output::Number);
+                    own.lent = lent;
+                    return match single(source.body) {
+                        Some(_) => code,
+                        None => Ok(format!("{{\n{}\n}}", code?)),
+                    };
+                }
                 if single(source.body).is_none() {
                     return own.steps(source, Output::Number);
                 }
@@ -294,7 +336,7 @@ impl<'a> Translator<'_, 'a> {
         self.names.remove(&one);
         self.names.remove(&two);
         let code = passed(&passed(bare(&code?), &one), &two);
-        if can_fail(&code) {
+        if can_fail(&code) && !can_throw {
             return stop(FAILS_IN_CALLBACK);
         }
         Ok(format!("|{one}, {two}| {code}"))

@@ -15,6 +15,7 @@ mod files;
 mod functions;
 mod hashes;
 mod intl;
+mod latest;
 mod limits;
 mod local_api;
 mod locks;
@@ -45,6 +46,7 @@ mod tasks;
 #[cfg(test)]
 mod tests;
 mod texts;
+mod timers;
 mod transactions;
 mod values;
 mod variables;
@@ -69,7 +71,7 @@ use oxc::{
     semantic::SymbolId,
     span::{GetSpan, Span},
 };
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::{
     closure::NODE_ENV,
@@ -125,6 +127,7 @@ const TOO_MUCH_WORK: &str = "takes too many steps to convert, so reasons can be 
 const LOOP: &str = "calls a function that calls it";
 const LATER_WAIT: &str = ".\0await";
 const OWN: char = '\u{2}';
+const TAKEN: char = '\u{5}';
 
 type Result<T> = std::result::Result<T, Stop>;
 
@@ -348,6 +351,7 @@ struct Translator<'t, 'a> {
     ran_task: bool,
     is_in_loop: bool,
     is_in_callback: bool,
+    again: Option<SymbolId>,
     is_nested: bool,
     keeps_values: bool,
     sink: Option<Sink>,
@@ -417,7 +421,9 @@ impl Jumps {
 struct Captures {
     can_change: bool,
     given: Option<Span>,
+    is_late: bool,
     is_renewed: bool,
+    later: Option<Span>,
     outer: BTreeSet<SymbolId>,
     taken: BTreeMap<String, Capture>,
 }
@@ -735,7 +741,7 @@ fn without_run(mut body: String) -> String {
 }
 
 fn finished(body: &str) -> String {
-    let mut body = without_run(body.replace(LATER_WAIT, WAIT));
+    let mut body = without_run(body.replace(LATER_WAIT, WAIT).replace(OWN, ""));
     for (call, _) in constants(&body) {
         body = passed(&body, &call);
     }
@@ -1199,6 +1205,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             ran_task: false,
             is_in_loop: false,
             is_in_callback: false,
+            again: None,
             is_nested: false,
             keeps_values: false,
             sink: None,
@@ -1521,6 +1528,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             ran_task: self.ran_task,
             is_in_loop: self.is_in_loop,
             is_in_callback: self.is_in_callback,
+            again: None,
             is_nested: true,
             keeps_values: self.keeps_values,
             sink: None,
@@ -1708,9 +1716,11 @@ impl<'t, 'a> Translator<'t, 'a> {
         let Some(value) = value else {
             return unknown();
         };
+        let is_written = self.is_written(&place);
+        let is_setting = |value: &Value| !is_written && self.graph.holds_environment(value);
         match self.graph.item(value) {
             Item::Undefined => Ok(Term::undefined()),
-            Item::Plain(value) if self.graph.holds_environment(value) => unknown(),
+            Item::Plain(value) if is_setting(value) => unknown(),
             Item::Plain(Value::Object(number)) => match self.special_number(number) {
                 Some(term) => term,
                 None => unknown(),
@@ -1730,7 +1740,7 @@ impl<'t, 'a> Translator<'t, 'a> {
                 }
                 if let Some((name @ ("Map" | "Set"), items)) = self.graph.collection(value)
                     && is_fixed
-                    && !self.graph.holds_environment(&items)
+                    && !is_setting(&items)
                     && let Some(call) = constant_call(index, &place)
                 {
                     let kind = if name == "Map" { Kind::Map } else { Kind::Set };
@@ -1739,7 +1749,7 @@ impl<'t, 'a> Translator<'t, 'a> {
                 let known = self
                     .graph
                     .plain(value, 0)
-                    .filter(|known| is_fixed && !self.graph.holds_environment(known));
+                    .filter(|known| is_fixed && !is_setting(known));
                 Ok(match (known, constant_call(index, &place)) {
                     (Some(known), _) if is_short_list(&known) => Term::constant(known),
                     (Some(known), Some(call)) => Term {
@@ -1754,6 +1764,14 @@ impl<'t, 'a> Translator<'t, 'a> {
                 })
             }
         }
+    }
+
+    pub fn is_written(&self, place: &Resolved) -> bool {
+        let Resolved::Local(file, symbol) = *place else {
+            return false;
+        };
+        let initializer = self.project.files[file].initializer(symbol);
+        initializer.is_some_and(|own| self.project.is_written(file, own.span()))
     }
 
     pub fn plain_term(&self, value: &Value) -> Term {
@@ -1827,6 +1845,13 @@ impl<'t, 'a> Translator<'t, 'a> {
             }
         }
         match value {
+            Some(value) if self.project.uses_sql => {
+                let name = format!("{}_{}", name.name, member.property.name);
+                match self.sql_constant(file, &name, value)? {
+                    Some(term) => Ok(Some(term)),
+                    None => self.environment_value(file, value),
+                }
+            }
             Some(value) => self.environment_value(file, value),
             None => Ok(None),
         }
@@ -1839,6 +1864,11 @@ impl<'t, 'a> Translator<'t, 'a> {
         if self.is_filled(&term.code, key) {
             return stop(format!("reads `{key}` after it changed"));
         }
+        let is_late = self.captures.as_ref().is_some_and(|own| own.is_late);
+        if term.kind == Kind::Request && key == "transactionID" && is_late {
+            let code = format!("open_transaction(&{})", term.code);
+            return Ok(Term::new(code, Kind::MaybeTransaction));
+        }
         if matches!(term.known, Value::Array(_) | Value::Object(_)) {
             if let (Value::Array(items), "length") = (&term.known, key) {
                 return Ok(Term::constant(items.len().into()));
@@ -1847,7 +1877,10 @@ impl<'t, 'a> Translator<'t, 'a> {
                 None if term.known.is_array() => {
                     Term::place(format!("{}.prop({})", term.code, quote(key)), Kind::Json)
                 }
-                None => return stop(format!("reads `{key}` of a constant that lacks it")),
+                None if term.known.as_object().is_some_and(Map::is_empty) => {
+                    return stop(format!("reads `{key}` of an empty object"));
+                }
+                None => Term::undefined(),
                 Some(Value::Array(_) | Value::Object(_)) => Term {
                     known: term.known[key].clone(),
                     ..Term::place(format!("{}.prop({})", term.code, quote(key)), Kind::Json)
@@ -1912,6 +1945,10 @@ impl<'t, 'a> Translator<'t, 'a> {
                 format!("listed_{key}(&{})", term.code),
                 Kind::Json,
             )),
+            Kind::Fields(CONFIG) if matches!(key, "admin" | "cors" | "csrf" | "custom") => {
+                let code = format!("part_of(&{}.{key})", term.code);
+                Ok(Term::new(code, Kind::Owned))
+            }
             Kind::Dated => self.dated_member(term, key),
             Kind::Fields(PARSED) if key == "data" => {
                 Ok(self.with_dates(find(PARSED)?, &term.constant))
@@ -1919,6 +1956,10 @@ impl<'t, 'a> Translator<'t, 'a> {
             Kind::Fields(table) => find(table),
             Kind::Error | Kind::SchemaError if key == "issues" => {
                 Ok(Term::new(format!("{}.issues()", term.code), Kind::Json))
+            }
+            Kind::Address if !ADDRESS.iter().any(|(own, ..)| *own == key) => {
+                let link = self.request_url(term)?;
+                self.member(&link, key)
             }
             Kind::Address => find(ADDRESS),
             Kind::Fetched => find(FETCHED),
@@ -1939,6 +1980,14 @@ impl<'t, 'a> Translator<'t, 'a> {
             }
             Kind::Headers if matches!(key, "entries" | "forEach" | "get" | "has" | "keys") => {
                 Ok(Term::new(key, Kind::Method))
+            }
+            Kind::Request
+                if LINK.iter().any(|(own, ..)| *own == key)
+                    && !REQUEST.iter().any(|(own, ..)| *own == key) =>
+            {
+                let address = Term::place(format!("{}.uri", term.code), Kind::Address);
+                let link = self.request_url(&address)?;
+                self.member(&link, key)
             }
             Kind::Request => find(REQUEST),
             Kind::Cms if key == "secret" => Ok(Term::new(
@@ -2054,7 +2103,9 @@ impl<'t, 'a> Translator<'t, 'a> {
             Kind::Data => {
                 let found = self.graph.member(&term.constant, key).cloned();
                 match found {
-                    Some(value) => self.known_part(value, format!("{}.{key}", term.code)),
+                    Some(value) => {
+                        self.known_part(value, format!("{}.{key}", term.code), &term.constant)
+                    }
                     None if self.lacks(&term.constant, key) => Ok(Term::undefined()),
                     None => stop(format!("reads `{key}` of `{}`", term.code)),
                 }

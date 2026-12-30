@@ -51,7 +51,7 @@ mod when;
 pub mod zod;
 
 pub use aborter::Aborter;
-pub use address::Url;
+pub use address::{Url, request_url};
 pub use assign::{Append, Assign, AssignShared, Take};
 pub use big_int::*;
 pub use bytes::Bytes;
@@ -85,12 +85,13 @@ pub use login::{
 };
 pub use next::{revalidate_path, revalidate_path_as, revalidate_tag, revalidate_tag_as};
 pub use number::{
-    count_of, hypot, in_radix, largest, letters_of, nanoid, numbers, parse_float, parse_int,
-    random, random_int, random_uuid, sign, smallest, to_fixed, to_int32,
+    clz32, count_of, fround, hypot, imul, in_radix, largest, letters_of, nanoid, numbers,
+    parse_float, parse_int, random, random_int, random_uuid, sign, smallest, to_fixed, to_int32,
 };
 pub use object::{
     Entries, add, empty_list, entries, entries_mut, join_lists, keys, objects_mut, parse_json,
-    sort_documents, stringify, stringify_with, sum_of, values, values_mut, without,
+    sort_documents, stringify, stringify_with, sum_of, try_sort_documents, values, values_mut,
+    without,
 };
 pub use operation::{ChangeFile, OperationParts, ResultParts};
 pub use or_null::OrNull;
@@ -101,20 +102,20 @@ pub use path::{
 pub use pattern::{Found, Pattern, Search};
 pub use prop::{Key, Prop};
 pub use query::{joins_of, populate_of, select_of};
-pub use recode::{byte_list, bytes_of, recode, text_of};
+pub use recode::{byte_at, byte_list, byte_part, bytes_of, join_bytes, recode, text_of};
 pub use request::{read_json, read_text};
 pub use response::{Answer, Answered, WithHeader, bytes_response, empty_response, text_response};
 pub use run::{NotPorted, OrExit, in_background, now_ms, run, run_async, settled, sleep, within};
 pub use schedule::ScheduleParts;
-pub use sentry::{capture_exception, capture_message};
+pub use sentry::{add_breadcrumb, capture_exception, capture_message};
 pub use set::{Map, Set, from_entries};
 pub use shared::{Borrowed, Common, Held, Shared};
 pub use slug::Slug;
 pub use sql::{Connected, Connections, Drizzle, Sql, sql, sql_list, sql_name, sql_number};
 pub use timers::{clear_timer, every, set_interval, set_timeout};
 pub use transaction::{
-    commit_if_open, commit_transaction, init_transaction, kill_transaction, request_in,
-    request_with, roll_back_if_open,
+    commit_if_open, commit_transaction, init_transaction, kill_transaction, open_transaction,
+    request_in, request_with, roll_back_if_open,
 };
 pub use uri::{
     Query, SearchParams, decode_uri, decode_uri_component, encode_uri, encode_uri_component,

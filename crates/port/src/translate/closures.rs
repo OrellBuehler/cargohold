@@ -4,7 +4,7 @@ use oxc::{
         ast::{BindingPattern, Expression},
     },
     semantic::{AstNodes, NodeId},
-    span::GetSpan,
+    span::{GetSpan, Span},
 };
 
 use super::{
@@ -15,6 +15,7 @@ use super::{
     responses::RESPONSE_AS_VALUE,
     states::SHARED,
     stop,
+    timers::is_started,
     values::bare,
 };
 use crate::project::FileId;
@@ -35,6 +36,7 @@ const LIST_METHODS: &[&str] = &[
 pub struct Work {
     pub arity: usize,
     pub is_async: bool,
+    pub is_later: bool,
     is_kept: bool,
     can_fail: bool,
     gives: Gives,
@@ -73,6 +75,9 @@ impl Work {
     }
 
     pub fn rust(self, is_boxed: bool) -> String {
+        if self.is_later {
+            return "impl Future<Output = Result<()>> + Send + 'static".into();
+        }
         let given = if self.is_async {
             "Option<Value>"
         } else {
@@ -111,6 +116,7 @@ impl Work {
 pub struct Uses {
     is_unknown: bool,
     calls: usize,
+    later: usize,
     given: usize,
     lists: usize,
     others: usize,
@@ -129,7 +135,7 @@ impl Uses {
 }
 
 impl<'a> Translator<'_, 'a> {
-    pub fn uses_of(&self, file: FileId, found: Vec<NodeId>) -> Uses {
+    pub fn uses_of(&self, file: FileId, found: Vec<NodeId>, function: Span) -> Uses {
         let semantic = &self.project.files[file].semantic;
         let nodes = semantic.nodes();
         let mut uses = Uses::default();
@@ -139,6 +145,11 @@ impl<'a> Translator<'_, 'a> {
                 uses.others += 1;
                 continue;
             };
+            if is_started(nodes, node) {
+                uses.calls += 1;
+                uses.later += 1;
+                continue;
+            }
             if call.callee.span() != own {
                 match part(&call.callee) {
                     Some(Part::Static(callee))
@@ -153,6 +164,8 @@ impl<'a> Translator<'_, 'a> {
                 continue;
             }
             uses.calls += 1;
+            let call_node = nodes.parent_id(node);
+            uses.later += usize::from(self.project.is_called_later(file, call_node, function));
             uses.given = uses.given.max(call.arguments.len());
             for (at, argument) in call.arguments.iter().enumerate().take(8) {
                 let argument = argument.as_expression();
@@ -178,7 +191,7 @@ impl<'a> Translator<'_, 'a> {
                 let semantic = &self.project.files[file].semantic;
                 let references = semantic.symbol_references(name.symbol_id());
                 let found = references.map(|reference| reference.node_id()).collect();
-                let uses = self.uses_of(file, found);
+                let uses = self.uses_of(file, found, source.span);
                 uses.calls + uses.lists > 0
             })
         })
@@ -217,7 +230,8 @@ impl<'a> Translator<'_, 'a> {
                 (0, _) => uses.given.max(count),
                 _ => uses.given.max(count.max(1)),
             },
-            is_async,
+            is_async: is_async || uses.later > 0,
+            is_later: uses.later > 0,
             is_kept: uses.is_kept,
             can_fail: false,
             gives: Gives::Value,
@@ -225,6 +239,13 @@ impl<'a> Translator<'_, 'a> {
             renews,
             requests: if is_async { uses.requests } else { 0 },
         };
+        if work.is_later {
+            let is_once = uses.calls == 1 && uses.given + uses.lists + uses.others == 0;
+            return match is_once {
+                true => self.function_for_later(argument, work).map(Some),
+                false => stop("gives a function to another one in an unusual way"),
+            };
+        }
         let mode = self.mode.clone();
         self.mode.throws = false;
         self.mode.fills_output = false;
@@ -521,6 +542,9 @@ impl<'a> Translator<'_, 'a> {
         (function, work): (Term, Work),
         given: &[Term],
     ) -> Result<Term> {
+        if work.is_later {
+            return self.wait(&function.code, Kind::Undefined);
+        }
         let mut arguments = Vec::new();
         if work.gets_request {
             arguments.push(format!("{}.clone()", self.present_request()?));

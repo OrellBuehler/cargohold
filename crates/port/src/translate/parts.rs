@@ -4,12 +4,18 @@ use oxc::{
         ast::{BindingPattern, Expression, FormalParameter, TSType, TSTypeName},
     },
     semantic::{NodeId, SymbolId},
-    span::GetSpan,
+    span::{GetSpan, Span},
 };
 
 use super::{
-    Kind, Local, Part, Result, Stop, Term, Translator, functions::function_of, lost::happens_once,
-    part, values::Property,
+    Kind, Local, Part, Result, Stop, Term, Translator,
+    calls::single,
+    functions::function_of,
+    local_api,
+    lost::happens_once,
+    options::{Given, Options},
+    part, stop,
+    values::Property,
 };
 use crate::{
     json,
@@ -138,6 +144,138 @@ impl<'a> Project<'a> {
             (node, outer) = (outer, nodes.parent_id(outer));
         }
         (node, outer)
+    }
+
+    pub fn takes_options(
+        &self,
+        file: FileId,
+        parameter: &FormalParameter<'a>,
+        result: Option<&Expression<'a>>,
+    ) -> bool {
+        let result = result.map(|own| own.get_inner_expression().span());
+        self.passes_options(file, parameter, result, 0)
+    }
+
+    fn passes_options(
+        &self,
+        file: FileId,
+        parameter: &FormalParameter<'a>,
+        result: Option<Span>,
+        steps: usize,
+    ) -> bool {
+        let is_empty = |own: &Expression<'a>| matches!(own.get_inner_expression(), Expression::ObjectExpression(own) if own.properties.is_empty());
+        let is_plain = parameter.initializer.as_deref().is_none_or(is_empty)
+            && parameter.type_annotation.as_ref().is_none_or(|own| {
+                !own.type_annotation.is_keyword()
+                    || matches!(
+                        own.type_annotation,
+                        TSType::TSAnyKeyword(_) | TSType::TSObjectKeyword(_)
+                    )
+            });
+        match &parameter.pattern {
+            BindingPattern::BindingIdentifier(name) => {
+                is_plain && self.are_options(file, name.symbol_id(), result, steps)
+            }
+            BindingPattern::ObjectPattern(pattern) => pattern.rest.as_ref().is_some_and(|rest| {
+                let name = rest.argument.get_binding_identifier();
+                let mut names = pattern.properties.iter();
+                is_plain
+                    && names.all(|own| own.value.get_binding_identifier().is_some())
+                    && name
+                        .is_some_and(|own| self.are_options(file, own.symbol_id(), result, steps))
+            }),
+            _ => false,
+        }
+    }
+
+    pub fn are_options(
+        &self,
+        file: FileId,
+        symbol: SymbolId,
+        result: Option<Span>,
+        steps: usize,
+    ) -> bool {
+        let semantic = &self.files[file].semantic;
+        let nodes = semantic.nodes();
+        let mut is_given = false;
+        steps < MAX_STEPS
+            && semantic.symbol_references(symbol).all(|reference| {
+                let (_, outer) = self.around(file, reference.node_id());
+                if !reference.is_write()
+                    && let AstKind::StaticMemberExpression(_) = nodes.kind(outer)
+                {
+                    let (_, user) = self.around(file, outer);
+                    return !matches!(
+                        nodes.kind(user),
+                        AstKind::AssignmentExpression(_)
+                            | AstKind::UnaryExpression(_)
+                            | AstKind::UpdateExpression(_)
+                    );
+                }
+                let is_option = self.gives_options(file, reference.node_id(), result, steps);
+                is_given |= is_option;
+                is_option
+            })
+            && is_given
+    }
+
+    fn gives_options(
+        &self,
+        file: FileId,
+        node: NodeId,
+        result: Option<Span>,
+        steps: usize,
+    ) -> bool {
+        let semantic = &self.files[file].semantic;
+        let nodes = semantic.nodes();
+        if result == Some(nodes.kind(node).span()) {
+            return true;
+        }
+        let (node, outer) = self.around(file, node);
+        let at = nodes.kind(node).span();
+        match nodes.kind(outer) {
+            AstKind::SpreadElement(_) => {
+                self.gives_options(file, nodes.parent_id(outer), result, steps)
+            }
+            AstKind::VariableDeclarator(own) => own
+                .id
+                .get_binding_identifier()
+                .is_some_and(|own| self.are_options(file, own.symbol_id(), result, steps + 1)),
+            AstKind::CallExpression(call) => {
+                let mut given = call.arguments.iter();
+                let Some(at) = given.position(|argument| argument.span() == at) else {
+                    return false;
+                };
+                if matches!(part(&call.callee), Some(Part::Static(callee))
+                    if local_api::is_method(callee.property.name.as_str()))
+                {
+                    return at == 0 && result.is_none();
+                }
+                let Expression::Identifier(callee) = call.callee.get_inner_expression() else {
+                    return false;
+                };
+                let reference = semantic.scoping().get_reference(callee.reference_id());
+                let Some(Resolved::Local(from, symbol)) =
+                    reference.symbol_id().map(|own| self.resolve(file, own))
+                else {
+                    return false;
+                };
+                let Some(source) = function_of(self, from, symbol) else {
+                    return false;
+                };
+                let Some(parameter) = source.parameters.items.get(at) else {
+                    return false;
+                };
+                if self.passes_options(from, parameter, None, steps + 1) {
+                    return result.is_none();
+                }
+                let value = single(source.body).map(|own| own.get_inner_expression().span());
+                value.is_some()
+                    && self.passes_options(from, parameter, value, steps + 1)
+                    && self.gives_options(file, outer, result, steps + 1)
+            }
+            _ => false,
+        }
     }
 
     fn is_own_object(&self, file: FileId, own: &TSType<'a>, steps: usize) -> bool {
@@ -346,12 +484,61 @@ impl<'a> Translator<'_, 'a> {
                     _ => {}
                 }
             }
-            let source = value.and_then(|value| self.function_at(value));
-            let part = match (value, source) {
-                (Some(_), Some(source)) if inner.is_nested => Local::Function(source),
-                (Some(value), _) => {
-                    let term = self.value(value).map_err(Stop::outside)?;
-                    Local::Term(match self.acts(&term) || happens_once(&term) {
+            let part = match value {
+                Some(value) => self.given_part(inner, &key, value)?,
+                None => Local::Term(Term::undefined()),
+            };
+            parts.push((key, part));
+        }
+        Ok(Some(parts))
+    }
+
+    fn given_part(
+        &mut self,
+        inner: &mut Self,
+        key: &str,
+        value: &Expression<'a>,
+    ) -> Result<Local<'a>> {
+        if inner.is_nested
+            && let Some(source) = self.function_at(value)
+        {
+            return Ok(Local::Function(source));
+        }
+        let term = self.value(value).map_err(Stop::outside)?;
+        Ok(Local::Term(match self.acts(&term) || happens_once(&term) {
+            true => {
+                let mut first = std::mem::take(&mut inner.first);
+                let term = inner.declare_as(key, term, &mut first);
+                inner.first = first;
+                term
+            }
+            false => term,
+        }))
+    }
+
+    pub fn bind_options(
+        &mut self,
+        inner: &mut Self,
+        parameter: &FormalParameter<'a>,
+        argument: Option<&Expression<'a>>,
+    ) -> Result<()> {
+        let mut parts = Vec::new();
+        let options = match argument {
+            Some(options) => self.options_of("a function", options)?,
+            None => Vec::new(),
+        };
+        for option in options {
+            let Options::One(key, value) = option else {
+                return stop("computes options that are passed on");
+            };
+            let part = match value {
+                Given::Known(term) => Local::Term(*term),
+                Given::Own(value) if inner.is_nested && self.function_at(value).is_some() => {
+                    self.given_part(inner, &key, value)?
+                }
+                Given::Own(value) => {
+                    let term = self.known_option(&key, value).map_err(Stop::outside)?;
+                    Local::Term(match self.acts(&term) {
                         true => {
                             let mut first = std::mem::take(&mut inner.first);
                             let term = inner.declare_as(&key, term, &mut first);
@@ -361,11 +548,32 @@ impl<'a> Translator<'_, 'a> {
                         false => term,
                     })
                 }
-                (None, _) => Local::Term(Term::undefined()),
             };
             parts.push((key, part));
         }
-        Ok(Some(parts))
+        let BindingPattern::ObjectPattern(pattern) = &parameter.pattern else {
+            if let Some(name) = parameter.pattern.get_binding_identifier() {
+                inner.bind_parts(name.symbol_id(), parts);
+            }
+            return Ok(());
+        };
+        for property in &pattern.properties {
+            let (Some(key), Some(name)) = (
+                json::key(&property.key),
+                property.value.get_binding_identifier(),
+            ) else {
+                return stop("computes options that are passed on");
+            };
+            let own = parts.iter().position(|(own, _)| *own == key);
+            let part = own.map(|at| parts.remove(at).1);
+            let part = part.unwrap_or_else(|| Local::Term(Term::undefined()));
+            inner.locals.insert(name.symbol_id(), part);
+        }
+        let rest = pattern.rest.as_ref();
+        if let Some(rest) = rest.and_then(|own| own.argument.get_binding_identifier()) {
+            inner.bind_parts(rest.symbol_id(), parts);
+        }
+        Ok(())
     }
 
     pub fn part_of(&mut self, object: &Term, key: &str) -> Result<Term> {

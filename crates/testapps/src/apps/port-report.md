@@ -8,11 +8,11 @@ Written by `cargohold-port`, do not edit.
 | Collections | 994 |
 | Globals | 125 |
 | Blocks | 402 |
-| Fields | 5648 |
+| Fields | 5649 |
 | Endpoints | 35 |
-| Functions | 1375 of 1570 |
-| Others that are written by hand | 181 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1282 of 1395 |
+| Functions | 1378 of 1570 |
+| Others that are written by hand | 179 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1284 of 1395 |
 
 ## Left to do
 
@@ -26,9 +26,9 @@ Written by `cargohold-port`, do not edit.
 - 3 times: is reached over the S3 API outside of Workers, set `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`
 - 3 times: is written in SQL
 - 1 times: needs an adapter of your own
-- 27 times: needs to be written by hand
+- 26 times: needs to be written by hand
 - 7 times: runs when the app starts, which is not ported
-- 10 times: was decided by an environment variable while porting
+- 8 times: was decided by an environment variable while porting
 
 ### What blocks functions
 
@@ -38,13 +38,12 @@ Written by `cargohold-port`, do not edit.
 | takes `ImageNameArgs` | 2 | 2 |
 | takes `PostProcessArgs` | 2 | 2 |
 | uses `args.req.context` as a value | 2 | 2 |
-| reads `custom` | 1 | 1 |
 | takes `WithMetadataArgs` | 1 | 1 |
 | uses `req.cms.config` as a value | 1 | 1 |
 | calls `assertClientUploadAllowed` | 1 | 0 |
 | calls `bucket.resumeMultipartUpload` | 1 | 0 |
 | calls `verifyClientUploadReceipt` | 1 | 0 |
-| reads `bucket` of a constant that lacks it | 1 | 0 |
+| reads `bucket` of an empty object | 1 | 0 |
 | returns a response with an unusual body | 1 | 0 |
 | sets `{ etag }` | 1 | 0 |
 | waits for `access({ collectionSlug, req })` | 1 | 0 |
@@ -103,11 +102,6 @@ Written by `cargohold-port`, do not edit.
 
 - `db` has no counterpart yet, `database/row-id-migration/config.ts:17`
 
-### db_adapters
-
-- `dbAdapter && Object.keys(dbAdapters).includes(dbAdapter)` was decided by an environment variable while porting, `dbAdapters.ts:307`
-- `dbAdapter` was decided by an environment variable while porting, `dbAdapters.ts:307`
-
 ### email_nodemailer/config
 
 - `email.transport` needs an adapter of your own, `email-nodemailer/config.ts:27`
@@ -135,7 +129,6 @@ Written by `cargohold-port`, do not edit.
 
 ### hmr/config
 
-- `get_config_marker_handler` needs to be written by hand because it reads `custom`, `hmr/config.ts:22`
 - `hooks.afterHotReload` has no counterpart yet, `hmr/config.ts:32`
 
 ### joins/collections/operator_handler_joins
@@ -229,9 +222,9 @@ Written by `cargohold-port`, do not edit.
 ### plugin_cloud_storage/r2
 
 - `post_storage_r2_multi_part_upload_handler` needs to be written by hand for 14 reasons, `plugin-cloud-storage/r2.ts:11`
-  - reads `bucket` of a constant that lacks it, `plugin-cloud-storage/r2.ts:12`
+  - reads `bucket` of an empty object, `plugin-cloud-storage/r2.ts:12`
   - calls `getHandleMultiPartUpload({ access: hasCu…`, which calls `uploadSessionSegment`, which calls `storeSegment`, which sets `{ etag }`, `../packages/storage-r2/src/segmentedUpload.ts:292`
-  - calls `getHandleMultiPartUpload({ access: hasCu…`, which calls `uploadSessionSegment`, which calls `storeSegment`, which reads `bucket` of a constant that lacks it, `plugin-cloud-storage/r2.ts:18`
+  - calls `getHandleMultiPartUpload({ access: hasCu…`, which calls `uploadSessionSegment`, which calls `storeSegment`, which reads `bucket` of an empty object, `plugin-cloud-storage/r2.ts:18`
   - calls `getHandleMultiPartUpload({ access: hasCu…`, which calls `uploadSessionSegment`, which calls `storeSegment`, which waits for `bucket.delete(token.markerKey)`, `../packages/storage-r2/src/segmentedUpload.ts:300`
   - calls `getHandleMultiPartUpload({ access: hasCu…`, which calls `uploadSessionSegment`, which calls `storeSegment`, which waits for `bucket.put(token.markerKey, '', { custom…`, `../packages/storage-r2/src/segmentedUpload.ts:310`
   - calls `getHandleMultiPartUpload({ access: hasCu…`, which waits for `assertClientUploadAccess({ collectionSlu…`, `../packages/storage-r2/src/handleMultiPartUpload.ts:38`

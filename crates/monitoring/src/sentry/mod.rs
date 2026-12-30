@@ -366,6 +366,13 @@ fn error_event(metadata: &Metadata<'_>, mut fields: Fields) -> Fields {
 
 fn breadcrumb(metadata: &Metadata<'_>, mut fields: Fields) -> Value {
     let message = fields.remove("message");
+    let own = fields.remove("sentry.breadcrumb");
+    let own = own.and_then(|own| serde_json::from_str::<Fields>(own.as_str()?).ok());
+    if let Some(mut own) = own {
+        own.entry("level").or_insert("info".into());
+        own.entry("timestamp").or_insert(now().into());
+        return own.into();
+    }
     let level = if *metadata.level() == Level::WARN {
         "warning"
     } else {

@@ -1,14 +1,23 @@
-use cargohold::{Config, Endpoint, Error, Req, Response, Result, TypescriptConfig, document};
+use cargohold::{
+    Config, Document, Endpoint, Req, Response, Result, TypescriptConfig, document,
+    http::StatusCode,
+    js::{Assign, Prop, part_of},
+    json_response,
+};
 
-// Not ported yet: hmr/config.ts:22
-//
-// (req) =>
-// Response.json({
-//   afterHotReloadConfigMarker: req.payload.config.custom.afterHotReloadConfigMarker,
-//   configMarker: req.payload.config.custom.configMarker,
-// })
-fn get_config_marker_handler(_: Req) -> Result<Response> {
-    Err(Error::not_implemented("hmr/config.ts:22"))
+fn get_config_marker_handler(req: Req) -> Result<Response> {
+    json_response(
+        StatusCode::OK,
+        &Document::new()
+            .with(
+                "afterHotReloadConfigMarker",
+                part_of(&req.cms.config.custom).prop("afterHotReloadConfigMarker"),
+            )
+            .with(
+                "configMarker",
+                part_of(&req.cms.config.custom).prop("configMarker"),
+            ),
+    )
 }
 
 // Not ported yet: hooks.afterHotReload, hmr/config.ts:32

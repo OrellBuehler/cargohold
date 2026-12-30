@@ -19,7 +19,11 @@ use super::{
     outputs::Output,
     part, passed, source_of,
     statements::branch,
-    stop, waits,
+    stop,
+    stores::has_place,
+    texts::{calculated, has_words},
+    values::bare,
+    waits,
     waits::WAITS_IN_CALLBACK,
 };
 use crate::{
@@ -28,6 +32,7 @@ use crate::{
 };
 
 const COUNTS_LEFT: &str = "counts the items of a filtered list while it changes them";
+const GROWN: &str = "changes a list while it loops over it";
 const UNUSUAL_COUNT: &str = "counts in an unusual way";
 
 pub const CONTINUE_EACH: &str = "continue '\0;";
@@ -45,8 +50,15 @@ pub fn is_changed_in(body: &str, root: &str) -> bool {
     let root = &changeable(root);
     CHANGES
         .iter()
-        .any(|method| body.contains(&format!("{root}.{method}")))
-        || body.contains(&format!("{root} = "))
+        .any(|method| has_place(body, &format!("{root}.{method}")))
+        || has_place(body, &format!("{root} = "))
+}
+
+const SHRINKS: [&str; 3] = ["splice", "take_first", "take_last"];
+
+fn calls_any(code: &str, target: &Target, methods: &[&str]) -> bool {
+    let mut calls = methods.iter().filter_map(|own| target.call(own, "\0"));
+    calls.any(|call| code.contains(call.trim_end_matches("\0)")))
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -140,7 +152,10 @@ impl<'a> Translator<'_, 'a> {
         self.inside_loop(|own| own.statements(statements, output, None))
     }
 
-    fn inside_loop(&mut self, work: impl FnOnce(&mut Self) -> Result<String>) -> Result<String> {
+    pub fn inside_loop(
+        &mut self,
+        work: impl FnOnce(&mut Self) -> Result<String>,
+    ) -> Result<String> {
         let filled = self.filled.clone();
         let is_in_loop = std::mem::replace(&mut self.is_in_loop, true);
         let jumps = self.jumps.in_loop();
@@ -282,6 +297,7 @@ impl<'a> Translator<'_, 'a> {
             }
             (Kind::Documents, true) => Kind::Object,
             (Kind::Documents, false) => Kind::Document,
+            (Kind::SqlParts, _) => Kind::Sql,
             _ => Kind::Item,
         };
         let first = std::mem::take(&mut self.first);
@@ -334,6 +350,8 @@ impl<'a> Translator<'_, 'a> {
             }
             (Kind::Documents, false, true) => format!("{}.into_iter()", list.code),
             (Kind::Documents, false, false) => list.code.clone(),
+            (Kind::SqlParts, _, true) => format!("{}.iter()", list.code),
+            (Kind::SqlParts, ..) => format!("&{}", list.code),
             _ => {
                 let own = self.reference(list)?;
                 let root = own.split(".prop(").next().unwrap_or(&own);
@@ -662,6 +680,9 @@ impl<'a> Translator<'_, 'a> {
             return stop("uses `var`");
         };
         let can_leave = output.is_some_and(|output| output != Output::Next);
+        let source = self.project.files[self.file].source;
+        let body = statement.body.span().source_text(source);
+        let is_growing = |list: &Expression| is_storing_in(body, list.span().source_text(source));
         if let Some(Part::Call(call)) = part(&statement.right)
             && let Some(Part::Static(callee)) = part(&call.callee)
             && callee.property.name == "entries"
@@ -674,6 +695,9 @@ impl<'a> Translator<'_, 'a> {
             let list = self.value(&callee.object)?;
             if !has_pairs(&list) {
                 let steps = |own: &mut Self| own.statements(branch(&statement.body), output, None);
+                if is_growing(&callee.object) {
+                    return self.each_grown(&callee.object, item, Some(index), steps);
+                }
                 let ways = (false, can_leave);
                 if let Some(code) =
                     self.each_or_changed(&callee.object, &[item, index], ways, steps)?
@@ -687,11 +711,8 @@ impl<'a> Translator<'_, 'a> {
         }
         let steps = |own: &mut Self| own.statements(branch(&statement.body), output, None);
         let ways = (false, can_leave);
-        let source = self.project.files[self.file].source;
-        let list = statement.right.span().source_text(source);
-        let body = statement.body.span().source_text(source);
-        if is_storing_in(body, list) {
-            return self.each_grown(&statement.right, &declarator.id, steps);
+        if is_growing(&statement.right) {
+            return self.each_grown(&statement.right, &declarator.id, None, steps);
         }
         let changed = self.each_or_changed(&statement.right, &[&declarator.id], ways, steps)?;
         let code = match changed {
@@ -702,12 +723,9 @@ impl<'a> Translator<'_, 'a> {
             }
         };
         if let Ok(target) = self.try_out(|own| own.target(&statement.right, Vec::new()))
-            && ["append", "splice", "take_first", "take_last"]
-                .iter()
-                .filter_map(|method| target.call(method, "\0"))
-                .any(|call| code.contains(call.trim_end_matches("\0)")))
+            && (calls_any(&code, &target, &SHRINKS) || calls_any(&code, &target, &["append"]))
         {
-            return stop("changes a list while it loops over it");
+            return stop(GROWN);
         }
         Ok(code)
     }
@@ -716,25 +734,62 @@ impl<'a> Translator<'_, 'a> {
         &mut self,
         list: &Expression<'a>,
         pattern: &BindingPattern<'a>,
+        index: Option<&BindingPattern<'a>>,
         steps: impl FnOnce(&mut Self) -> Result<String>,
     ) -> Result<String> {
+        let target = self.target(list, Vec::new())?;
         let list = self.value(list)?;
-        let is_changed = pattern
-            .get_binding_identifiers()
-            .iter()
-            .any(|name| self.is_changed(name.symbol_id()));
-        if !list.is_place || list.kind != Kind::Owned || is_changed {
-            return stop("changes a list while it loops over it");
+        if !list.is_place || !matches!(list.kind, Kind::Json | Kind::Owned) {
+            return stop(GROWN);
         }
         let own = self.reference(&list)?;
         let name = self.name(name_of(Some(pattern), "item"));
-        let at = self.name("at");
+        let names = pattern.get_binding_identifiers();
+        let is_changed = names.iter().any(|name| self.is_changed(name.symbol_id()));
         let mut lines = Vec::new();
-        self.bind_here(pattern, Ok(Term::place(&*name, Kind::Owned)), &mut lines);
-        lines.push(self.inside_loop(steps)?);
-        self.changed.insert(at.clone());
+        let (next, at) = match index.is_some() || is_changed {
+            true => (self.name("next"), self.name(name_of(index, "at"))),
+            false => (self.name("at"), String::new()),
+        };
+        let at = match at.is_empty() {
+            true => next.clone(),
+            false => {
+                lines.push(format!("let {at} = {next};\n{next} += 1;"));
+                at
+            }
+        };
+        if let Some(index) = index {
+            self.bind(index, Ok(Term::place(&*at, Kind::Integer)));
+        }
+        match pattern {
+            BindingPattern::BindingIdentifier(item) if is_changed => {
+                let target = target.clone().deeper(vec![format!("&{at}.to_string()")]);
+                let place = Term::place(self.place_of(&target), Kind::Json);
+                self.locals.insert(item.symbol_id(), Local::Term(place));
+                self.aliases.insert(item.symbol_id(), target);
+            }
+            _ if is_changed => return stop(GROWN),
+            _ => {
+                lines.push(format!("let {name} = {own}.prop({at}).cloned();"));
+                if at == next {
+                    lines.push(format!("{next} += 1;"));
+                }
+                self.bind_here(pattern, Ok(Term::place(&*name, Kind::Owned)), &mut lines);
+            }
+        }
+        let code = self.inside_loop(steps)?;
+        let is_part = own.contains(".prop(");
+        if code.contains(&format!("{own} = "))
+            || is_part && calls_any(&code, &target, &["assign"])
+            || is_changed && calls_any(&code, &target, &SHRINKS)
+        {
+            return stop(GROWN);
+        }
+        lines.push(code);
+        self.changed.insert(next.clone());
+        let start = if at == next { "0" } else { "0i64" };
         Ok(format!(
-            "let {at} = 0;\nwhile {own}.prop({at}).is_some() {{\nlet {name} = {own}.prop({at}).cloned();\n{at} += 1;\n{}\n}}",
+            "let {next} = {start};\nwhile {own}.prop({next}).is_some() {{\n{}\n}}",
             lines.join("\n")
         ))
     }
@@ -798,7 +853,13 @@ impl<'a> Translator<'_, 'a> {
                 })
                 .map(Some);
         }
-        self.each(&list, &parameters, |own, _| steps(own)).map(Some)
+        let code = self.each(&list, &parameters, |own, _| steps(own))?;
+        if let Ok(target) = self.try_out(|own| own.target(&callee.object, Vec::new()))
+            && calls_any(&code, &target, &SHRINKS)
+        {
+            return stop(GROWN);
+        }
+        Ok(Some(code))
     }
 
     pub fn each_called(&mut self, list: &Term, callback: &Expression<'a>) -> Result<String> {
@@ -1072,11 +1133,18 @@ impl<'a> Translator<'_, 'a> {
                 Ok(format!("{} as i64", term.code))
             }
             (Kind::Integer, _) => Ok(term.code.clone()),
-            _ if step < 0 => Ok(format!("{}.max(-1.0) as i64", own.number(term)?)),
+            _ if step < 0 => {
+                let number = own.number(term)?;
+                let number = match has_words(&number) {
+                    true => format!("{number}.max("),
+                    false => format!("f64::max({}, ", bare(&number)),
+                };
+                Ok(format!("{number}-1.0) as i64"))
+            }
             _ => {
                 let number = own.number(term)?;
                 let round = if range == ".." { "ceil" } else { "floor" };
-                Ok(format!("{number}.{round}() as i64"))
+                Ok(format!("{} as i64", calculated(&number, round)))
             }
         };
         let (start, end) = (bound(self, &start)?, bound(self, &end)?);
