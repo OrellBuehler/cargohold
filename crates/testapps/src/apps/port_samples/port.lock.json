@@ -55,13 +55,14 @@
     "codes_before_change_3": "15072aa4",
     "codes_before_change_4": "9e7f1d6a",
     "codes_before_change_5": "e5979801",
-    "codes_before_change_6": "7b34099a"
+    "codes_before_change_6": "7b34099a",
+    "codes_before_change_7": "edbefa35"
   },
   "collections.rs": {
     "addresses_collection": "aa9c8538",
     "callers": "fed1ad72",
     "changes": "c2055506",
-    "codes": "6f40913d",
+    "codes": "497e9341",
     "collections": "9e41b767",
     "counters": "9708d1dc",
     "country": "7a26b656",

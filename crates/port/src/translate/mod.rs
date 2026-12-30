@@ -2043,6 +2043,9 @@ impl<'t, 'a> Translator<'t, 'a> {
                 (Value::Array(items), None) if key == "length" => {
                     Term::constant(items.len().into())
                 }
+                (Value::String(text), None) if key == "length" => {
+                    Term::constant(text.encode_utf16().count().into())
+                }
                 _ => Term::undefined(),
             }),
             Kind::Data if self.project.is_changed_part(key) => {

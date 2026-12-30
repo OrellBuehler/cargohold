@@ -1,6 +1,8 @@
 import { createHash, createHmac } from 'node:crypto'
 import type { CollectionBeforeChangeHook } from 'payload'
 
+const PREFIX = 'Tr'
+
 export const codes: CollectionBeforeChangeHook[] = [
   ({ data }) => {
     data.hash = createHash('sha256').update(data.name).digest('hex')
@@ -44,6 +46,13 @@ export const codes: CollectionBeforeChangeHook[] = [
     data.tags = query.getAll('tag')
     data.all = Object.fromEntries(query.entries())
     data.hasPage = query.has('page')
+    return data
+  },
+  ({ data }) => {
+    data.rest = data.name.slice(PREFIX.length)
+    data.padded = data.name.padEnd(PREFIX.length + 20, '.')
+    data.size = `${PREFIX}ü 🚚`.length
+    data.letters = [PREFIX[0], PREFIX.at(-1), ...PREFIX]
     return data
   },
 ]

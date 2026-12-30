@@ -202,6 +202,23 @@ fn own_functions_and_constants_are_written_out() {
 }
 
 #[test]
+fn the_length_of_a_constant_text_is_known() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const prefix = '🚚 '
+                data.name = data.name.slice(prefix.length)
+                return data
+            }"
+        ),
+        "let value = args.data.prop(\"name\").slice(3, None::<Value>);\n\
+         args.data.assign(\"name\", value);\n\
+         Some(args.data)"
+    );
+}
+
+#[test]
 fn functions_with_several_steps_become_functions_of_their_file() {
     assert_eq!(
         body(

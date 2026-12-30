@@ -1,8 +1,9 @@
 use cargohold::{
     BeforeChangeArgs, Document, Value,
     js::{
-        Assign, Js, Prop, Query, add, from_entries, hmac_sha256, hypot, letters_of, search_params,
-        sha256_hex, sha512, sign, stringify, stringify_with, sum_of, text_of, to_int32,
+        Assign, Js, Prop, Query, add, from_entries, hmac_sha256, hypot, join_lists, letters_of,
+        search_params, sha256_hex, sha512, sign, stringify, stringify_with, sum_of, text_of,
+        to_int32,
     },
     json,
 };
@@ -122,5 +123,21 @@ pub fn codes_before_change_6(mut args: BeforeChangeArgs) -> Option<Document> {
     args.data.assign("all", from_entries(query.entries()));
     args.data
         .assign("hasPage", query.query_param("page").is_some());
+    Some(args.data)
+}
+
+pub fn codes_before_change_7(mut args: BeforeChangeArgs) -> Option<Document> {
+    let value = args.data.prop("name").slice(2, None::<Value>);
+    args.data.assign("rest", value);
+    let value = args.data.prop("name").pad_end(2.0 + 20.0, ".");
+    args.data.assign("padded", value);
+    args.data.assign("size", 6);
+    args.data.assign(
+        "letters",
+        join_lists([
+            Some(json!(["Tr".at(0), "Tr".at(-1)])),
+            Some(Value::from("Tr")),
+        ]),
+    );
     Some(args.data)
 }
