@@ -65,6 +65,8 @@ fn properties_are_read_through_every_wrapper() {
     assert!(data.prop("title").starts_with("he") && data.prop("title").includes("ell"));
     let sibling = DocumentRef::from(document! { "title": "x" });
     assert!(sibling.prop("title").is("x"));
+    let list = vec![json!({ "text": "a" })];
+    assert!(list.prop(0).prop("text").is("a") && list.prop("1").is_undefined());
 }
 
 #[test]

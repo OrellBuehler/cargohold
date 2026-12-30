@@ -21,7 +21,7 @@ use crate::{
     module::{Definition, Module},
     packages::{Packages, packages},
     project::{FileId, Project, Resolved, Site, SiteId},
-    rust::{formatted, is_keyword, json, quote, snake, value_code},
+    rust::{formatted, integer, is_keyword, json, quote, snake, value_code},
     shapes::{
         self, BLOCK_SHAPE, COLLECTION_SHAPE, CONFIG, DB_NAME, DEFAULT_VALUE, FIELD, FILTER_BLOCKS,
         FILTER_OPTIONS, FILTER_SELECT, GLOBAL_SHAPE, JSON_SCHEMA, JSON_SCHEMA_OPTIONS, Kind, LABEL,
@@ -1625,7 +1625,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Kind::Present => value.is_object().to_string(),
             Kind::Collation => self.collation(scope, value, path)?,
             Kind::MongodbClient => self.mongodb_client(scope, value, path)?,
-            Kind::Float => value.to_string(),
+            Kind::Float => match integer(value).strip_suffix("_i64") {
+                Some(number) => format!("{number}.0"),
+                None => value.to_string(),
+            },
             Kind::Json => self.plain(scope, value),
             Kind::Label => match value {
                 Value::String(text) => quote(text),
@@ -2955,13 +2958,6 @@ fn join(owner: &str, name: &str) -> String {
 
 fn option_text(value: &Value) -> String {
     value.as_str().map_or(value.to_string(), String::from)
-}
-
-fn integer(value: &Value) -> String {
-    match value.as_i64() {
-        Some(number) if i32::try_from(number).is_err() => format!("{number}_i64"),
-        _ => value.to_string(),
-    }
 }
 
 fn has_children(graph: &Graph, field: &Value) -> bool {

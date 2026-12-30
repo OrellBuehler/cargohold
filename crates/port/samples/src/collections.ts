@@ -11,6 +11,7 @@ import { failures } from './failures'
 import { given } from './given'
 import { integers } from './integers'
 import { moments } from './moments'
+import { moves } from './moves'
 import { kept } from './kept'
 import { later } from './later'
 import { lists } from './lists'
@@ -38,6 +39,7 @@ export const collections: CollectionConfig[] = [
   { slug: 'given', fields: [], hooks: { beforeChange: given } },
   { slug: 'integers', fields: [], hooks: { beforeChange: integers } },
   { slug: 'moments', fields: [], hooks: { beforeChange: moments } },
+  { slug: 'moves', fields: [], hooks: { beforeChange: moves } },
   { slug: 'kept', fields: [], hooks: { beforeChange: kept } },
   { slug: 'later', fields: [], hooks: { beforeChange: later } },
   { slug: 'lists', fields: [], hooks: { beforeChange: lists } },

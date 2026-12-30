@@ -975,7 +975,7 @@ impl<'a> Translator<'_, 'a> {
         };
         let is_copied = matches!(
             term.kind,
-            Kind::BigInt | Kind::Bool | Kind::Integer | Kind::Json | Kind::Number
+            Kind::BigInt | Kind::Bool | Kind::Date | Kind::Integer | Kind::Json | Kind::Number
         ) && root.len() == term.code.len();
         let name = root.rsplit('.').next().unwrap_or(root).to_string();
         let code = format!("{name}{}", &term.code[root.len()..]);

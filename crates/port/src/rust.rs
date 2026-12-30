@@ -210,14 +210,18 @@ fn pretty(value: &Value, depth: usize) -> String {
     }
 }
 
+pub fn integer(value: &Value) -> String {
+    match value.as_i64() {
+        Some(number) if i32::try_from(number).is_err() => format!("{number}_i64"),
+        _ => value.to_string(),
+    }
+}
+
 fn compact(value: &Value) -> String {
     match value {
         Value::Null => "null".into(),
         Value::Bool(boolean) => boolean.to_string(),
-        Value::Number(number) => match number.as_i64() {
-            Some(whole) if i32::try_from(whole).is_err() => format!("{number}_i64"),
-            _ => number.to_string(),
-        },
+        Value::Number(_) => integer(value),
         Value::String(text) => quote(text),
         Value::Array(items) => {
             let items: Vec<String> = items.iter().map(compact).collect();

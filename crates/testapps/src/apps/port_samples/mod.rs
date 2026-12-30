@@ -22,6 +22,7 @@ pub mod later;
 pub mod lists;
 pub mod memory;
 pub mod moments;
+pub mod moves;
 pub mod order;
 pub mod packages;
 pub mod payload_config;

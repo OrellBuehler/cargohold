@@ -89,6 +89,15 @@ impl<'a> Prop<'a> for &'a Document {
     }
 }
 
+impl<'a> Prop<'a> for &'a Vec<Value> {
+    fn prop<'k>(self, key: impl Into<Key<'k>>) -> Option<&'a Value> {
+        match key.into() {
+            Key::Name(name) => self.get(name.parse::<usize>().ok()?),
+            Key::Index(index) => self.get(index),
+        }
+    }
+}
+
 macro_rules! documents {
     ($($type:ty)+) => {
         $(impl<'a> Prop<'a> for &'a $type {

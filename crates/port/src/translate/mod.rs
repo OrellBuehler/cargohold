@@ -873,18 +873,33 @@ fn moved_early(code: &str, copied: &BTreeSet<String>) -> Option<String> {
             is_place.then_some((value, start, start + value.len()))
         })
     });
-    moved.chain(renamed).find_map(|(place, start, end)| {
-        let is_moved = is_repeated(&code[..start], place) || {
-            let line = code[..start].rsplit('\n').next().unwrap_or_default();
-            let rest = &code[end..];
-            let later = match line.trim_start().starts_with("return ") {
-                true => &rest[..statement_end(rest)],
-                false => rest,
+    let listed = code.match_indices("\", [").flat_map(|(at, before)| {
+        let start = at + before.len();
+        let list = &code[start..start + statement_end(&code[start..])];
+        let items = list.match_indices(is_name).filter_map(move |(at, _)| {
+            let is_start = at == 0 || list[..at].ends_with(", ");
+            let item = is_start.then(|| list[at..].split(|letter| !is_name(letter)).next())??;
+            let end = at + item.len();
+            let is_whole = end == list.len() || list[end..].starts_with(", ");
+            is_whole.then_some((item, start + at, start + end))
+        });
+        items.collect::<Vec<_>>()
+    });
+    moved
+        .chain(renamed)
+        .chain(listed)
+        .find_map(|(place, start, end)| {
+            let is_moved = is_repeated(&code[..start], place) || {
+                let line = code[..start].rsplit('\n').next().unwrap_or_default();
+                let rest = &code[end..];
+                let later = match line.trim_start().starts_with("return ") {
+                    true => &rest[..statement_end(rest)],
+                    false => rest,
+                };
+                places(&reached(later), place).next().is_some()
             };
-            places(&reached(later), place).next().is_some()
-        };
-        (is_moved && !copied.contains(place)).then(|| place.to_string())
-    })
+            (is_moved && !copied.contains(place)).then(|| place.to_string())
+        })
 }
 
 fn is_repeated(before: &str, place: &str) -> bool {
@@ -1307,6 +1322,10 @@ impl<'t, 'a> Translator<'t, 'a> {
                 .join("\n")
                 .replace(&format!("let {name}: "), &format!("let mut {name}: "))
                 .replace(&format!("Err({name}) =>"), &format!("Err(mut {name}) =>"))
+                .replace(
+                    &format!("let Ok({name}) ="),
+                    &format!("let Ok(mut {name}) ="),
+                )
                 .replace(
                     &format!("let Err({name}) ="),
                     &format!("let Err(mut {name}) ="),

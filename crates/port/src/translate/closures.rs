@@ -489,7 +489,7 @@ impl<'a> Translator<'_, 'a> {
         Ok(term)
     }
 
-    fn outer_place(&mut self, capture: &Capture) -> Result<String> {
+    pub fn outer_place(&mut self, capture: &Capture) -> Result<String> {
         let is_further_out = self
             .captures
             .as_ref()
@@ -497,7 +497,12 @@ impl<'a> Translator<'_, 'a> {
         if !is_further_out {
             return Ok(capture.code.clone());
         }
-        let term = Term::place(&*capture.code, capture.kind.unwrap_or(Kind::Json));
+        let own = match self.locals.get(&capture.symbol) {
+            Some(Local::Term(own)) if own.code == capture.code => Some(own.kind),
+            _ => None,
+        };
+        let kind = capture.kind.or(own).unwrap_or(Kind::Json);
+        let term = Term::place(&*capture.code, kind);
         Ok(self.capture(capture.symbol, term)?.code)
     }
 

@@ -394,7 +394,6 @@ pub async fn waiting_before_change_12(args: BeforeChangeArgs) -> Result<Option<D
         sleep(1).await;
         let mut noted = lock_noted();
         noted.append("second");
-        let _ = noted.length();
     }
     let third = run_async(async {
         sleep(1).await;
@@ -407,7 +406,6 @@ pub async fn waiting_before_change_12(args: BeforeChangeArgs) -> Result<Option<D
         sleep(1).await;
         let mut noted = lock_noted();
         noted.append("fourth");
-        let _ = noted.length();
     }
     let greeting = run_async(async {
         let _ = run_async(async {
@@ -432,7 +430,6 @@ pub async fn waiting_before_change_12(args: BeforeChangeArgs) -> Result<Option<D
                 sleep(1).await;
                 let mut noted = lock_noted();
                 noted.append("sixth");
-                let _ = noted.length();
             }
             Ok(Some(json!({ "name": "sixth", "kind": "made" })))
         })

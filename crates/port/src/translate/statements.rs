@@ -625,6 +625,10 @@ impl<'a> Translator<'_, 'a> {
                         (first, effect) => first.or(effect),
                     })
                 }
+                Some(Part::Static(_)) => {
+                    let term = self.value(expression)?;
+                    Ok(is_effect(&term).then(|| format!("{};", term.code)))
+                }
                 _ => stop(format!("uses {}", self.snippet(expression))),
             },
         }
