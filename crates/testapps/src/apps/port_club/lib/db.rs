@@ -3,7 +3,7 @@ use cargohold::{
     js::{Connections, Drizzle, Js, Prop, sql},
 };
 
-fn session_of(req: &Req) -> Option<Drizzle> {
+fn own_session_of(req: &Req) -> Option<Drizzle> {
     if req.transaction.is_none() {
         None
     } else {
@@ -12,7 +12,7 @@ fn session_of(req: &Req) -> Option<Drizzle> {
 }
 
 pub fn locked_database(req: &Req) -> Result<Drizzle> {
-    let session = session_of(req);
+    let session = own_session_of(req);
     let Some(session) = session else {
         return Err(Error::internal("Stock only changes in a transaction").with_name("Error"));
     };
@@ -20,7 +20,7 @@ pub fn locked_database(req: &Req) -> Result<Drizzle> {
 }
 
 pub fn database_of(req: &Req) -> Drizzle {
-    let session = session_of(req);
+    let session = own_session_of(req);
     session.clone().unwrap_or_else(|| req.cms.drizzle())
 }
 

@@ -9,8 +9,14 @@ use oxc::semantic::SymbolId;
 use oxc::syntax::operator::UnaryOperator;
 
 use super::{
-    Kind, Local, Part, Result, Term, Translator, blocks::always_leaves, can_fail, ends,
-    outputs::Output, part, statements::branch, stop, values::bare,
+    Kind, Local, Nothing, Part, Result, Term, Translator,
+    blocks::always_leaves,
+    can_fail, ends,
+    outputs::Output,
+    part,
+    statements::branch,
+    stop,
+    values::{bare, is_only_for_need},
 };
 
 pub const LINK_OUTPUTS: [Output; 2] = [Output::Link, Output::MaybeLink];
@@ -23,23 +29,44 @@ pub const SQL_OUTPUTS: [Output; 4] = [
 
 pub fn whole(kind: Kind) -> Option<Kind> {
     match kind {
+        Kind::Date | Kind::MaybeDate(_) => Some(Kind::Date),
         Kind::Link | Kind::MaybeLink => Some(Kind::Link),
         Kind::Drizzle | Kind::MaybeDrizzle => Some(Kind::Drizzle),
         Kind::Sql | Kind::MaybeSql => Some(Kind::Sql),
+        Kind::MaybeTransaction | Kind::Transaction => Some(Kind::Transaction),
         _ => None,
     }
 }
 
-fn maybe(kind: Kind) -> Kind {
+fn maybe(kind: Kind, terms: &[&Term]) -> Kind {
     match kind {
+        Kind::Date => {
+            let mut all = terms.iter().filter_map(|term| nothing_of(term));
+            let first = all.next().unwrap_or(Nothing::Either);
+            match all.all(|other| other == first) {
+                true => Kind::MaybeDate(first),
+                false => Kind::MaybeDate(Nothing::Either),
+            }
+        }
         Kind::Link => Kind::MaybeLink,
         Kind::Sql => Kind::MaybeSql,
+        Kind::Transaction => Kind::MaybeTransaction,
         _ => Kind::MaybeDrizzle,
     }
 }
 
+fn nothing_of(term: &Term) -> Option<Nothing> {
+    match term.kind {
+        Kind::MaybeDate(nothing) => Some(nothing),
+        Kind::Constant => Some(Nothing::Null),
+        Kind::Undefined => Some(Nothing::Undefined),
+        _ => None,
+    }
+}
+
 pub fn owned(term: &Term) -> String {
-    match term.is_place {
+    let is_date = matches!(term.kind, Kind::Date | Kind::MaybeDate(_));
+    match term.is_place && !is_date {
         true => format!("{}.clone()", term.code),
         false => bare(&term.code).into(),
     }
@@ -49,9 +76,23 @@ pub fn optional(term: &Term) -> Option<String> {
     match term.kind {
         Kind::Constant if term.constant.is_null() => Some("None".into()),
         Kind::Undefined if term.code == "None" => Some("None".into()),
-        Kind::MaybeDrizzle | Kind::MaybeLink | Kind::MaybeSql => Some(owned(term)),
-        Kind::Drizzle | Kind::Link | Kind::Sql => Some(format!("Some({})", owned(term))),
+        Kind::MaybeDate(_)
+        | Kind::MaybeDrizzle
+        | Kind::MaybeLink
+        | Kind::MaybeSql
+        | Kind::MaybeTransaction => Some(owned(term)),
+        Kind::Date | Kind::Drizzle | Kind::Link | Kind::Sql | Kind::Transaction => {
+            Some(format!("Some({})", owned(term)))
+        }
         _ => None,
+    }
+}
+
+fn lazy(code: &str) -> String {
+    let is_part = |letter: char| letter.is_ascii_alphanumeric() || letter == '_';
+    match code.strip_suffix("()") {
+        Some(name) if name.chars().all(is_part) => name.into(),
+        _ => format!("|| {code}"),
     }
 }
 
@@ -60,7 +101,7 @@ pub fn either(yes: &Term, no: &Term) -> Option<(String, String, Kind)> {
     if yes.kind == kind && no.kind == kind {
         return Some((owned(yes), owned(no), kind));
     }
-    Some((optional(yes)?, optional(no)?, maybe(kind)))
+    Some((optional(yes)?, optional(no)?, maybe(kind, &[yes, no])))
 }
 
 pub fn first_of(left: &Term, right: &Term) -> Option<Term> {
@@ -69,11 +110,23 @@ pub fn first_of(left: &Term, right: &Term) -> Option<Term> {
         return Some(left.clone());
     }
     let left = owned(left);
+    let is_nothing = optional(right).is_some_and(|code| code == "None");
+    let needed = |some: &str, other: String| {
+        format!("match {left} {{\nSome(own) => {some},\nNone => {other},\n}}")
+    };
     Some(match right.kind == kind {
-        true => Term::new(format!("{left}.unwrap_or_else(|| {})", owned(right)), kind),
+        _ if is_nothing => Term::new(left, maybe(kind, &[right])),
+        true if is_only_for_need(&right.code) => Term::new(needed("own", owned(right)), kind),
+        false if is_only_for_need(&right.code) => {
+            Term::new(needed("Some(own)", optional(right)?), maybe(kind, &[right]))
+        }
+        true => Term::new(
+            format!("{left}.unwrap_or_else({})", lazy(&owned(right))),
+            kind,
+        ),
         false => Term::new(
-            format!("{left}.or_else(|| {})", optional(right)?),
-            maybe(kind),
+            format!("{left}.or_else({})", lazy(&optional(right)?)),
+            maybe(kind, &[right]),
         ),
     })
 }
@@ -216,7 +269,9 @@ impl<'a> Translator<'_, 'a> {
             _ => return Ok(None),
         };
         let kind = match place.kind {
-            Kind::MaybeDrizzle | Kind::MaybeLink => whole(place.kind).unwrap_or(place.kind),
+            Kind::MaybeDate(_) | Kind::MaybeDrizzle | Kind::MaybeLink | Kind::MaybeTransaction => {
+                whole(place.kind).unwrap_or(place.kind)
+            }
             _ => return Ok(None),
         };
         let place = place.code;

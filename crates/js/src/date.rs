@@ -32,6 +32,10 @@ pub fn time_of(date: impl Js) -> f64 {
     clip(time)
 }
 
+pub fn date_of(date: impl Js) -> Option<f64> {
+    (!date.is_nullish()).then(|| time_of(date))
+}
+
 pub fn date_parse(text: impl Js) -> f64 {
     time_of(text.to_text())
 }

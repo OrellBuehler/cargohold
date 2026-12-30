@@ -108,6 +108,25 @@ pub fn given(code: &str, values: &[Shared]) -> Result<String> {
     Ok(placer.together(code, |own| own.access))
 }
 
+fn async_block(code: &str) -> Option<(usize, usize)> {
+    let starts = ["async {", "async move {"].iter();
+    let at = starts
+        .filter_map(|start| Some(code.find(start)? + start.len() - 1))
+        .min()?;
+    Some((at, end_of(code, at)))
+}
+
+pub fn outside_of_blocks(code: &str, lock: &str) -> String {
+    let mut text = String::new();
+    let mut rest = code;
+    while let Some((at, end)) = async_block(rest) {
+        let is_own = mentions(&rest[at..end], lock);
+        text.push_str(&rest[..if is_own { at } else { end }]);
+        rest = &rest[end..];
+    }
+    text + rest
+}
+
 fn wait_in(code: &str) -> Option<usize> {
     let places = [WAIT, LATER_WAIT];
     places.iter().filter_map(|wait| code.find(wait)).min()
@@ -130,12 +149,7 @@ impl<'t> Placer<'t> {
     fn apart(&mut self, code: &str) -> Result<String> {
         let mut text = String::new();
         let mut rest = code;
-        while let Some(at) = ["async {", "async move {"]
-            .iter()
-            .filter_map(|start| Some(rest.find(start)? + start.len() - 1))
-            .min()
-        {
-            let end = end_of(rest, at);
+        while let Some((at, end)) = async_block(rest) {
             let inner = &rest[at + 1..end - 1];
             text.push_str(&rest[..=at]);
             text.push_str(&format!("{BLOCK}{}{BLOCK}}}", self.blocks.len()));
@@ -156,17 +170,47 @@ impl<'t> Placer<'t> {
         code
     }
 
+    fn copied_once(&self, at: usize) -> Option<String> {
+        let [Piece::Lock(id), Piece::Code(copy), Piece::Code(end)] = self.pieces.get(at..at + 3)?
+        else {
+            return None;
+        };
+        let own = &self.values[self.locks[*id].at];
+        let (place, value) = copy.split_once(" = ")?;
+        let rest = value.strip_prefix(&own.token)?;
+        let is_copy = *end == format!("drop({});", own.token) && !mentions(rest, &own.token);
+        is_copy.then(|| format!("{place} = {}{rest}", own.lock))
+    }
+
     fn written(&self) -> String {
-        let lines = self.pieces.iter().map(|piece| match piece {
+        let mut skipped = 0;
+        let lines = self.pieces.iter().enumerate().filter_map(|(at, piece)| {
+            if at < skipped {
+                return None;
+            }
+            if let Some(copy) = self.copied_once(at) {
+                skipped = at + 3;
+                return Some(copy);
+            }
+            Some(self.line(piece))
+        });
+        lines.collect::<Vec<_>>().join("\n")
+    }
+
+    fn line(&self, piece: &Piece) -> String {
+        match piece {
             Piece::Code(code) => code.clone(),
             Piece::Lock(id) => {
                 let lock = &self.locks[*id];
                 let own = &self.values[lock.at];
                 let place = if lock.is_changed { "let mut" } else { "let" };
-                format!("{place} {} = {}();", own.token, own.lock)
+                format!("{place} {} = {};", own.token, own.lock)
             }
-        });
-        lines.collect::<Vec<_>>().join("\n")
+        }
+    }
+
+    fn waits(&self, code: &str) -> bool {
+        waits(code) || self.values.iter().any(|own| code.contains(&own.lock))
     }
 
     fn used(&self, code: &str) -> Vec<usize> {
@@ -217,7 +261,7 @@ impl<'t> Placer<'t> {
         let mut needed = Vec::new();
         for statement in statements {
             needed.extend(self.used(statement));
-            if waits(statement) {
+            if self.waits(statement) {
                 break;
             }
         }
@@ -233,9 +277,10 @@ impl<'t> Placer<'t> {
         for (at, statement) in statements.iter().enumerate() {
             let is_last = at + 1 == statements.len();
             let is_used = !self.used(statement).is_empty();
-            if waits(statement) && is_used {
+            if self.waits(statement) && is_used {
                 let mut rest = statements[at + 1..].iter();
-                let is_done = is_kept && !rest.any(|own| waits(own) || !self.used(own).is_empty());
+                let is_done =
+                    is_kept && !rest.any(|own| self.waits(own) || !self.used(own).is_empty());
                 held = self.waiting(statement, std::mem::take(&mut held), is_done)?;
                 is_kept |= held.is_empty();
                 continue;
@@ -245,7 +290,7 @@ impl<'t> Placer<'t> {
                 is_kept = true;
             }
             let is_end = is_last && !is_kept && !leaves(statement);
-            if !is_used && (waits(statement) || is_end) {
+            if !is_used && (self.waits(statement) || is_end) {
                 self.release(&mut held);
             }
             if is_end && is_used && is_value(statement) {
@@ -301,7 +346,7 @@ impl<'t> Placer<'t> {
             };
             let head = match self.used(head).is_empty() {
                 true => head.to_string(),
-                false if waits(head) => return self.mixed(head),
+                false if self.waits(head) => return self.mixed(head),
                 false => self.copied(head, &mut held)?,
             };
             self.release(&mut held);
@@ -323,7 +368,7 @@ impl<'t> Placer<'t> {
             };
             let head = match (self.used(head).is_empty(), own.starts_with("for ")) {
                 (true, _) => head.to_string(),
-                (false, true) if !waits(head) => self.copied(head, &mut held)?,
+                (false, true) if !self.waits(head) => self.copied(head, &mut held)?,
                 _ => return self.mixed(head),
             };
             self.release(&mut held);
@@ -333,7 +378,8 @@ impl<'t> Placer<'t> {
             return Ok(Vec::new());
         }
         let wait = wait_in(statement).unwrap_or(statement.len());
-        if !self.used(&statement[wait..]).is_empty() {
+        let is_apart = self.used(&statement[wait..]).is_empty();
+        if !is_apart || wait_in(statement).is_none() && !self.used(statement).is_empty() {
             return self.mixed(statement);
         }
         let statement = self.copied(statement, &mut held)?;
@@ -367,7 +413,7 @@ impl<'t> Placer<'t> {
                 None => break after,
             }
         };
-        if waits(parts[0].0) {
+        if self.waits(parts[0].0) {
             self.release(&mut held);
         }
         let is_used = |own: &Self| {
@@ -375,14 +421,14 @@ impl<'t> Placer<'t> {
             heads.any(|head| !own.used(head).is_empty())
         };
         if is_used(self) {
-            if let Some((head, _)) = parts.iter().find(|(head, _)| waits(head)) {
+            if let Some((head, _)) = parts.iter().find(|(head, _)| self.waits(head)) {
                 return self.mixed(match self.used(head).is_empty() {
                     true => code,
                     false => head,
                 });
             }
             self.hold(code, &mut held);
-        } else if parts[1..].iter().any(|(head, _)| waits(head)) {
+        } else if parts[1..].iter().any(|(head, _)| self.waits(head)) {
             self.release(&mut held);
         }
         let mut start = before.to_string();

@@ -119,6 +119,20 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `class RateLimiter { … }`, `limiter.allow(ip)`, `import * as mails from './mails'` | the functions of its methods and of the module |
 | `await payload.jobs.queue({ task: 'remind', input })`, `await payload.jobs.run({ queue: 'daily' })` | `cms.queue(QueueJob::new()…).await?`, `cms.run(RunJobs::new()…).await?` |
 | `createAuthToken({ … })`, `getFieldsToSign`, `jwtSign`, `extractJWT` for a login of the app's own | `create_auth_token`, `fields_to_sign`, `jwt_sign`, `extract_jwt` |
+| `const hash = createHash('sha256')`, `for (…) hash.update(part)`, `hash.digest('hex')` | `let mut hash = Hash::sha256()`, `hash.add(part)`, `text_of(&hash.digest(), "hex")` |
+| `BigInt(id) * 3n`, `digest.readBigInt64BE(0)`, `BigInt.asIntN(64, key)` | `big_multiply(big_int(id)?, 3)?`, `read_big_int64_be(&digest, 0.0)?`, `as_int_n(64, key)?`, with an `i128` |
+| `Promise.race([find(), new Promise((_, reject) => setTimeout(() => reject(new Error('late')), 500))])` | `within(500, async move { … }).await?.ok_or_else(\|\| Error::internal("late"))?` |
+| `fetch(url, { signal: AbortSignal.timeout(5000) })`, `new AbortController()` | `Fetch::new(url).timeout(5000)`, `Aborter::new()` |
+| `await readFile(file, 'utf8')`, `fs.existsSync(file)`, `fs.mkdirSync(folder, { recursive: true })` | `text_of(&fs::read_file(&file).await?, "utf8")`, `fs::exists_sync(&file)`, `fs::mkdir_sync(&folder, true)?` |
+| `path.resolve(dirname, '../data', name)`, `path.relative(folder, file)` | `resolved_path([app_path("data").string(), name.string()])?`, `relative_path(&folder, &file)?` |
+| `error.status = 404`, `new Error('…', { cause })`, `JSON.stringify(error)` | `error.set_part("status", 404)`, `.with_parts(…)`, `stringify(error.error_json())` |
+| `const start = data.start ? new Date(data.start) : null`, `start && start < end` | an `Option<f64>` with the milliseconds, `start.is_some() && …` |
+| `HANDLERS[data.kind]?.(data)` with an object of functions | a `match` with one branch for each name |
+| `value.constructor === Object`, `error.constructor.name` | `value.constructor_name().is("Object")`, `error.class_name()` |
+| `for (const [key, group] of Object.entries(groups)) group.key = key` | `for (key, group) in entries_mut(&mut groups) { group.assign("key", key); }` |
+| `req.payload.config.collections`, `req.payload.collections[slug].config` | `listed_collections(&req.cms.config)`, `req.cms.config.collection(&slug)` |
+| `const send = makeSender('shop')` at the top of a file, with a function that gives a function | a function `send` with the values it was made with |
+| `void (async () => { … })()`, `const kind = (() => { … })()` | `in_background(async move { … })`, `let kind = run(\|\| { … })` |
 
 A variable, an object, a `Map` or a `Set` that changes while the app runs, such as the counters of a rate limit or a small cache, is kept in memory in Rust too:
 
@@ -152,13 +166,43 @@ pub async fn check_limit(args: BeforeChangeArgs) -> Result<Option<Document>> {
 
 A `setInterval` at the top of a file, such as one that removes old entries, starts with the app: `config.after_init(every(60000, limit::timer))`.
 
-Other requests wait while a function holds such a value. In JavaScript they also run only while a function waits for something, so the port gives the value back before each `.await` and takes it again after.
+A variable that a given function changes, such as a counter in the callback of a helper, stands behind the same kind of lock when the helper waits:
+
+```ts
+let total = 0
+await eachPage(req, async (docs) => {
+  total += docs.length
+})
+return Response.json({ total })
+```
+
+```rust
+let total_lock: Common<Option<Value>> = Common::new(Some(json!(0)));
+each_page(&req, |docs| {
+    let total_lock = &total_lock;
+    Box::pin(async move {
+        let mut total = total_lock.lock();
+        *total = Some(add(&*total, docs.length()));
+        Ok(None)
+    })
+})
+.await?;
+```
+
+Other requests wait while a function holds a value of the whole app. In JavaScript they also run only while a function waits for something, so the port gives the value back before each `.await` and takes it again after.
 
 [`example`](example/src), [`store`](store/src), [`booking`](booking/src) and [`club`](club/src) are small apps with such functions. Their ports are part of the test apps, such as [the one of `booking`](../testapps/src/apps/port_booking).
 
 A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that changes nothing becomes `Ok(None)`.
 
 Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package without a counterpart, or that waits in the middle of a statement that uses a value kept in memory. The report says for each one what stopped it.
+
+These stay by hand too:
+
+- errors that are kept in a list or an object, and `error.errno`
+- the forms of `fs` with a callback, streams, and a `Buffer` that is kept in memory
+- `BigInt` with more than 128 bits, which ends with a `RangeError` in Rust
+- `Promise.race` with something else than one call and one time limit
 
 ### SQL
 
@@ -189,6 +233,55 @@ let source = db
 ```
 
 A query in the session of a request belongs to its transaction. The rows have the types that the original gets, such as a text for a `numeric` and for a count. An error has the same message, and its `cause` the database's `code`, `constraint`, `detail` and `table`. Queries that Drizzle builds from tables, such as `db.select().from(posts)`, stay by hand.
+
+### Transactions
+
+A helper that opens its own transaction, takes locks and calls a function of its caller is converted with all of its callers:
+
+```ts
+export const withLock = async <T>(payload: Payload, key: bigint, work: (req: PayloadRequest) => Promise<T>) => {
+  const id = await payload.db.beginTransaction()
+  const db = payload.db.sessions[id].db
+  try {
+    await db.execute(sql`SELECT pg_advisory_xact_lock(${key.toString()})`)
+    const result = await work({ payload, transactionID: id } as PayloadRequest)
+    await payload.db.commitTransaction(id)
+    return result
+  } catch (error) {
+    await payload.db.rollbackTransaction(id)
+    throw error
+  }
+}
+```
+
+```rust
+let id = cms.db.begin_transaction().await?;
+let db = cms.drizzle_session(id.as_ref());
+match run_async(async {
+    db.clone()
+        .connected()?
+        .execute(sql(
+            "SELECT pg_advisory_xact_lock($1)",
+            [Some(Value::from(key.to_string()))],
+        ))
+        .await?;
+    let result = work(request_in(cms, id.as_ref())).await?;
+    commit_if_open(cms, id.as_ref()).await?;
+    Ok(result)
+}).await {
+    Ok(value) => Ok(value),
+    Err(error) => {
+        roll_back_if_open(cms, id.as_ref()).await?;
+        Err(error)
+    }
+}
+```
+
+Committing a transaction that is saved already does nothing, as in Payload. One that was lost in between, such as by a statement that the database refused, is an error, where Payload answers with success.
+
+### Files of the app
+
+A path that starts at `import.meta.url`, `__dirname` or `process.cwd()` starts at the folder of the Rust app, without the original's `src`: `src/data/prices.csv` becomes `app_path("data/prices.csv")`, and `public/icon.png` stays where it is. The report lists the files that the functions use, so that you can copy them.
 
 ## Settings from the environment
 
@@ -576,7 +669,7 @@ The report has the packages that the app's server code uses and what to do about
 ```sh
 crates/port/check.sh booking                              # SQLite, 188 comparisons
 crates/port/check.sh store                                # MongoDB, 117 comparisons, needs Docker
-crates/port/check.sh club postgres://user:password@host   # Postgres, 194 comparisons
+crates/port/check.sh club postgres://user:password@host   # Postgres, 206 comparisons
 ```
 
 All are the same. With `SHOW=1` it prints what it compares, and `KEEP=<folder>` keeps the logs when something differs.
@@ -585,7 +678,7 @@ All are the same. With `SHOW=1` it prints what it compares, and `KEEP=<folder>` 
 
 `crates/port/testapps.sh` converts the configs in `testapps.txt`, the small apps, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script. [`settings`](settings/src) depends on environment variables in many ways. The script converts it a second time with other values, which has to give the same Rust, and compares its settings with the original under both.
 
-[`samples`](samples/src) holds 303 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
+[`samples`](samples/src) holds 365 small functions, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
 
 To check the functions of the test configs, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 

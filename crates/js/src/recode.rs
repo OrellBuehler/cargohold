@@ -7,6 +7,7 @@ use base64::{
 };
 
 use bytes::Bytes;
+use serde_json::Value;
 
 use crate::Js;
 
@@ -16,6 +17,10 @@ const FORGIVING: GeneralPurposeConfig = GeneralPurposeConfig::new()
 
 pub fn recode(text: impl Js, from: &str, to: &str) -> String {
     text_of(&bytes_of(text, from), to)
+}
+
+pub fn byte_list(bytes: &Bytes) -> Value {
+    bytes.iter().copied().collect()
 }
 
 pub fn bytes_of(text: impl Js, encoding: &str) -> Bytes {

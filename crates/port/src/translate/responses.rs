@@ -11,7 +11,7 @@ use oxc::{
 use serde_json::Value;
 
 use super::{
-    Kind, Local, Part, Result, Term, Translator,
+    Kind, Local, Part, Result, Sink, Term, Translator,
     errors::status_name,
     is_whole,
     outputs::constant_json,
@@ -21,6 +21,8 @@ use super::{
     values::{Property, bare},
 };
 use crate::rust::quote;
+
+pub const RESPONSE_AS_VALUE: &str = "uses a response as a value";
 
 #[derive(Clone, Default, PartialEq)]
 pub struct Answers {
@@ -106,13 +108,17 @@ impl<'a> Translator<'_, 'a> {
         self.must_throw()?;
         match (name.trim_matches('`').trim_start_matches("Next"), first) {
             ("Response.json", Some(body)) => {
-                let body = self.value(body)?;
-                let body = match body.kind {
-                    Kind::Constant => format!("&{}", constant_json(&body.constant)),
-                    Kind::Fields(_) if self.reference(&body).is_ok() => format!("&{}", body.code),
-                    Kind::Json if !body.is_place => format!("& {}", body.code),
-                    _ => format!("&{}", self.reference(&body)?),
-                };
+                let body = self.poured(Some(Sink::Json), |own| {
+                    let body = own.value(body)?;
+                    Ok(match body.kind {
+                        Kind::Constant => format!("&{}", constant_json(&body.constant)),
+                        Kind::Fields(_) if own.reference(&body).is_ok() => {
+                            format!("&{}", body.code)
+                        }
+                        Kind::Json if !body.is_place => format!("& {}", body.code),
+                        _ => format!("&{}", own.reference(&body)?),
+                    })
+                })?;
                 let (status, headers) = self.response_options(second)?;
                 Ok(Some(format!("json_response({status}, {body}){headers}")))
             }
@@ -159,10 +165,20 @@ impl<'a> Translator<'_, 'a> {
         let options = match options.map(Expression::get_inner_expression) {
             None => return Ok(("StatusCode::OK".into(), headers)),
             Some(Expression::ObjectExpression(options)) => self.properties(options)?,
-            Some(_) => return stop("computes the options of a response"),
+            Some(options) => vec![Property::Spread(options)],
         };
-        for option in options {
+        for (at, option) in options.into_iter().enumerate() {
             match option {
+                Property::Spread(options) if at == 0 => {
+                    let options = self.object_of(options)?;
+                    if options.kind == Kind::Undefined {
+                        continue;
+                    }
+                    let own = self.member(&options, "status")?;
+                    status = self.status_of(&own)?;
+                    let own = self.member(&options, "headers")?;
+                    headers = self.headers_of(&own)?;
+                }
                 Property::Value(key, value) if key == "status" => {
                     status = self.status(value)?;
                 }
@@ -189,11 +205,23 @@ impl<'a> Translator<'_, 'a> {
             }
         }
         let status = self.value(status)?;
+        self.status_of(&status)
+    }
+
+    fn status_of(&mut self, status: &Term) -> Result<String> {
         match (status.kind, status.constant.as_u64()) {
             (Kind::Undefined, _) => Ok("StatusCode::OK".into()),
             (_, Some(status)) => Ok(format!("StatusCode::{}", status_name(status)?)),
-            _ => Ok(format!("status_code({})?", self.by_reference(&status)?)),
+            _ => Ok(format!("status_code({})?", self.by_reference(status)?)),
         }
+    }
+
+    fn headers_of(&mut self, headers: &Term) -> Result<String> {
+        Ok(match headers.kind {
+            Kind::Headers => format!(".with_headers(&{})", headers.code),
+            Kind::Undefined => String::new(),
+            _ => format!(".with_headers(&headers({})?)", self.by_reference(headers)?),
+        })
     }
 
     fn own_headers(&mut self, value: &Expression<'a>) -> Result<String> {
@@ -228,18 +256,19 @@ impl<'a> Translator<'_, 'a> {
             }
             _ => None,
         };
-        let Some(list) = list else {
-            let term = self.value(value)?;
-            return match term.kind {
-                Kind::Headers => Ok(format!(".with_headers(&{})", term.code)),
-                Kind::Undefined => Ok(String::new()),
-                _ => stop("computes the headers of a response"),
-            };
+        let list = match list {
+            Some(list) => self.properties(list)?,
+            None => vec![Property::Spread(value)],
         };
+        let is_plain = |own: &Property| matches!(own, Property::Value(..));
+        if !list.iter().all(is_plain) {
+            let term = self.object_of(value)?;
+            return self.headers_of(&term);
+        }
         let mut code = String::new();
-        for header in self.properties(list)? {
+        for header in list {
             let Property::Value(name, value) = header else {
-                return stop("computes the headers of a response");
+                continue;
             };
             let value = self.value(value)?;
             let value = self.by_reference(&value)?;

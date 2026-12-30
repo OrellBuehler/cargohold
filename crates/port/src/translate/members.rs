@@ -1,5 +1,12 @@
 use super::closures::Work;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Nothing {
+    Either,
+    Null,
+    Undefined,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind {
     Constant,
@@ -7,9 +14,11 @@ pub enum Kind {
     Access,
     Address,
     Answer,
+    BigInt,
     Bool,
     Bytes,
     Choice,
+    Class,
     Cms,
     Collator,
     Collections,
@@ -34,6 +43,7 @@ pub enum Kind {
     Form,
     Found,
     Function(Work),
+    Hash,
     Header,
     Headers,
     I18n,
@@ -47,17 +57,23 @@ pub enum Kind {
     Localization,
     Logger,
     Map,
+    Method,
+    MaybeDate(Nothing),
     MaybeDrizzle,
     MaybeLink,
     MaybeResponse,
     MaybeSql,
+    MaybeTransaction,
+    McpItems,
     Number,
     NumberFormat,
     Object,
     Optional,
     Owned,
     Params,
+    Parts,
     Pattern,
+    Promise,
     Query,
     Raw,
     Refinement,
@@ -65,6 +81,7 @@ pub enum Kind {
     Response,
     ResponseHeaders,
     Scalar,
+    Scheduler,
     Schema,
     SchemaError,
     Sessions,
@@ -74,6 +91,7 @@ pub enum Kind {
     Stripe,
     Tasks,
     Text,
+    Transaction,
     Translate,
     Unknown(&'static str),
     Upload,
@@ -108,7 +126,7 @@ pub const REQUEST: &[Member] = &[
     ("routeParams", ".route_params", Object),
     ("searchParams", ".uri", Kind::Query),
     ("t", ".i18n", Translate),
-    ("transactionID", ".transaction", Flag),
+    ("transactionID", ".transaction", Kind::MaybeTransaction),
     ("url", ".uri", Address),
     ("user", ".user", Optional),
 ];
@@ -134,6 +152,7 @@ pub const LINK: &[Member] = &[
 ];
 
 pub const FETCHED: &[Member] = &[
+    ("body", ".bytes()", Kind::Raw),
     ("headers", ".headers", Headers),
     ("ok", ".is_ok()", Bool),
     ("status", ".status", Integer),
@@ -157,6 +176,31 @@ pub const COLLECTION_IN: &[Member] = &[
         Enumeration("IdType", true),
     ),
     ("slug", ".map(|own| own.slug.as_str())", Scalar),
+];
+
+pub const COLLECTION_CONFIG: &[Member] = &[
+    ("admin", ".and_then(|own| part_of(&own.admin))", Owned),
+    ("auth", "", Fields(AUTH_IN)),
+    ("custom", ".and_then(|own| part_of(&own.custom))", Owned),
+    ("dbName", ".and_then(|own| part_of(&own.db_name))", Owned),
+    (
+        "defaultSort",
+        ".and_then(|own| part_of(&own.default_sort))",
+        Owned,
+    ),
+    ("fields", ".and_then(|own| part_of(&own.fields))", Owned),
+    (
+        "flattenedFields",
+        ".and_then(|own| part_of(&own.flattened_fields))",
+        Owned,
+    ),
+    ("labels", ".and_then(|own| part_of(&own.labels))", Owned),
+    ("orderable", ".is_some_and(|own| own.orderable)", Bool),
+    ("slug", ".map(|own| own.slug.as_str())", Scalar),
+    ("timestamps", ".is_some_and(|own| own.timestamps)", Bool),
+    ("trash", ".is_some_and(|own| own.trash)", Bool),
+    ("upload", ".and_then(|own| part_of(&own.upload))", Owned),
+    ("versions", ".and_then(|own| part_of(&own.versions))", Owned),
 ];
 
 pub const AUTH_IN: &[Member] = &[(
@@ -193,7 +237,15 @@ pub const DATABASE: &[Member] = &[
 pub const CONFIG: &[Member] = &[
     ("cookiePrefix", ".cookie_prefix", Text),
     ("localization", ".localization", Kind::Localization),
+    ("routes", ".routes", Fields(ROUTES)),
     ("serverURL", ".server_url", Text),
+];
+
+const ROUTES: &[Member] = &[
+    ("admin", ".admin", Text),
+    ("api", ".api", Text),
+    ("graphQL", ".graphql", Text),
+    ("graphQLPlayground", ".graphql_playground", Text),
 ];
 
 pub const PAGE: &[Member] = &[
@@ -231,6 +283,11 @@ pub const AUTHENTICATED: &[Member] = &[
     ("permissions", ".permissions", Kind::Unknown("permissions")),
     ("responseHeaders", ".response_headers", Headers),
     ("user", ".user", Optional),
+];
+
+pub const STATS: &[Member] = &[
+    ("mtimeMs", ".mtime_ms", Kind::Number),
+    ("size", ".size", Kind::Number),
 ];
 
 pub const LOGIN: &[Member] = &[
@@ -310,6 +367,14 @@ const REQ: Member = ("req", ".req", Request);
 const CONTEXT: Member = ("context", ".req.context", Context);
 const USER: Member = ("user", ".req.user", Optional);
 const DRAFT: Member = ("draft", ".draft", Bool);
+pub const MCP_ITEM: &[Member] = &[
+    ("collectionSlug", ".collection_slug()", Scalar),
+    ("configKey", ".config_key", Text),
+    ("globalSlug", ".global_slug()", Scalar),
+    ("label", ".label", Text),
+    ("mcpName", ".mcp_name", Text),
+    ("type", ".type_name()", Text),
+];
 const OVERRIDE_ACCESS: Member = ("overrideAccess", ".override_access", Bool);
 const OPERATION: Member = ("operation", ".operation", Enumeration("Operation", false));
 const HOOK_OPERATION: Member = (
@@ -465,6 +530,41 @@ pub const TOOL_RESPONSE: &[Member] = &[
     ("isError", ".is_error", Scalar),
     ("structuredContent", ".structured_content", Owned),
 ];
+pub const AFTER_SCHEDULE: &[Member] = &[
+    REQ,
+    (
+        "defaultAfterSchedule",
+        ".default_after_schedule",
+        Kind::Scheduler,
+    ),
+    ("error", ".outcome.schedule_error()", Kind::Failure),
+    ("job", ".outcome.schedule_job()", Optional),
+    ("jobStats", ".job_stats", Optional),
+    ("queueable", ".queueable", Fields(QUEUEABLE)),
+    ("status", ".outcome.schedule_status()", Text),
+];
+pub const BEFORE_SCHEDULE: &[Member] = &[
+    REQ,
+    (
+        "defaultBeforeSchedule",
+        ".default_before_schedule",
+        Kind::Scheduler,
+    ),
+    ("jobStats", ".job_stats", Optional),
+    ("queueable", ".queueable", Fields(QUEUEABLE)),
+];
+pub const DECISION: &[Member] = &[
+    ("input", ".input", Optional),
+    ("shouldSchedule", ".should_schedule", Bool),
+    ("waitUntil", ".wait_until", Scalar),
+];
+pub const QUEUEABLE: &[Member] = &[
+    ("scheduleConfig", ".schedule_config", Fields(SCHEDULE)),
+    ("taskConfig", ".task_config", Fields(OWN_JOB)),
+    ("workflowConfig", ".workflow_config", Fields(OWN_JOB)),
+];
+pub const OWN_JOB: &[Member] = &[("slug", ".as_ref().map(|own| &own.slug)", Scalar)];
+const SCHEDULE: &[Member] = &[("cron", ".cron", Text), ("queue", ".queue", Text)];
 const AFTER_ERROR: &[Member] = &[
     REQ,
     CONTEXT,
@@ -507,6 +607,7 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
         "GlobalAfterChangeArgs" => table(&[("", Fields(GLOBAL_AFTER_CHANGE))]),
         "AfterDeleteArgs" => table(&[("", Fields(&[REQ, CONTEXT, COLLECTION, ID, DOC]))]),
         "AfterErrorArgs" => table(&[("", Fields(AFTER_ERROR))]),
+        "AfterScheduleArgs" => table(&[("", Fields(AFTER_SCHEDULE))]),
         "AfterToolCallArgs" => table(&[(
             "",
             Fields(&[
@@ -585,6 +686,7 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
             (".emails.listed()", Kind::Item),
             (".submission", Fields(AFTER_CHANGE)),
         ]),
+        "BeforeScheduleArgs" => table(&[("", Fields(BEFORE_SCHEDULE))]),
         "BeforeSyncArgs" => table(&[(
             "",
             Fields(&[
@@ -827,6 +929,19 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
             ]),
         )]),
         "LimitArgs" => table(&[("", Fields(&[REQ]))]),
+        "AuthorizeMcpArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                OVERRIDE_ACCESS,
+                ("isHTTP", ".is_http", Bool),
+                (
+                    "pluginConfig",
+                    "",
+                    Fields(&[("items", ".items", Kind::McpItems)]),
+                ),
+            ]),
+        )]),
         "McpAccessArgs" => table(&[("", Fields(&[REQ, SLUG]))]),
         "OauthTokenArgs" => table(&[("", Fields(&[REQ, ("token", ".token", Text)]))]),
         "OverrideResponseArgs" => table(&[

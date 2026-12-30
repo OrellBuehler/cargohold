@@ -39,6 +39,7 @@ const BUILDERS: &[&str] = &[
 
 const FUNCTIONS: &[&str] = &[
     "console_email",
+    "count_runnable_or_active_jobs",
     "database_kv",
     "json_response",
     "mongodb",
@@ -62,22 +63,47 @@ const STORAGE: &[&str] = &[
     "VercelBlobStorage",
 ];
 
+const GIVEN_FUNCTIONS: &[&str] = &[
+    "date_text",
+    "iso_date",
+    "now_ms",
+    "utc_text",
+    "valid_iso_date",
+];
+
 pub const JS_FUNCTIONS: &[&str] = &[
     "access_value",
     "add",
     "add_response_header",
     "add_response_headers",
     "addresses",
+    "app_path",
+    "as_int_n",
+    "as_uint_n",
     "basename",
+    "big_add",
+    "big_divide",
+    "big_int",
+    "big_multiply",
+    "big_power",
+    "big_remainder",
+    "big_shift_left",
+    "big_shift_right",
+    "big_subtract",
+    "big_text",
+    "byte_list",
     "bytes_of",
     "bytes_response",
     "capture_exception",
     "capture_message",
     "change_field",
     "clear_timer",
+    "collections_by_slug",
+    "commit_if_open",
     "commit_transaction",
     "count_of",
     "create_auth_token",
+    "date_of",
     "date_parse",
     "date_text",
     "decode_uri",
@@ -89,7 +115,9 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "encode_uri",
     "encode_uri_component",
     "entries",
+    "entries_mut",
     "environment",
+    "error_from",
     "escaped_html",
     "every",
     "expired_payload_cookie",
@@ -127,6 +155,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "in_background",
     "in_radix",
     "init_transaction",
+    "is_absolute",
     "is_same_secret",
     "iso_date",
     "join_lists",
@@ -138,6 +167,8 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "largest",
     "letters_of",
     "list_of",
+    "listed_collections",
+    "listed_globals",
     "local_time",
     "locales_of",
     "md5",
@@ -149,6 +180,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "parse_float",
     "parse_int",
     "parse_json",
+    "part_of",
     "payload_cookie",
     "payload_secret",
     "populate_of",
@@ -157,14 +189,31 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "random_hex",
     "random_int",
     "random_uuid",
+    "read_big_int64_be",
+    "read_big_int64_le",
+    "read_big_uint64_be",
+    "read_big_uint64_le",
     "read_form",
+    "read_int16_be",
+    "read_int16_le",
+    "read_int32_be",
+    "read_int32_le",
     "read_json",
     "read_text",
+    "read_uint16_be",
+    "read_uint16_le",
+    "read_uint32_be",
+    "read_uint32_le",
     "recode",
+    "relative_path",
+    "request_in",
+    "request_with",
+    "resolved_path",
     "revalidate_path",
     "revalidate_path_as",
     "revalidate_tag",
     "revalidate_tag_as",
+    "roll_back_if_open",
     "run",
     "run_async",
     "search_params",
@@ -213,7 +262,10 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "valid_iso_date",
     "validity",
     "values",
+    "values_mut",
+    "within",
     "without",
+    "working_folder",
 ];
 
 const LOCAL_API: &[&str] = &[
@@ -308,6 +360,7 @@ const TRAITS: &[(&str, &[&str])] = &[
             "list",
             "locale_compare",
             "lower_case",
+            "lower_case_in",
             "normalized",
             "numbered",
             "object",
@@ -338,6 +391,7 @@ const TRAITS: &[(&str, &[&str])] = &[
             "truthy_or",
             "type_of",
             "upper_case",
+            "upper_case_in",
         ],
     ),
     ("Listed", &["listed"]),
@@ -388,8 +442,22 @@ const TRAITS: &[(&str, &[&str])] = &[
     ),
     ("Answered", &["answered"]),
     ("Connected", &["connected"]),
-    ("ErrorPart", &["part"]),
-    ("WithParts", &["with_parts"]),
+    (
+        "ErrorPart",
+        &[
+            "class_name",
+            "error_cause",
+            "error_json",
+            "error_text",
+            "part",
+            "rethrown",
+        ],
+    ),
+    (
+        "ScheduleParts",
+        &["schedule_error", "schedule_job", "schedule_status"],
+    ),
+    ("WithParts", &["set_part", "with_parts"]),
     ("Connections", &["drizzle", "drizzle_session"]),
     ("NotPorted", &["not_ported"]),
     ("OrExit", &["or_exit"]),
@@ -398,7 +466,6 @@ const TRAITS: &[(&str, &[&str])] = &[
     (
         "ZodError",
         &[
-            "error_json",
             "flatten_error",
             "format_error",
             "issues",
@@ -434,7 +501,7 @@ pub fn may_call_local_api(code: &str) -> bool {
 }
 
 fn without_std(code: &str) -> String {
-    code.replace(".concat()", "")
+    code.replace(".concat()", "").replace(".with(|", "(|")
 }
 
 pub fn is_trait_used(name: &str, code: &str) -> Option<bool> {
@@ -445,14 +512,15 @@ pub fn is_trait_used(name: &str, code: &str) -> Option<bool> {
         "AssignShared" => SHARED,
         name => TRAITS.iter().find(|(own, _)| *own == name)?.1,
     };
-    Some(names(&without_std(code)).iter().any(|token| {
+    let code = without_std(code);
+    Some(names(&code).iter().any(|token| {
         token.before == Before::Dot && token.after == Some('(') && methods.contains(&token.text)
     }))
 }
 
 const PRELUDE: &[&str] = &[
-    "Box", "Default", "Err", "Fn", "From", "Into", "None", "Ok", "Option", "Self", "Send", "Some",
-    "String", "Sync", "Vec",
+    "Box", "Default", "Err", "Fn", "From", "Future", "Into", "None", "Ok", "Option", "Output",
+    "Self", "Send", "Some", "String", "Sync", "Vec",
 ];
 
 const TAKEN: &[&str] = &["cargohold", "core", "env", "http", "languages", "std"];
@@ -640,6 +708,12 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             Some('(') if JS_FUNCTIONS.contains(&name) => {
                 traits.insert(name);
             }
+            Some(')')
+                if JS_FUNCTIONS.contains(&name)
+                    && (name.starts_with("get_") || GIVEN_FUNCTIONS.contains(&name)) =>
+            {
+                traits.insert(name);
+            }
             Some(':') if name == "list_of" => {
                 traits.insert(name);
             }
@@ -663,7 +737,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             Some(':') if name == "Duration" => uses_duration = true,
             _ if name == "LazyLock" => uses_lock = true,
             Some('(') if name == "postgres_unaccent" => uses_unaccent = true,
-            Some(':') if matches!(name, "date_fns" | "lodash" | "log" | "zod") => {
+            Some(':') if matches!(name, "date_fns" | "fs" | "lodash" | "log" | "zod") => {
                 traits.insert(name);
             }
             Some(':') if matches!(name, "images" | "languages") => {
@@ -671,11 +745,16 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             }
             _ if matches!(
                 name,
-                "Answer"
+                "Aborter"
+                    | "Answer"
+                    | "Bytes"
                     | "Collator"
+                    | "Common"
                     | "DateFormat"
                     | "Drizzle"
                     | "Fetch"
+                    | "Fetched"
+                    | "Hash"
                     | "Held"
                     | "Js"
                     | "Map"

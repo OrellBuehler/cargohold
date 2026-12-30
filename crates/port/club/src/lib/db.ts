@@ -7,19 +7,22 @@ type Storage = { drizzle: Database; sessions?: Record<string, { db: Database } |
 
 const storageOf = (req: PayloadRequest) => req.payload.db as unknown as Storage
 
-const sessionOf = async (req: PayloadRequest) => {
+export const sessionOf = (req: PayloadRequest, id: number | string) =>
+  storageOf(req).sessions?.[String(id)]
+
+const ownSessionOf = async (req: PayloadRequest) => {
   const id = await req.transactionID
-  return id == null ? undefined : storageOf(req).sessions?.[String(id)]
+  return id == null ? undefined : sessionOf(req, id)
 }
 
 export const lockedDatabase = async (req: PayloadRequest): Promise<Database> => {
-  const session = await sessionOf(req)
+  const session = await ownSessionOf(req)
   if (!session) throw new Error('Stock only changes in a transaction')
   return session.db
 }
 
 export const databaseOf = async (req: PayloadRequest): Promise<Database> => {
-  const session = await sessionOf(req)
+  const session = await ownSessionOf(req)
   return session?.db ?? storageOf(req).drizzle
 }
 

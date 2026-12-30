@@ -40,11 +40,11 @@
     "rate_handler": "9428bd96",
     "remind_now": "60740c97",
     "remind_now_handler": "a13e7adb",
-    "save_views": "21221b54",
+    "save_views": "3b4b973d",
     "sync": "88d3d6b0",
     "sync_handler": "1921d8da",
     "view": "0868e5e4",
-    "view_handler": "10a381aa"
+    "view_handler": "ba84c0b4"
   },
   "hooks/mod.rs": {},
   "hooks/order.rs": {

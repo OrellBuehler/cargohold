@@ -39,6 +39,8 @@ pub struct Graph {
     pub literals: HashMap<SiteId, Value>,
     #[serde(skip)]
     pub references: Vec<Value>,
+    #[serde(skip)]
+    pub root: PathBuf,
 }
 
 #[derive(Debug, Deserialize)]
@@ -144,10 +146,15 @@ impl Graph {
         match value {
             Value::Array(items) => items.iter().any(|item| self.holds_environment(item)),
             Value::Object(object) => object.values().any(|item| self.holds_environment(item)),
-            Value::String(text) => self
-                .environment
-                .iter()
-                .any(|(_, own)| own.len() > MAX_COMMON && text.contains(own)),
+            Value::String(text) => {
+                let inner = Path::new(text).strip_prefix(&self.root).ok();
+                let inner = inner.map_or(text.as_str().into(), Path::to_string_lossy);
+                self.environment.iter().any(|(_, own)| {
+                    let is_inside = Path::new(own).starts_with(&self.root) && **own != *self.root;
+                    own.len() > MAX_COMMON
+                        && (inner.contains(own) || is_inside && text.contains(own))
+                })
+            }
             _ => false,
         }
     }
@@ -184,6 +191,7 @@ impl Graph {
             return Err("The app's config could not be loaded, see the messages above".into());
         }
         let mut graph: Self = serde_json::from_slice(&graph?)?;
+        graph.root = root.to_path_buf();
         graph.references = (0..graph.nodes.len())
             .map(|index| serde_json::json!({ "$": index }))
             .collect();

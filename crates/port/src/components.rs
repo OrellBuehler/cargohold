@@ -113,7 +113,7 @@ impl Components {
         for app in apps {
             found.config(&app.data);
             let base = match app.data["admin"]["importMap"]["baseDir"].as_str() {
-                Some(base) => app.folder.join(base),
+                Some(base) => project.original_of(&app.folder, base),
                 None => project.root.clone(),
             };
             found.locate(project, app, &base, out);
@@ -131,7 +131,13 @@ impl Components {
         for name in names {
             let (path, export) = name.split_once('#').unwrap_or((&name, "default"));
             let file = match path.starts_with(['.', '/']) {
-                true => find_file(&base.join(path.trim_start_matches('/'))),
+                true => {
+                    let path = path.trim_start_matches('/');
+                    let mut files = [base, &project.root]
+                        .map(|base| base.join(path))
+                        .into_iter();
+                    files.find_map(|file| find_file(&file))
+                }
                 false => project.resolve_from(&app.folder, path),
             };
             let is_package = !path.starts_with(['.', '/', '~', '#']) && !path.starts_with("@/");

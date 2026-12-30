@@ -21,7 +21,9 @@ use oxc::{
 };
 
 use crate::{
-    Result, json,
+    Result,
+    components::relative,
+    globals, json,
     translate::{Definitions, MAX_WORK, States, is_zod},
 };
 
@@ -40,6 +42,7 @@ pub struct Project<'a> {
     changed: HashSet<Resolved>,
     changed_parts: HashSet<String>,
     is_in_src: bool,
+    folder: PathBuf,
     pub uses_sql: bool,
     pub gaps: RefCell<HashSet<(FileId, Span)>>,
     pub unclear: RefCell<HashSet<(FileId, Span)>>,
@@ -238,6 +241,10 @@ impl<'a> Project<'a> {
         let source = root.join("src");
         let mut project = Self {
             is_in_src: entries.iter().all(|entry| entry.starts_with(&source)),
+            folder: match entries.first().and_then(|entry| entry.parent()) {
+                Some(folder) => folder.to_path_buf(),
+                None => root.to_path_buf(),
+            },
             uses_sql: false,
             gaps: RefCell::default(),
             unclear: RefCell::default(),
@@ -305,6 +312,30 @@ impl<'a> Project<'a> {
         match name.strip_prefix("src/") {
             Some(inner) if self.is_in_src => inner,
             _ => name,
+        }
+    }
+
+    pub fn place_in_port(&self, path: &Path) -> Option<String> {
+        self.place_from(&self.folder, path)
+    }
+
+    pub fn place_from(&self, folder: &Path, path: &Path) -> Option<String> {
+        let source = self.root.join("src");
+        path.starts_with(&self.root).then(|| match self.is_in_src {
+            true if path.starts_with(&source) => relative(&source, path),
+            true => relative(&self.root, path),
+            false => relative(folder, path),
+        })
+    }
+
+    pub fn original_of(&self, folder: &Path, path: &str) -> PathBuf {
+        if !self.is_in_src {
+            return folder.join(path);
+        }
+        let [own, outer] = [self.root.join("src"), self.root.clone()].map(|own| own.join(path));
+        match !own.exists() && outer.exists() {
+            true => outer,
+            false => own,
         }
     }
 
@@ -856,7 +887,9 @@ impl<'a> File<'a> {
         if let Some(error) = parsed.diagnostics.first() {
             return Err(format!("{}: {error}", path.display()).into());
         }
-        let program: &'a Program<'a> = allocator.alloc(parsed.program);
+        let mut program = parsed.program;
+        globals::shorten(allocator, &mut program);
+        let program: &'a Program<'a> = allocator.alloc(program);
         let semantic = SemanticBuilder::new()
             .with_build_nodes(true)
             .build(program)
@@ -890,10 +923,9 @@ impl<'a> File<'a> {
             .map(|node| node.kind().span().start)
             .collect();
         environment.sort_unstable();
-        let name = path.strip_prefix(root).unwrap_or(path);
         Ok(Self {
             path: path.to_path_buf(),
-            name: name.to_string_lossy().into_owned(),
+            name: relative(root, path),
             source,
             program,
             semantic,

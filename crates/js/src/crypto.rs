@@ -4,7 +4,10 @@ use bytes::Bytes;
 use hmac::{Hmac, KeyInit, Mac};
 use md5::Md5;
 use sha1::Sha1;
-use sha2::{Digest, Sha256, Sha512};
+use sha2::{
+    Digest, Sha256, Sha512,
+    digest::{FixedOutput, Update},
+};
 
 use crate::{Js, text_of};
 
@@ -71,6 +74,55 @@ pub fn hmac_sha256_hex(key: impl Content, content: impl Content) -> String {
     text_of(&hmac_sha256(key, content), "hex")
 }
 
+trait Hashing: Send {
+    fn add(&mut self, content: &[u8]);
+    fn end(self: Box<Self>) -> Bytes;
+}
+
+impl<T: FixedOutput + Send + Update> Hashing for T {
+    fn add(&mut self, content: &[u8]) {
+        Update::update(self, content);
+    }
+
+    fn end(self: Box<Self>) -> Bytes {
+        self.finalize_fixed().to_vec().into()
+    }
+}
+
+pub struct Hash(Box<dyn Hashing>);
+
+macro_rules! new_hash {
+    ($($name:ident $keyed:ident $hash:ident)+) => {
+        impl Hash {
+            $(pub fn $name() -> Self {
+                Self(Box::new($hash::default()))
+            }
+
+            pub fn $keyed(key: impl Content) -> Self {
+                let mac = Hmac::<$hash>::new_from_slice(&key.content());
+                Self(Box::new(mac.expect("a key of any length fits")))
+            })+
+        }
+    };
+}
+
+new_hash!(md5 hmac_md5 Md5 sha1 hmac_sha1 Sha1 sha256 hmac_sha256 Sha256 sha512 hmac_sha512 Sha512);
+
+impl Hash {
+    pub fn add(&mut self, content: impl Content) {
+        self.0.add(&content.content());
+    }
+
+    pub fn update(mut self, content: impl Content) -> Self {
+        self.add(content);
+        self
+    }
+
+    pub fn digest(self) -> Bytes {
+        self.0.end()
+    }
+}
+
 pub fn is_same_secret(one: impl Content, two: impl Content) -> bool {
     let (one, two) = (one.content(), two.content());
     let pairs = one.iter().zip(two.iter());
@@ -114,6 +166,17 @@ mod tests {
             "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8"
         );
         assert_eq!(hmac_sha512("key", "a").len(), 64);
+        assert_eq!(
+            Hash::sha256().update("a").update("bc").digest(),
+            sha256("abc")
+        );
+        let mut hash = Hash::hmac_sha1("key");
+        hash.add("The quick brown fox ");
+        hash.add("jumps over the lazy dog");
+        assert_eq!(
+            hash.digest(),
+            hmac_sha1("key", "The quick brown fox jumps over the lazy dog")
+        );
         assert_eq!(random_hex(32).len(), 64);
         assert_ne!(random_hex(8), random_hex(8));
     }

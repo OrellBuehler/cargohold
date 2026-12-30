@@ -2,7 +2,7 @@ use cargohold_contracts::{Error, Result};
 
 use crate::View;
 
-fn text_of(value: impl crate::Js, name: &str) -> Result<String> {
+pub(crate) fn text_of(value: impl crate::Js, name: &str) -> Result<String> {
     match value.view() {
         View::Text(text) => Ok(text.into()),
         _ => Err(Error::internal(format!(
@@ -88,6 +88,55 @@ pub fn join_paths<const N: usize>(paths: [Option<String>; N]) -> Result<String> 
     })
 }
 
+pub fn is_absolute(path: impl crate::Js) -> Result<bool> {
+    Ok(text_of(path, "path")?.starts_with('/'))
+}
+
+pub fn working_folder() -> String {
+    let folder = std::env::current_dir();
+    folder.map_or_else(
+        |_| "/".into(),
+        |folder| folder.to_string_lossy().into_owned(),
+    )
+}
+
+pub fn resolved_path<const N: usize>(paths: [Option<String>; N]) -> Result<String> {
+    let mut resolved = working_folder();
+    for path in paths {
+        let path = text_of(path, "paths")?;
+        match path.starts_with('/') {
+            true => resolved = path,
+            false => {
+                resolved.push('/');
+                resolved.push_str(&path);
+            }
+        }
+    }
+    let path = join_paths([Some(resolved)])?;
+    Ok(match path.trim_end_matches('/') {
+        "" => "/".into(),
+        path => path.into(),
+    })
+}
+
+pub fn app_path(path: &str) -> String {
+    resolved_path([Some(path.into())]).unwrap_or_else(|_| path.into())
+}
+
+pub fn relative_path(from: impl crate::Js, to: impl crate::Js) -> Result<String> {
+    let from = resolved_path([Some(text_of(from, "from")?)])?;
+    let to = resolved_path([Some(text_of(to, "to")?)])?;
+    let parts = |path: &str| -> Vec<String> {
+        let parts = path.split('/').filter(|part| !part.is_empty());
+        parts.map(String::from).collect()
+    };
+    let (from, to) = (parts(&from), parts(&to));
+    let shared = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
+    let mut steps = vec![String::from(".."); from.len() - shared];
+    steps.extend(to.into_iter().skip(shared));
+    Ok(steps.join("/"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -126,6 +175,26 @@ mod tests {
         ] {
             let paths = [one, two].map(|path| Some(path.to_string()));
             assert_eq!(join_paths(paths).unwrap(), joined, "{one} {two}");
+        }
+    }
+
+    #[test]
+    fn paths_are_resolved_like_in_node() {
+        let resolved = |paths: [&str; 3]| resolved_path(paths.map(|path| Some(path.into())));
+        assert_eq!(resolved(["/a", "b/", "../c"]).unwrap(), "/a/c");
+        assert_eq!(resolved(["/a", "/b", ""]).unwrap(), "/b");
+        assert_eq!(resolved(["/", "..", ""]).unwrap(), "/");
+        let here = working_folder();
+        assert_eq!(app_path("a/./b"), format!("{here}/a/b"));
+        assert_eq!(app_path("."), here);
+        assert!(is_absolute("/a").unwrap() && !is_absolute("a/b").unwrap());
+        for (from, to, between) in [
+            ("/a/b/c", "/a/d", "../../d"),
+            ("/a", "/a", ""),
+            ("/a", "/a/b/c/", "b/c"),
+            ("a/b", "a", ".."),
+        ] {
+            assert_eq!(relative_path(from, to).unwrap(), between);
         }
     }
 }

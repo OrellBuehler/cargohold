@@ -78,6 +78,10 @@ impl Map {
         self.0.iter().map(pair).collect()
     }
 
+    pub fn entries_mut(&mut self) -> impl Iterator<Item = (&Value, &mut Value)> {
+        self.0.iter_mut()
+    }
+
     pub fn get(&self, name: impl Js) -> Option<&Value> {
         self.0.get(&key(name))
     }
@@ -104,6 +108,10 @@ impl Map {
 
     pub fn values(&self) -> Value {
         self.0.values().cloned().collect()
+    }
+
+    pub fn values_mut(&mut self) -> impl Iterator<Item = &mut Value> {
+        self.0.values_mut()
     }
 }
 

@@ -2,7 +2,7 @@ use std::{borrow::Cow, cmp::Ordering, sync::Arc};
 
 use cargohold_contracts::{
     Api, Document, DocumentRef, FieldOperation, HookOperation, Id, IdType, Locale, Operation,
-    PathSegment, User, Value, js_number, js_number_to_string, json,
+    PathSegment, Result, User, Value, js_number, js_number_to_string, json,
 };
 use serde::Serialize;
 use unicode_normalization::UnicodeNormalization;
@@ -87,6 +87,60 @@ pub trait Js {
 
     fn is_array(&self) -> bool {
         matches!(self.view(), View::Array(_))
+    }
+
+    fn try_all(&self, mut test: impl FnMut(&Value, i64) -> Result<bool>) -> Result<bool> {
+        Ok(self.try_find_index(|item, at| Ok(!test(item, at)?))? < 0)
+    }
+
+    fn try_any(&self, test: impl FnMut(&Value, i64) -> Result<bool>) -> Result<bool> {
+        Ok(self.try_find_index(test)? >= 0)
+    }
+
+    fn try_filter(
+        &self,
+        mut test: impl FnMut(&Value, i64) -> Result<bool>,
+    ) -> Result<Option<Value>> {
+        let View::Array(items) = self.view() else {
+            return Ok(None);
+        };
+        let mut kept = Vec::new();
+        for (item, at) in items.iter().zip(0..) {
+            if test(item, at)? {
+                kept.push(item.clone());
+            }
+        }
+        Ok(Some(kept.into()))
+    }
+
+    fn try_find(&self, test: impl FnMut(&Value, i64) -> Result<bool>) -> Result<Option<Value>> {
+        let at = usize::try_from(self.try_find_index(test)?);
+        Ok(match (self.view(), at) {
+            (View::Array(items), Ok(at)) => items.get(at).cloned(),
+            _ => None,
+        })
+    }
+
+    fn try_find_index(&self, mut test: impl FnMut(&Value, i64) -> Result<bool>) -> Result<i64> {
+        if let View::Array(items) = self.view() {
+            for (item, at) in items.iter().zip(0..) {
+                if test(item, at)? {
+                    return Ok(at);
+                }
+            }
+        }
+        Ok(-1)
+    }
+
+    fn constructor_name(&self) -> Option<&'static str> {
+        match self.view() {
+            View::Undefined | View::Null => None,
+            View::Bool(_) => Some("Boolean"),
+            View::Number(_) => Some("Number"),
+            View::Text(_) => Some("String"),
+            View::Array(_) => Some("Array"),
+            View::Object(_) => Some("Object"),
+        }
     }
 
     fn type_of(&self) -> &'static str {
@@ -279,14 +333,28 @@ pub trait Js {
             .map(|text| pattern::replace_by_text(&text, &search, true, &by.to_text()))
     }
 
-    fn replaced_with(
+    fn replaced_with<T: Js>(
         &self,
         search: impl Search,
-        by: impl FnMut(&Found) -> String,
+        mut by: impl FnMut(&Found) -> T,
     ) -> Option<String> {
         let is_global = search.is_global();
         self.as_text()
-            .map(|text| pattern::replace(&text, &search, is_global, by))
+            .map(|text| pattern::replace(&text, &search, is_global, |found| by(found).to_text()))
+    }
+
+    fn replaced_all_with<T: Js>(
+        &self,
+        search: impl Search,
+        mut by: impl FnMut(&Found) -> T,
+    ) -> Option<String> {
+        self.as_text()
+            .map(|text| pattern::replace(&text, &search, true, |found| by(found).to_text()))
+    }
+
+    fn found_at(&self, pattern: &Pattern) -> f64 {
+        let place = self.as_text().and_then(|text| pattern.place_in(&text));
+        place.map_or(-1.0, |place| place as f64)
     }
 
     fn slice(&self, start: impl Js, end: impl Js) -> Option<Value> {

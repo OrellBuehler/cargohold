@@ -1,8 +1,11 @@
 use oxc::ast::ast::{CallExpression, Expression};
 
 use super::{
-    Kind, Part, Result, Term, Translator, callbacks::only_expressions, conditions::Condition, part,
-    stop, values::Property,
+    Kind, Part, Result, Term, Translator,
+    callbacks::only_expressions,
+    conditions::Condition,
+    part, stop,
+    values::{Property, bare},
 };
 use crate::rust::quote;
 
@@ -15,6 +18,10 @@ impl<'a> Translator<'_, 'a> {
     pub fn listed(&self, term: &Term) -> Term {
         let method = match term.kind {
             Kind::LinkParams | Kind::Query => "params().entries",
+            Kind::Raw => {
+                let code = format!("byte_list(&{})", bare(&term.code));
+                return Term::new(code, Kind::Item);
+            }
             Kind::Set => "values",
             _ if has_pairs(term) => "entries",
             _ => return term.clone(),
@@ -229,7 +236,7 @@ impl<'a> Translator<'_, 'a> {
                 };
                 let list = match list.kind {
                     Kind::Documents | Kind::Item => list,
-                    Kind::Map | Kind::Set => self.listed(&list),
+                    Kind::Map | Kind::Raw | Kind::Set => self.listed(&list),
                     _ => {
                         let list = self.json_option(&list, false)?;
                         Term::new(format!("join_lists([{list}])"), Kind::Item)
@@ -261,6 +268,13 @@ impl<'a> Translator<'_, 'a> {
                 Term::new(code, Kind::Document)
             }
             ("Object.freeze", [object]) => self.value(object)?,
+            ("Object.getPrototypeOf", [value]) => {
+                let value = self.value(value)?;
+                match self.class_of(&value)? {
+                    Some(class) => class,
+                    None => return Ok(None),
+                }
+            }
             ("Object.fromEntries", [pairs]) => {
                 let pairs = self.value(pairs)?;
                 let pairs = self.listed(&pairs);
@@ -376,7 +390,7 @@ impl<'a> Translator<'_, 'a> {
     }
 }
 
-fn encoding_name(name: &str) -> Option<&'static str> {
+pub fn encoding_name(name: &str) -> Option<&'static str> {
     Some(match name {
         "utf8" | "utf-8" => "utf8",
         "base64" => "base64",

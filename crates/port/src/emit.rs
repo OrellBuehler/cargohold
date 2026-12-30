@@ -15,7 +15,6 @@ use serde_json::{Map, Value};
 
 use crate::{
     closure,
-    components::relative,
     graph::{Graph, Item, Loaded, Node, NodeIndex, NodeKind, Plugin},
     json::key,
     migrations::Migrations,
@@ -1968,11 +1967,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
     }
 
     fn path(&self, text: &str) -> String {
-        let path = Path::new(text);
-        if !path.starts_with(&self.project.root) {
-            return text.into();
-        }
-        relative(&self.folder, path)
+        let place = self.project.place_from(&self.folder, Path::new(text));
+        place.unwrap_or_else(|| text.into())
     }
 
     fn component(&mut self, scope: &Scope, value: &'e Value) -> Option<String> {
@@ -3034,6 +3030,7 @@ fn module_path(file: &str) -> Vec<String> {
     let name = file.rsplit_once('.').map_or(file, |(name, _)| name);
     let mut path: Vec<String> = name
         .split('/')
+        .filter(|part| *part != "..")
         .map(|part| {
             let name = snake(part);
             match is_keyword(&name) {

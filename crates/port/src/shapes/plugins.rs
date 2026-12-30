@@ -39,7 +39,7 @@ static SENTRY_CONTEXT: Signature = asynchronous("SentryContextArgs", "Document")
 
 static AFTER_TOOL_CALL: Signature = asynchronous("AfterToolCallArgs", "ToolResponse");
 static AUTHENTICATE: Signature = asynchronous("OauthTokenArgs", "Option<User>");
-static AUTHORIZE: Signature = asynchronous("AuthorizeMcpArgs", "AuthorizedMcp");
+pub static AUTHORIZE: Signature = asynchronous("AuthorizeMcpArgs", "AuthorizedMcp");
 static EXCHANGE_TOKEN: Signature = asynchronous("ExchangeTokenArgs", "Option<OauthTokens>");
 static ISSUE_TOKEN: Signature = asynchronous("IssueTokenArgs", "OauthTokens");
 static MCP_ACCESS: Signature = asynchronous("McpAccessArgs", "bool");

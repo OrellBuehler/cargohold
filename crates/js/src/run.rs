@@ -3,7 +3,9 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use cargohold_contracts::{Result, Value, document, json};
+use cargohold_contracts::{Error, Result, Value, document, json};
+
+use crate::ErrorPart;
 
 pub fn run<T>(work: impl FnOnce() -> T) -> T {
     work()
@@ -58,6 +60,18 @@ pub async fn sleep(milliseconds: impl crate::Js) {
     tokio::time::sleep(duration(milliseconds)).await;
 }
 
+pub async fn within<T: Send + 'static>(
+    milliseconds: impl crate::Js,
+    work: impl Future<Output = Result<T>> + Send + 'static,
+) -> Result<Option<T>> {
+    let work = tokio::spawn(work);
+    match tokio::time::timeout(duration(milliseconds), work).await {
+        Ok(Ok(result)) => result.map(Some),
+        Ok(Err(error)) => Err(Error::internal(error.to_string())),
+        Err(_) => Ok(None),
+    }
+}
+
 pub fn duration(milliseconds: impl crate::Js) -> Duration {
     let milliseconds = milliseconds.to_number().max(0.0);
     Duration::try_from_secs_f64(milliseconds / 1000.0).unwrap_or_default()
@@ -70,14 +84,6 @@ pub fn settled(result: Result<Option<Value>>) -> Value {
             settled.extend(value.map(|value| ("value".into(), value)));
             settled.into()
         }
-        Err(error) => json!({
-            "status": "rejected",
-            "reason": {
-                "name": error.name,
-                "message": error.message,
-                "status": error.status.as_u16(),
-                "data": error.data,
-            },
-        }),
+        Err(error) => json!({ "status": "rejected", "reason": error.error_cause() }),
     }
 }

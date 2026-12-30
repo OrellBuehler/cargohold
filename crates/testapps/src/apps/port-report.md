@@ -10,9 +10,9 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 402 |
 | Fields | 5648 |
 | Endpoints | 35 |
-| Functions | 1367 of 1570 |
-| Others that are written by hand | 189 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1278 of 1395 |
+| Functions | 1375 of 1570 |
+| Others that are written by hand | 181 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1282 of 1395 |
 
 ## Left to do
 
@@ -41,8 +41,19 @@ Written by `cargohold-port`, do not edit.
 | reads `custom` | 1 | 1 |
 | takes `WithMetadataArgs` | 1 | 1 |
 | uses `req.cms.config` as a value | 1 | 1 |
-| calls `getHandleMultiPartUpload({` | 1 | 0 |
+| calls `assertClientUploadAllowed` | 1 | 0 |
+| calls `bucket.resumeMultipartUpload` | 1 | 0 |
+| calls `verifyClientUploadReceipt` | 1 | 0 |
 | reads `bucket` of a constant that lacks it | 1 | 0 |
+| returns a response with an unusual body | 1 | 0 |
+| sets `{ etag }` | 1 | 0 |
+| waits for `access({ collectionSlug, req })` | 1 | 0 |
+| waits for `assertClientUploadAccess({ collectionSlu…` | 1 | 0 |
+| waits for `bucket.createMultipartUpload(storageFile…` | 1 | 0 |
+| waits for `bucket.delete(token.markerKey)` | 1 | 0 |
+| waits for `bucket.head(storageFilePath)` | 1 | 0 |
+| waits for `bucket.put(token.markerKey, '', { custom…` | 1 | 0 |
+| waits for `resolveSignedURLKey({ collectionPrefix, …` | 1 | 0 |
 
 ### access_control/collections/owned_documents
 
@@ -217,9 +228,21 @@ Written by `cargohold-port`, do not edit.
 
 ### plugin_cloud_storage/r2
 
-- `post_storage_r2_multi_part_upload_handler` needs to be written by hand for 2 reasons, `plugin-cloud-storage/r2.ts:11`
+- `post_storage_r2_multi_part_upload_handler` needs to be written by hand for 14 reasons, `plugin-cloud-storage/r2.ts:11`
   - reads `bucket` of a constant that lacks it, `plugin-cloud-storage/r2.ts:12`
-  - calls `getHandleMultiPartUpload({`, `plugin-cloud-storage/r2.ts:16`
+  - calls `getHandleMultiPartUpload({ access: hasCu…`, which calls `uploadSessionSegment`, which calls `storeSegment`, which sets `{ etag }`, `../packages/storage-r2/src/segmentedUpload.ts:292`
+  - calls `getHandleMultiPartUpload({ access: hasCu…`, which calls `uploadSessionSegment`, which calls `storeSegment`, which reads `bucket` of a constant that lacks it, `plugin-cloud-storage/r2.ts:18`
+  - calls `getHandleMultiPartUpload({ access: hasCu…`, which calls `uploadSessionSegment`, which calls `storeSegment`, which waits for `bucket.delete(token.markerKey)`, `../packages/storage-r2/src/segmentedUpload.ts:300`
+  - calls `getHandleMultiPartUpload({ access: hasCu…`, which calls `uploadSessionSegment`, which calls `storeSegment`, which waits for `bucket.put(token.markerKey, '', { custom…`, `../packages/storage-r2/src/segmentedUpload.ts:310`
+  - calls `getHandleMultiPartUpload({ access: hasCu…`, which waits for `assertClientUploadAccess({ collectionSlu…`, `../packages/storage-r2/src/handleMultiPartUpload.ts:38`
+  - calls `getHandleMultiPartUpload({ access: hasCu…`, which waits for `access({ collectionSlug, req })`, `../packages/storage-r2/src/handleMultiPartUpload.ts:45`
+  - calls `getHandleMultiPartUpload({ access: hasCu…`, which calls `assertClientUploadAllowed`, `../packages/storage-r2/src/handleMultiPartUpload.ts:49`
+  - calls `getHandleMultiPartUpload({ access: hasCu…`, which calls `verifyClientUploadReceipt`, `../packages/storage-r2/src/handleMultiPartUpload.ts:61`
+  - calls `getHandleMultiPartUpload({ access: hasCu…`, which calls `bucket.resumeMultipartUpload`, `../packages/storage-r2/src/handleMultiPartUpload.ts:71`
+  - calls `getHandleMultiPartUpload({ access: hasCu…`, which returns a response with an unusual body, `../packages/storage-r2/src/handleMultiPartUpload.ts:80`
+  - calls `getHandleMultiPartUpload({ access: hasCu…`, which waits for `bucket.head(storageFilePath)`, `../packages/storage-r2/src/handleMultiPartUpload.ts:98`
+  - calls `getHandleMultiPartUpload({ access: hasCu…`, which waits for `resolveSignedURLKey({ collectionPrefix, …`, `../packages/storage-r2/src/handleMultiPartUpload.ts:90`
+  - calls `getHandleMultiPartUpload({ access: hasCu…`, which waits for `bucket.createMultipartUpload(storageFile…`, `../packages/storage-r2/src/handleMultiPartUpload.ts:104`
 
 ### plugin_mcp/collections/media
 

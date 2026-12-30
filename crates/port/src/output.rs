@@ -213,6 +213,7 @@ fn write_all(
         components.write(&folder)?;
         report += &components.report(&project.root, target.panel.as_deref())?;
         report += &types(emitted, project);
+        report += &own_files(emitted, project, &target.folder)?;
         report += &environment(&emitted.variables, &read);
     }
     write(&target.folder.join(REPORT), &report)?;
@@ -451,7 +452,7 @@ fn types(emitted: &Emitted, project: &Project<'_>) -> String {
     };
     let own = &app.data["typescript"]["outputFile"];
     let file = own.as_str().unwrap_or("payload-types.ts");
-    let path = app.folder.join(file);
+    let path = project.original_of(&app.folder, file);
     let path = path.strip_prefix(&project.root).unwrap_or(&path).display();
     let name = project.root.file_name().unwrap_or_default();
     format!(
@@ -460,6 +461,29 @@ fn types(emitted: &Emitted, project: &Project<'_>) -> String {
          of that file, such as `../{}/{path}`.\n",
         name.to_string_lossy()
     )
+}
+
+fn own_files(emitted: &Emitted, project: &Project<'_>, folder: &Path) -> Result<String> {
+    let (Some(app), mut code) = (emitted.apps.first(), String::new()) else {
+        return Ok(String::new());
+    };
+    add_code(folder, &mut code)?;
+    let places = code.split("app_path(\"").skip(1);
+    let places: BTreeSet<&str> = places.filter_map(|rest| rest.split('"').next()).collect();
+    let rows = places.into_iter().filter(|place| *place != ".");
+    let rows = rows.filter_map(|place| {
+        let original = project.original_of(&app.folder, place);
+        let original = original.strip_prefix(&project.root).ok()?;
+        let is_known = project.root.join(original).exists();
+        is_known.then(|| format!("- `{}` as `{place}`\n", original.display()))
+    });
+    let rows: String = rows.collect();
+    Ok(match rows.is_empty() {
+        true => rows,
+        false => format!(
+            "\n## Files\n\nThe functions of the app use these. Copy them from the original into the folder of the Rust app.\n\n{rows}"
+        ),
+    })
 }
 
 fn patches(root: &Path) -> Vec<String> {

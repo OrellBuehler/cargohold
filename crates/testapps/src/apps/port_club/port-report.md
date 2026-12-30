@@ -9,8 +9,8 @@ Written by `cargohold-port`, do not edit.
 | Globals | 0 |
 | Blocks | 0 |
 | Fields | 65 |
-| Endpoints | 19 |
-| Functions | 67 of 67 |
+| Endpoints | 23 |
+| Functions | 71 of 71 |
 | Others that are written by hand | 0 |
 | Functions of up to 15 lines without a package, a promise or a call of Payload | 32 of 32 |
 
@@ -22,7 +22,7 @@ Nothing.
 
 | Package | What to do | Used in |
 | --- | --- | --- |
-| `@payloadcms/db-postgres` | done, the config uses `cargohold::postgres` | `src/collections/shop.ts`, `src/endpoints/shop.ts`, `src/lib/db.ts`, `src/payload.config.ts` |
+| `@payloadcms/db-postgres` | done, the config uses `cargohold::postgres` | `src/collections/shop.ts`, `src/endpoints/shop.ts`, `src/lib/claims.ts`, 2 other files |
 | `@payloadcms/richtext-lexical` | done, the editors use `cargohold::richtext` | `src/endpoints/feeds.ts`, `src/payload.config.ts` |
 | `node:crypto` | hashes, signatures and random values are in `cargohold::js` | `src/lib/tokens.ts` |
 | `node:path` | the most used functions are in `cargohold::js`, others are listed as left to do | `src/endpoints/shop.ts`, `src/payload.config.ts` |

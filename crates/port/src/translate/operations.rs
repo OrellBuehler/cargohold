@@ -1,5 +1,5 @@
 use oxc::ast::ast::{AssignmentExpression, AssignmentTarget, Expression, ObjectExpression};
-use oxc::syntax::operator::AssignmentOperator;
+use oxc::syntax::operator::{AssignmentOperator, LogicalOperator};
 
 use super::{
     Kind, Output, Result, Term, Translator,
@@ -193,12 +193,67 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn other_arguments(&mut self, properties: &[Property<'_, 'a>]) -> Result<String> {
+        let filled = self.filled.clone();
+        let (lines, code) = self.changed_arguments(properties)?;
+        self.filled = filled;
+        let result = self.leaf(format!("Some({code})"));
+        Ok(match lines.is_empty() {
+            true => result,
+            false => format!("{{\n{lines}{result}\n}}"),
+        })
+    }
+
+    fn changed_arguments(&mut self, properties: &[Property<'_, 'a>]) -> Result<(String, String)> {
         self.must_throw()?;
         let mut lines = String::new();
         let mut code = String::from(ARGS);
         for property in properties {
-            let Property::Value(key, value) = property else {
-                return stop("returns other arguments of an operation");
+            let (key, value) = match property {
+                Property::Value(key, value) => (key, value),
+                Property::Spread(value) => {
+                    let (test, sides) = match value.get_inner_expression() {
+                        Expression::ConditionalExpression(own) => {
+                            (&own.test, [Some(&own.consequent), Some(&own.alternate)])
+                        }
+                        Expression::LogicalExpression(own)
+                            if own.operator == LogicalOperator::And =>
+                        {
+                            (&own.left, [Some(&own.right), None])
+                        }
+                        _ => return stop("returns other arguments of an operation"),
+                    };
+                    self.change(ARGS)?;
+                    if code != ARGS {
+                        lines.push_str(&format!("{ARGS} = {code};\n"));
+                        code = ARGS.into();
+                    }
+                    let test = self.condition(test)?;
+                    let mut changes = Vec::new();
+                    for side in sides {
+                        let properties = match side.map(Expression::get_inner_expression) {
+                            Some(Expression::ObjectExpression(side)) => self.properties(side)?,
+                            None => Vec::new(),
+                            Some(_) => return stop("returns other arguments of an operation"),
+                        };
+                        changes.push(match properties.is_empty() {
+                            true => String::new(),
+                            false => {
+                                let (first, code) = self.changed_arguments(&properties)?;
+                                format!("{first}{ARGS} = {code};\n")
+                            }
+                        });
+                    }
+                    lines.push_str(&match (&*changes[0], &*changes[1]) {
+                        ("", "") => continue,
+                        (yes, "") => format!("if {} {{\n{yes}}}\n", test.into_code()),
+                        ("", no) => format!("if {} {{\n{no}}}\n", test.negate().into_code()),
+                        (yes, no) => {
+                            format!("if {} {{\n{yes}}} else {{\n{no}}}\n", test.into_code())
+                        }
+                    });
+                    continue;
+                }
+                Property::Computed(..) => return stop("returns other arguments of an operation"),
             };
             if !ARGUMENTS.contains(&key.as_str()) {
                 return stop(format!("sets \"{key}\" of the arguments of an operation"));
@@ -207,12 +262,9 @@ impl<'a> Translator<'_, 'a> {
             let (first, value) = self.apart(&value, ARGS)?;
             lines.push_str(&first);
             code.push_str(&format!(".with_arg(\"{key}\", {value})?"));
+            self.filled.insert(format!("{ARGS}.{key}"));
         }
-        let result = self.leaf(format!("Some({code})"));
-        Ok(match lines.is_empty() {
-            true => result,
-            false => format!("{{\n{lines}{result}\n}}"),
-        })
+        Ok((lines, code))
     }
 
     pub fn operation(&mut self, object: &ObjectExpression<'a>, output: Output) -> Result<String> {

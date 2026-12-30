@@ -1,6 +1,6 @@
 use crate::{Js, View, stringify};
 
-fn text(message: impl Js) -> String {
+pub fn text(message: impl Js) -> String {
     match message.view() {
         View::Array(_) | View::Object(_) => stringify(message),
         _ => message.to_text(),

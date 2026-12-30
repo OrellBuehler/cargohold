@@ -133,7 +133,7 @@ impl Connections for Cms {
     }
 
     fn drizzle_session(&self, id: Option<&TransactionId>) -> Option<Drizzle> {
-        id.map(|id| Drizzle {
+        id.filter(|id| id.is_open()).map(|id| Drizzle {
             cms: self.clone(),
             transaction: Some(id.clone()),
         })

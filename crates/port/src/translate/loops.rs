@@ -1,15 +1,17 @@
 use oxc::{
     ast::ast::{
-        BindingIdentifier, BindingPattern, CallExpression, Expression, ForInStatement,
-        ForOfStatement, ForStatement, ForStatementInit, ForStatementLeft, LabelIdentifier,
-        LabeledStatement, SimpleAssignmentTarget, Statement, SwitchStatement, UpdateOperator,
+        ArrayExpressionElement, BindingIdentifier, BindingPattern, CallExpression, Expression,
+        ForInStatement, ForOfStatement, ForStatement, ForStatementInit, ForStatementLeft,
+        LabelIdentifier, LabeledStatement, SimpleAssignmentTarget, Statement, SwitchStatement,
+        UpdateOperator,
     },
+    span::GetSpan,
     syntax::operator::{AssignmentOperator, BinaryOperator},
 };
 
 use super::{
-    Body, Jumps, Kind, Local, Part, Result, Source, Stop, Term, Translator,
-    changes::Target,
+    Body, CONSTANT, Jumps, Kind, Local, Part, Result, Source, Stop, Term, Translator,
+    changes::{Target, is_storing_in},
     collections::has_pairs,
     conditions::Condition,
     ends, is_whole, mentions,
@@ -25,6 +27,7 @@ use crate::{
     rust::{quote, snake},
 };
 
+const COUNTS_LEFT: &str = "counts the items of a filtered list while it changes them";
 const UNUSUAL_COUNT: &str = "counts in an unusual way";
 
 pub const CONTINUE_EACH: &str = "continue '\0;";
@@ -46,18 +49,84 @@ pub fn is_changed_in(body: &str, root: &str) -> bool {
         || body.contains(&format!("{root} = "))
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum PartKind {
+    Entries,
+    Items,
+    Pairs,
+    Values,
+}
+
+struct Parts<'e, 'a> {
+    list: &'e Expression<'a>,
+    kind: PartKind,
+    is_map: bool,
+    tests: Vec<&'e Expression<'a>>,
+}
+
+type Pattern<'e, 'a> = Option<&'e BindingPattern<'a>>;
+
+impl<'a> Parts<'_, 'a> {
+    fn named<'p>(
+        &self,
+        parameters: &[&'p BindingPattern<'a>],
+    ) -> (Pattern<'p, 'a>, Pattern<'p, 'a>, Pattern<'p, 'a>) {
+        let [first, second] = [0, 1].map(|at| parameters.get(at).copied());
+        match (self.kind, first) {
+            (PartKind::Pairs, _) => (first, second, None),
+            (PartKind::Entries, Some(BindingPattern::ArrayPattern(pair))) => {
+                let mut parts = pair.elements.iter().map(|own| own.as_binding_pattern());
+                let key = parts.next().flatten();
+                (parts.next().flatten(), key, second)
+            }
+            (PartKind::Entries, _) => (None, None, None),
+            _ => (first, None, second),
+        }
+    }
+}
+
+pub fn breaks(statement: &Statement<'_>, is_own: bool) -> bool {
+    let any = |own: &[Statement<'_>]| own.iter().any(|own| breaks(own, is_own));
+    match statement {
+        Statement::BreakStatement(own) => is_own || own.label.is_some(),
+        Statement::BlockStatement(own) => any(&own.body),
+        Statement::IfStatement(own) => {
+            let other = own.alternate.as_ref();
+            breaks(&own.consequent, is_own) || other.is_some_and(|other| breaks(other, is_own))
+        }
+        Statement::LabeledStatement(own) => breaks(&own.body, is_own),
+        Statement::TryStatement(own) => {
+            let blocks = [
+                own.handler.as_ref().map(|own| &own.body),
+                own.finalizer.as_ref(),
+            ];
+            let mut blocks = blocks.into_iter().flatten();
+            any(&own.block.body) || blocks.any(|own| any(&own.body))
+        }
+        Statement::DoWhileStatement(own) => breaks(&own.body, false),
+        Statement::ForInStatement(own) => breaks(&own.body, false),
+        Statement::ForOfStatement(own) => breaks(&own.body, false),
+        Statement::ForStatement(own) => breaks(&own.body, false),
+        Statement::WhileStatement(own) => breaks(&own.body, false),
+        Statement::SwitchStatement(own) => {
+            let mut steps = own.cases.iter().flat_map(|case| &case.consequent);
+            steps.any(|own| breaks(own, false))
+        }
+        _ => false,
+    }
+}
+
 impl<'a> Translator<'_, 'a> {
     pub fn function_at(&self, expression: &Expression<'a>) -> Option<Source<'a>> {
         let node = match expression.get_inner_expression() {
             Expression::ArrowFunctionExpression(arrow) => arrow.node_id(),
             Expression::FunctionExpression(function) => function.node_id(),
-            Expression::Identifier(identifier) => {
-                return match self.locals.get(&self.symbol(identifier)?) {
+            own => {
+                return match self.local_of(own) {
                     Some(Local::Function(source)) => Some(*source),
                     _ => None,
                 };
             }
-            _ => return None,
         };
         let nodes = self.project.files[self.file].semantic.nodes();
         source_of(nodes.kind(node))
@@ -336,36 +405,151 @@ impl<'a> Translator<'_, 'a> {
         Ok(steps.join("\n"))
     }
 
+    fn parts_of<'e>(&mut self, list: &'e Expression<'a>, visits: bool) -> Parts<'e, 'a> {
+        let as_items = Parts {
+            list,
+            kind: PartKind::Items,
+            is_map: false,
+            tests: Vec::new(),
+        };
+        match (list.get_inner_expression(), part(list)) {
+            (Expression::LogicalExpression(logical), _) if is_empty_list(&logical.right) => {
+                self.parts_of(&logical.left, visits)
+            }
+            (Expression::ArrayExpression(array), _) => match array.elements.as_slice() {
+                [ArrayExpressionElement::SpreadElement(all)] => self.parts_of(&all.argument, false),
+                _ => as_items,
+            },
+            (_, Some(Part::Call(call))) => {
+                let Some(Part::Static(callee)) = part(&call.callee) else {
+                    return as_items;
+                };
+                if let ("filter", [test]) =
+                    (callee.property.name.as_str(), call.arguments.as_slice())
+                    && let Some(test) = test.as_expression()
+                {
+                    let mut parts = self.parts_of(&callee.object, false);
+                    if matches!(parts.kind, PartKind::Items | PartKind::Values) {
+                        parts.tests.push(test);
+                        return parts;
+                    }
+                    return as_items;
+                }
+                let kind = match callee.property.name.as_str() {
+                    "entries" => PartKind::Entries,
+                    "values" => PartKind::Values,
+                    "from" => PartKind::Items,
+                    _ => return as_items,
+                };
+                let own = Self::first_argument(call);
+                match own.filter(|_| call.arguments.len() == 1 && self.is_global(&callee.object)) {
+                    Some(own) if kind == PartKind::Items => self.parts_of(own, false),
+                    Some(list) => Parts {
+                        list,
+                        kind,
+                        is_map: false,
+                        tests: Vec::new(),
+                    },
+                    None => {
+                        let map = self.value(&callee.object);
+                        match map.is_ok_and(|map| map.kind == Kind::Map) {
+                            true => Parts {
+                                list: &callee.object,
+                                kind,
+                                is_map: true,
+                                tests: Vec::new(),
+                            },
+                            false => as_items,
+                        }
+                    }
+                }
+            }
+            _ => match self.value(list) {
+                Ok(map) if map.kind == Kind::Map => Parts {
+                    list,
+                    kind: match visits {
+                        true => PartKind::Pairs,
+                        false => PartKind::Entries,
+                    },
+                    is_map: true,
+                    tests: Vec::new(),
+                },
+                _ => as_items,
+            },
+        }
+    }
+
+    fn left_out(&mut self, tests: &[&Expression<'a>], item: &Term) -> Result<Vec<String>> {
+        let given = std::slice::from_ref(item);
+        let mut lines = Vec::new();
+        for test in tests {
+            let test = self.test(test, given)?;
+            lines.push(format!("if {} {{\ncontinue;\n}}", test.negate().code()));
+        }
+        Ok(lines)
+    }
+
     fn each_changed(
         &mut self,
-        list: &Expression<'a>,
+        parts: &Parts<'_, 'a>,
         parameters: &[&BindingPattern<'a>],
         can_leave: bool,
         body: impl FnOnce(&mut Self) -> Result<String>,
     ) -> Result<String> {
-        let list = match list.get_inner_expression() {
-            Expression::LogicalExpression(logical) if is_empty_list(&logical.right) => {
-                &logical.left
+        let (item, key, index) = parts.named(parameters);
+        let target = match parts.is_map {
+            true => {
+                let map = self.value(parts.list)?;
+                if !map.is_place || map.code.starts_with(CONSTANT) {
+                    return stop("changes the values of a map in an unusual way");
+                }
+                self.changed.insert(map.code.clone());
+                Target::Variable(map.code)
             }
-            _ => list,
+            false => self.target(parts.list, Vec::new())?,
         };
-        let target = self.target(list, Vec::new())?;
         let place = self.place_of(&target);
-        let name = self.name(name_of(parameters.first().copied(), "item"));
-        let index = self.name(name_of(parameters.get(1).copied(), "index"));
+        let name = self.name(name_of(item, "item"));
+        let own_key = self.name(name_of(key, "key"));
+        let own_index = self.name(name_of(index, "index"));
+        let is_list = matches!(item, Some(BindingPattern::BindingIdentifier(item))
+            if self.is_list_changed(item.symbol_id()));
+        let kind = match parts.kind == PartKind::Items && !is_list {
+            true => Kind::Document,
+            false => {
+                self.variables.insert(name.clone());
+                Kind::Item
+            }
+        };
+        let key_kind = if parts.is_map { Kind::Item } else { Kind::Text };
         let given = [
-            Term::place(&*name, Kind::Document),
-            Term::place(&*index, Kind::Integer),
+            (item, Term::place(&*name, kind)),
+            (key, Term::place(&*own_key, key_kind)),
+            (index, Term::place(&*own_index, Kind::Integer)),
         ];
-        for (at, pattern) in parameters.iter().enumerate() {
-            let term = match given.get(at) {
-                Some(term) => Ok(term.clone()),
-                None => stop("uses the list of a callback"),
-            };
-            self.bind(pattern, term);
+        let mut tests = self.left_out(&parts.tests, &Term::place(&*name, kind))?;
+        if index.is_some() && !tests.is_empty() {
+            return stop(COUNTS_LEFT);
         }
-        let code = self.inside_loop(body)?;
-        if code.contains(&place) {
+        for (pattern, term) in given {
+            if let Some(pattern) = pattern {
+                self.bind(pattern, Ok(term));
+            }
+        }
+        if parts.kind != PartKind::Pairs
+            && let Some(pattern) = parameters.get(2)
+        {
+            self.bind(pattern, stop("uses the list of a callback"));
+        }
+        tests.push(self.inside_loop(body)?);
+        let mut code = tests.join("\n");
+        if parts.is_map {
+            code = passed(&code, &own_key);
+        }
+        if match parts.is_map {
+            true => mentions(&code, &place),
+            false => code.contains(&place),
+        } {
             return stop("changes the items of a list while it is used");
         }
         let (code, label) = match code.contains(CONTINUE_EACH) {
@@ -376,24 +560,37 @@ impl<'a> Translator<'_, 'a> {
             }
             false => (code, String::new()),
         };
-        let (pattern, counted) = match mentions(&code, &index) {
-            true => (format!("({name}, {index})"), ".zip(0i64..)"),
-            false => (name, ""),
+        let has_key = key.is_some() && mentions(&code, &own_key);
+        let (pattern, method) = match has_key {
+            true => (format!("({own_key}, {name})"), "entries_mut"),
+            false => (name, "values_mut"),
         };
-        let each = |list: &str| {
-            format!("{label}for {pattern} in objects_mut({list}){counted} {{\n{code}\n}}")
+        let (pattern, counted) = match mentions(&code, &own_index) {
+            true => (format!("({pattern}, {own_index})"), ".zip(0i64..)"),
+            false => (pattern, ""),
+        };
+        let each = |list: &str, is_place: bool| {
+            let list = match (parts.kind, parts.is_map, is_place) {
+                (_, true, _) => format!("{list}.{method}()"),
+                (PartKind::Items, _, true) if is_list => format!("values_mut(&mut {list})"),
+                (PartKind::Items, _, true) => format!("objects_mut({list})"),
+                (PartKind::Items, ..) if is_list => format!("values_mut(&mut {list})"),
+                (PartKind::Items, ..) => format!("objects_mut({list}.as_mut())"),
+                _ => format!("{method}(&mut {list})"),
+            };
+            format!("{label}for {pattern} in {list}{counted} {{\n{code}\n}}")
         };
         match &target {
             Target::Variable(name) => {
                 self.changed.insert(name.clone());
-                return Ok(each(&format!("{name}.as_mut()")));
+                return Ok(each(name, false));
             }
             Target::Property(object, _)
                 if object.kind != Kind::Context && !mentions(&code, &object.code) =>
             {
                 self.change(&object.code)?;
                 let list = target.call("place", "").unwrap_or_default();
-                return Ok(each(&list));
+                return Ok(each(&list, true));
             }
             _ => {}
         }
@@ -405,14 +602,49 @@ impl<'a> Translator<'_, 'a> {
         let last = self.set(target, Term::new(&*copy, Kind::Owned))?;
         Ok(format!(
             "let {copy} = {place}.cloned();\n{}\n{last}",
-            each(&format!("{copy}.as_mut()"))
+            each(&copy, false)
         ))
     }
 
-    fn is_item_changed(&self, list: &Term, item: Option<&BindingPattern<'a>>) -> bool {
-        list.kind != Kind::Documents
-            && matches!(item, Some(BindingPattern::BindingIdentifier(item))
-                if self.is_changed(item.symbol_id()))
+    fn each_or_changed(
+        &mut self,
+        list: &Expression<'a>,
+        parameters: &[&BindingPattern<'a>],
+        (visits, can_leave): (bool, bool),
+        mut body: impl FnMut(&mut Self) -> Result<String>,
+    ) -> Result<Option<String>> {
+        let parts = self.parts_of(list, visits);
+        let (Some(BindingPattern::BindingIdentifier(item)), ..) = parts.named(parameters) else {
+            return Ok(None);
+        };
+        if !self.is_changed(item.symbol_id()) {
+            return Ok(None);
+        }
+        let all = self.value(parts.list)?;
+        if all.kind != Kind::Documents {
+            return self
+                .each_changed(&parts, parameters, can_leave, body)
+                .map(Some);
+        }
+        if !all.is_place {
+            let end = list.span().end;
+            return match self.items_shared_with(list) {
+                Some(own) if !self.is_only_copy(own, end, (0, false)) => {
+                    stop("changes a value that is also kept elsewhere")
+                }
+                _ => Ok(None),
+            };
+        }
+        if parts.kind != PartKind::Items || parameters.len() > 1 && !parts.tests.is_empty() {
+            return stop(COUNTS_LEFT);
+        }
+        self.each_part(&all, parameters, true, |own, name| {
+            let item = Term::place(name, Kind::Document);
+            let mut lines = own.left_out(&parts.tests, &item)?;
+            lines.push(body(own)?);
+            Ok(lines.join("\n"))
+        })
+        .map(Some)
     }
 
     pub fn for_of(
@@ -441,25 +673,34 @@ impl<'a> Translator<'_, 'a> {
         {
             let list = self.value(&callee.object)?;
             if !has_pairs(&list) {
-                if self.is_item_changed(&list, Some(item)) {
-                    return self.each_changed(&callee.object, &[item, index], can_leave, |own| {
-                        own.statements(branch(&statement.body), output, None)
-                    });
+                let steps = |own: &mut Self| own.statements(branch(&statement.body), output, None);
+                let ways = (false, can_leave);
+                if let Some(code) =
+                    self.each_or_changed(&callee.object, &[item, index], ways, steps)?
+                {
+                    return Ok(code);
                 }
                 return self.each(&list, &[item, index], |own, _| {
                     own.statements(branch(&statement.body), output, None)
                 });
             }
         }
-        let list = self.value(&statement.right)?;
-        if self.is_item_changed(&list, Some(&declarator.id)) {
-            return self.each_changed(&statement.right, &[&declarator.id], can_leave, |own| {
-                own.statements(branch(&statement.body), output, None)
-            });
+        let steps = |own: &mut Self| own.statements(branch(&statement.body), output, None);
+        let ways = (false, can_leave);
+        let source = self.project.files[self.file].source;
+        let list = statement.right.span().source_text(source);
+        let body = statement.body.span().source_text(source);
+        if is_storing_in(body, list) {
+            return self.each_grown(&statement.right, &declarator.id, steps);
         }
-        let code = self.each_part(&list, &[&declarator.id], true, |own, _| {
-            own.statements(branch(&statement.body), output, None)
-        })?;
+        let changed = self.each_or_changed(&statement.right, &[&declarator.id], ways, steps)?;
+        let code = match changed {
+            Some(code) => code,
+            None => {
+                let list = self.value(&statement.right)?;
+                self.each_part(&list, &[&declarator.id], true, |own, _| steps(own))?
+            }
+        };
         if let Ok(target) = self.try_out(|own| own.target(&statement.right, Vec::new()))
             && ["append", "splice", "take_first", "take_last"]
                 .iter()
@@ -469,6 +710,33 @@ impl<'a> Translator<'_, 'a> {
             return stop("changes a list while it loops over it");
         }
         Ok(code)
+    }
+
+    fn each_grown(
+        &mut self,
+        list: &Expression<'a>,
+        pattern: &BindingPattern<'a>,
+        steps: impl FnOnce(&mut Self) -> Result<String>,
+    ) -> Result<String> {
+        let list = self.value(list)?;
+        let is_changed = pattern
+            .get_binding_identifiers()
+            .iter()
+            .any(|name| self.is_changed(name.symbol_id()));
+        if !list.is_place || list.kind != Kind::Owned || is_changed {
+            return stop("changes a list while it loops over it");
+        }
+        let own = self.reference(&list)?;
+        let name = self.name(name_of(Some(pattern), "item"));
+        let at = self.name("at");
+        let mut lines = Vec::new();
+        self.bind_here(pattern, Ok(Term::place(&*name, Kind::Owned)), &mut lines);
+        lines.push(self.inside_loop(steps)?);
+        self.changed.insert(at.clone());
+        Ok(format!(
+            "let {at} = 0;\nwhile {own}.prop({at}).is_some() {{\nlet {name} = {own}.prop({at}).cloned();\n{at} += 1;\n{}\n}}",
+            lines.join("\n")
+        ))
     }
 
     pub fn for_in(
@@ -513,6 +781,10 @@ impl<'a> Translator<'_, 'a> {
         };
         let steps = |own: &mut Self| own.visit(source.body, None);
         let parameters = source.patterns();
+        let ways = (true, false);
+        if let Some(code) = self.each_or_changed(&callee.object, &parameters, ways, steps)? {
+            return Ok(Some(code));
+        }
         let list = self.value(&callee.object)?;
         if has_pairs(&list) {
             return self
@@ -524,11 +796,6 @@ impl<'a> Translator<'_, 'a> {
                     }
                     steps(own)
                 })
-                .map(Some);
-        }
-        if self.is_item_changed(&list, parameters.first().copied()) {
-            return self
-                .each_changed(&callee.object, &parameters, false, steps)
                 .map(Some);
         }
         self.each(&list, &parameters, |own, _| steps(own)).map(Some)
@@ -582,6 +849,23 @@ impl<'a> Translator<'_, 'a> {
         callback: &Expression<'a>,
         start: &Expression<'a>,
     ) -> Result<Term> {
+        let before = self.clone();
+        match self.reduced_with(list, callback, start, false) {
+            Err(Stop::Throws) if before.mode.throws => {
+                *self = before;
+                self.reduced_with(list, callback, start, true)
+            }
+            result => result,
+        }
+    }
+
+    fn reduced_with(
+        &mut self,
+        list: &Term,
+        callback: &Expression<'a>,
+        start: &Expression<'a>,
+        can_fail: bool,
+    ) -> Result<Term> {
         let Some(source) = self.function_at(callback) else {
             return stop(format!("calls a list with {}", self.snippet(callback)));
         };
@@ -606,14 +890,32 @@ impl<'a> Translator<'_, 'a> {
             result.symbol_id(),
             Local::Term(Term::place(&*name, Kind::Owned)),
         );
-        let throws = std::mem::replace(&mut self.mode.throws, false);
+        if source.is_async {
+            if self.is_in_callback {
+                return stop(WAITS_IN_CALLBACK);
+            }
+            self.must_throw()?;
+        }
+        let throws = std::mem::replace(&mut self.mode.throws, source.is_async || can_fail);
         let code = self.each(list, items, |own, _| {
             own.jumps = Jumps::default();
             let body = own.body(source.body, Output::FieldValue)?;
-            Ok(format!("{name} = run(|| {{\n{body}\n}});"))
+            Ok(match (source.is_async, can_fail) {
+                (true, _) => format!("{name} = run_async(async {{\n{body}\n}}).await?;"),
+                (_, true) => {
+                    format!("{name} = run(|| -> Result<Option<Value>> {{\n{body}\n}})?;")
+                }
+                _ => format!("{name} = run(|| {{\n{body}\n}});"),
+            })
         });
         self.mode.throws = throws;
         let code = code?;
+        if source.is_async || can_fail && !waits(&code) {
+            return Ok(Term::new(
+                format!("{{\nlet {name}: Option<Value> = {start};\n{code}\n{name}\n}}"),
+                Kind::Owned,
+            ));
+        }
         if waits(&code) {
             return stop("waits inside of `reduce`");
         }

@@ -4,11 +4,11 @@ use cargohold_contracts::{
     Context, Document, DocumentRef, Error, Id, Operation, SelectOption, User, Value, document, json,
 };
 use cargohold_js::{
-    Append, Assign, AssignShared, Collator, Found, Header, Js, Map, Pattern, Prop, Query, Set,
-    Take, Url, When, add, date_text, entries, field_errors, from_entries, get_date, get_day,
-    get_full_year, get_hours, get_timezone_offset, get_utc_hours, in_radix, iso_date, join_lists,
-    keys, largest, list_of, local_time, numbers, parse_float, parse_int, pattern, random,
-    random_uuid, recode, run, run_async, set_date, set_full_year, set_hours, set_month,
+    Append, Assign, AssignShared, Collator, ErrorPart, Found, Header, Js, Map, Pattern, Prop,
+    Query, Set, Take, Url, When, add, date_text, entries, field_errors, from_entries, get_date,
+    get_day, get_full_year, get_hours, get_timezone_offset, get_utc_hours, in_radix, iso_date,
+    join_lists, keys, largest, list_of, local_time, numbers, parse_float, parse_int, pattern,
+    random, random_uuid, recode, run, run_async, set_date, set_full_year, set_hours, set_month,
     set_utc_hours, settled, sleep, smallest, status_code, stringify, sum_of, time_of, to_fixed,
     to_int32, utc_time, values, without,
 };
@@ -702,4 +702,51 @@ fn settings_are_added_when_a_condition_holds() {
     };
     assert_eq!(names(true, Some("posts")), ["users", "notes", "posts"]);
     assert_eq!(names(false, None), ["users"]);
+}
+
+#[test]
+fn texts_are_searched_and_replaced_by_a_function() {
+    assert_eq!("äb?c".found_at(pattern!("[?#]")), 2.0);
+    assert_eq!("abc".found_at(pattern!("x")), -1.0);
+    let mut seen = Vec::new();
+    let text = "a1 b2".replaced_with(pattern!(r"(\w)(\d)", "g"), |found| {
+        seen.push(found.group(1).to_text());
+        format!("{}{}", found.group(2).to_text(), found.group(1).to_text())
+    });
+    assert_eq!(text.as_deref(), Some("1a 2b"));
+    assert_eq!(seen, ["a", "b"]);
+    let text = "a-b-a".replaced_all_with("a", |_| "$&");
+    assert_eq!(text.as_deref(), Some("$&-b-$&"));
+    let text = "ab".replaced_with(pattern!("b"), |_| None::<Value>);
+    assert_eq!(text.as_deref(), Some("aundefined"));
+}
+
+#[test]
+fn a_callback_of_a_list_can_fail() {
+    let list = json!([1, 2, 3]);
+    let is_below = |end: i64| {
+        move |item: &Value, _: i64| match item.is(9) {
+            true => Err(Error::internal("nine")),
+            false => Ok(item.is_below(end)),
+        }
+    };
+    assert_eq!(list.try_filter(is_below(3)).unwrap(), Some(json!([1, 2])));
+    assert_eq!(list.try_find(is_below(2)).unwrap(), Some(json!(1)));
+    assert_eq!(list.try_find(is_below(0)).unwrap(), None);
+    assert_eq!(list.try_find_index(is_below(0)).unwrap(), -1);
+    assert!(list.try_any(is_below(2)).unwrap() && !list.try_all(is_below(2)).unwrap());
+    assert!(json!([]).try_all(is_below(0)).unwrap());
+    assert!(json!([1, 9]).try_all(is_below(3)).is_err());
+    assert!(json!([1, 9]).try_any(is_below(3)).unwrap());
+}
+
+#[test]
+fn values_tell_their_class() {
+    let values = json!([true, 1, "a", [], {}]);
+    let names = ["Boolean", "Number", "String", "Array", "Object"];
+    let own = values.list().unwrap().iter().map(Js::constructor_name);
+    assert!(own.eq(names.map(Some)));
+    assert_eq!(json!(null).constructor_name(), None);
+    let error = Error::internal("No").with_name("Refused");
+    assert_eq!(error.class_name().as_deref(), Some("Refused"));
 }

@@ -101,6 +101,9 @@ impl OperationParts for OperationArgs {
             let filter = filter!(self, as_ref, &)?;
             return (!filter.is_empty()).then(|| filter.clone().into());
         }
+        if let (Self::Duplicate(args), "duplicateFromID") = (self, name) {
+            return Some(json!(args.id));
+        }
         let args = each!(self, args => serde_json::to_value(args)).ok()?;
         args.prop(name).cloned()
     }
@@ -151,7 +154,6 @@ impl OperationParts for OperationArgs {
     fn id_ref(&self) -> Option<&Id> {
         match self {
             Self::DeleteById(args) => Some(&args.id),
-            Self::Duplicate(args) => Some(&args.id),
             Self::FindById(args) => Some(&args.id),
             Self::FindVersionById(args) => Some(&args.id),
             Self::RenameFile(args) => Some(&args.id),

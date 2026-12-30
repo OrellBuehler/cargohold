@@ -13,7 +13,7 @@ use oxc::{
 };
 
 use super::{HELPER, Kind, Result, Source, Stop, Term, Translator, stop, values::bare, waits};
-use crate::json;
+use crate::{json, project::FileId};
 
 pub const NOTHING: &str = "None::<Value>";
 pub const UNUSED: &str = "gives a function a value that it does not use";
@@ -120,7 +120,11 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    pub fn uses_all(&self, call: &CallExpression<'a>, source: &Source<'a>) -> Result<()> {
+    pub fn uses_all(
+        &self,
+        call: &CallExpression<'a>,
+        (file, source): (FileId, &Source<'a>),
+    ) -> Result<()> {
         for (at, argument) in call.arguments.iter().enumerate() {
             let Some(argument) = argument.as_expression().filter(|own| self.may_act(own)) else {
                 continue;
@@ -130,15 +134,20 @@ impl<'a> Translator<'_, 'a> {
                 None if source.parameters.rest.is_some() => continue,
                 None => return stop(UNUSED),
             };
-            let (BindingPattern::ObjectPattern(pattern), Expression::ObjectExpression(object)) =
-                (&parameter.pattern, argument.get_inner_expression())
-            else {
+            let Expression::ObjectExpression(object) = argument.get_inner_expression() else {
                 continue;
             };
-            let is_taken = |key: Option<String>| {
-                let mut keys = pattern.properties.iter().map(|own| json::key(&own.key));
-                pattern.rest.is_some() || keys.any(|own| own.is_some() && own == key)
+            let keys: Vec<Option<String>> = match &parameter.pattern {
+                BindingPattern::ObjectPattern(pattern) if pattern.rest.is_none() => {
+                    let keys = pattern.properties.iter();
+                    keys.map(|own| json::key(&own.key)).collect()
+                }
+                _ => match self.project.parts_of(file, parameter) {
+                    Some(keys) => keys.into_iter().map(Some).collect(),
+                    None => continue,
+                },
             };
+            let is_taken = |key: Option<String>| key.is_some() && keys.contains(&key);
             let is_lost = object.properties.iter().any(|property| match property {
                 ObjectPropertyKind::ObjectProperty(own) => {
                     self.may_act(&own.value) && !is_taken(json::key(&own.key))
@@ -227,7 +236,7 @@ impl<'a> Translator<'_, 'a> {
     }
 }
 
-fn happens_once(term: &Term) -> bool {
+pub fn happens_once(term: &Term) -> bool {
     const STEPS: [&str; 3] = [".parse(", ".safe_parse(", "Document::new()"];
     !term.is_place && STEPS.iter().any(|step| term.code.contains(step))
 }

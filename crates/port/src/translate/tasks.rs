@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::{
     BTreeMap, Body, Capture, Captures, HashMap, HashSet, Jumps, Kind, LATER_WAIT, Local, Mode,
     Result, Stop, Term, Translation, Translator, WAIT, attempts, members::parameters, mentions,
-    outputs::Output, responses::Answers, stop, values::Property, waits,
+    outputs::Output, parts::is_part, responses::Answers, stop, values::Property, waits,
 };
 use crate::rust::{Before, Token, names, quote};
 
@@ -26,7 +26,8 @@ fn copied(copies: &[Copy]) -> String {
         };
         format!("{place} {} = {};\n", copy.name, copy.code)
     };
-    copies.iter().map(line).collect()
+    let is_needed = |copy: &&Copy| !copy.is_plain || copy.is_changed || copy.code != copy.name;
+    copies.iter().filter(is_needed).map(line).collect()
 }
 
 impl<'a> Translator<'_, 'a> {
@@ -193,6 +194,7 @@ impl<'a> Translator<'_, 'a> {
             owner: self.owner.clone(),
             chosen: None,
             is_entry: false,
+            decides_user: false,
             owns_file: false,
             names: HashSet::new(),
             lent: HashSet::new(),
@@ -200,6 +202,7 @@ impl<'a> Translator<'_, 'a> {
             variables: self.variables.clone(),
             copies: HashSet::new(),
             origins: Vec::new(),
+            begun: HashSet::new(),
             reassigned: self.reassigned.clone(),
             changed: HashSet::new(),
             captures: Some(Captures {
@@ -215,6 +218,10 @@ impl<'a> Translator<'_, 'a> {
             is_in_callback: false,
             is_nested: false,
             keeps_values: false,
+            sink: None,
+            made: self.made.clone(),
+            moved: self.moved.clone(),
+            parts: self.parts.clone(),
             jumps: Jumps::default(),
             answers: Answers::default(),
             depth: self.depth,
@@ -238,7 +245,8 @@ impl<'a> Translator<'_, 'a> {
                 }
                 false => capture.code.clone(),
             };
-            if !capture.is_copied || code != *name {
+            let is_lent = capture.kind == Some(Kind::Json);
+            if !capture.is_copied || is_lent || code != *name {
                 let is_plain = matches!(
                     capture.kind,
                     Some(
@@ -251,9 +259,10 @@ impl<'a> Translator<'_, 'a> {
                 );
                 copies.push(Copy {
                     name: name.clone(),
-                    code: match is_plain {
-                        true => code,
-                        false => format!("{code}.clone()"),
+                    code: match (is_plain, is_lent) {
+                        (true, _) => code,
+                        (_, true) => format!("{code}.cloned()"),
+                        _ => format!("{code}.clone()"),
                     },
                     is_changed: false,
                     is_plain,
@@ -281,9 +290,11 @@ impl<'a> Translator<'_, 'a> {
             Ok(code)
         })?;
         let copies = copied(&copies);
-        Ok(format!(
-            "{{\n{copies}in_background(async move {{\n{code}\nOk(())\n}});\n}}"
-        ))
+        let code = format!("in_background(async move {{\n{code}\nOk(())\n}});");
+        Ok(match copies.is_empty() {
+            true => code,
+            false => format!("{{\n{copies}{code}\n}}"),
+        })
     }
 
     pub fn timer(&mut self, call: &CallExpression<'a>, is_again: bool) -> Result<Term> {
@@ -332,11 +343,32 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
+    pub fn drop_locals_of(&mut self, span: Span) {
+        let scoping = self.project.files[self.file].semantic.scoping();
+        self.locals.retain(|symbol, _| {
+            is_part(*symbol) || !span.contains_inclusive(scoping.symbol_span(*symbol))
+        });
+    }
+
+    pub fn detached(
+        &mut self,
+        span: Span,
+        work: impl FnOnce(&mut Self) -> Result<String>,
+    ) -> Result<String> {
+        let (copies, code) = self.later(span, work)?;
+        let work = format!("async move {{\n{code}\n}}");
+        Ok(match copies.is_empty() {
+            true => work,
+            false => format!("{{\n{}{work}\n}}", copied(&copies)),
+        })
+    }
+
     fn later(
         &mut self,
         span: Span,
         work: impl FnOnce(&mut Self) -> Result<String>,
     ) -> Result<(Vec<Copy>, String)> {
+        self.drop_locals_of(span);
         if self
             .locals
             .keys()
@@ -350,6 +382,9 @@ impl<'a> Translator<'_, 'a> {
         });
         let code = work(&mut inner)?;
         let code = inner.with_first(code);
+        if self.is_shared_in(&code) {
+            return stop("starts work that changes a value which is read later");
+        }
         let taken = inner.captures.map(|captures| captures.taken);
         let taken = taken.unwrap_or_default();
         let mut copies = self.copies(&taken, &code)?;
@@ -359,11 +394,14 @@ impl<'a> Translator<'_, 'a> {
             let is_given = |token: &&Token<'_>| {
                 token.text == copy.name && token.before != Before::Dot && token.after != Some('.')
             };
-            if matches!(taken[&copy.name].kind, Some(Kind::Item))
-                && names(&code).iter().filter(is_given).count() > 1
-            {
-                code = format!("let {0} = &{0};\n{code}", copy.name);
-            }
+            let given = names(&code).iter().filter(is_given).count();
+            code = match taken[&copy.name].kind {
+                Some(Kind::Item) if given > 1 => format!("let {0} = &{0};\n{code}", copy.name),
+                Some(Kind::Json) if given > 0 => {
+                    format!("let {0} = {0}.as_ref();\n{code}", copy.name)
+                }
+                _ => code,
+            };
         }
         self.changed.extend(inner.changed);
         self.functions.extend(inner.functions);
@@ -377,6 +415,7 @@ impl<'a> Translator<'_, 'a> {
         ) else {
             return stop("runs a task that is not written in place");
         };
+        self.drop_locals_of(task.span());
         if self
             .locals
             .keys()
@@ -410,6 +449,9 @@ impl<'a> Translator<'_, 'a> {
         });
         let translation =
             translation.map_err(|reason| Stop::Reason(reason.through("runs a task")))?;
+        if self.is_shared_in(&translation.body) {
+            return stop("runs a task that changes a value which is read later");
+        }
         let taken = taken.map(|captures| captures.taken).unwrap_or_default();
         let mut outer = String::new();
         let mut inner = String::new();
