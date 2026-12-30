@@ -71,6 +71,7 @@ hybrid-array arrays filled item by item, used by the RustCrypto hashes
 hyper partly filled read buffers and header slots, the HTTP server used by most Rust web frameworks
 hyper-util passes partly filled read buffers between hyper and Tokio, its proxy code for macOS is not compiled
 iana-time-zone asks macOS or Windows for the time zone, on Linux it reads a file
+icu_casemap reads checked tables for upper and lower case, Unicode project, and one empty table entry with a fixed layout
 icu_collator reads checked tables for sorting text, maintained by the Unicode project
 icu_collections character sets read from checked tables, Unicode project, breaks lines of parser errors
 icu_locale_core cuts language tags at checked positions, Unicode project
