@@ -117,6 +117,18 @@
     "types_handler": "1bba584a",
     "values_2": "a2b953c7"
   },
+  "endpoints/stats.rs": {
+    "filters_of": "0952dd41",
+    "rights": "ab9a4d5d",
+    "rights_handler": "34d25fff",
+    "settings": "e4a62a5c",
+    "settings_of": "ae765997",
+    "titles": "ff6db0b2",
+    "titles_for": "18ad96f8",
+    "titles_handler": "b39f2286",
+    "totals": "45a99f1e",
+    "totals_handler": "cf8e7e00"
+  },
   "endpoints/stock.rs": {
     "change": "d35f6e60",
     "keys_endpoint": "06d6e41c",
@@ -212,7 +224,9 @@
     "tag": "30ccbe16"
   },
   "payload_config.rs": {
-    "config": "33d0d375"
+    "config": "05d5d2b3",
+    "map": "a04b50d7",
+    "quote": "537f976d"
   },
   "plugins.rs": {
     "plugin": "59050c31",

@@ -41,6 +41,16 @@ impl<'a> Translator<'_, 'a> {
                 let code = format!("create_auth_token(&{}, {collection}, {options})", req.code);
                 self.wait(&code, Kind::Item)
             }
+            "getAccessResults" => {
+                let req = match given.remove("req") {
+                    Some(req) => self.value(req)?,
+                    None => return stop("reads permissions without a request"),
+                };
+                if req.kind != Kind::Request {
+                    return stop("reads the permissions of a computed request");
+                }
+                self.wait(&format!("access_results(&{})", req.code), Kind::Item)
+            }
             "getFieldsToSign" => {
                 self.must_throw()?;
                 let collection = self.collection_of(&mut given, "collectionConfig")?;

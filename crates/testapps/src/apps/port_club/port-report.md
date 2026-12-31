@@ -7,12 +7,12 @@ Written by `cargohold-port`, do not edit.
 | Apps | 1 |
 | Collections | 8 |
 | Globals | 1 |
-| Blocks | 0 |
-| Fields | 72 |
-| Endpoints | 33 |
-| Functions | 91 of 91 |
+| Blocks | 2 |
+| Fields | 74 |
+| Endpoints | 37 |
+| Functions | 95 of 95 |
 | Others that are written by hand | 0 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 35 of 35 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 36 of 36 |
 
 ## Left to do
 
@@ -26,7 +26,7 @@ Nothing.
 
 | Package | What to do | Used in |
 | --- | --- | --- |
-| `@payloadcms/db-postgres` | done, the config uses `cargohold::postgres` | `src/collections/shop.ts`, `src/endpoints/health.ts`, `src/endpoints/kinds.ts`, 6 other files |
+| `@payloadcms/db-postgres` | done, the config uses `cargohold::postgres` | `src/collections/shop.ts`, `src/endpoints/health.ts`, `src/endpoints/kinds.ts`, 7 other files |
 | `@payloadcms/plugin-redirects` | done, the config uses `cargohold::plugins::redirects` | `src/payload.config.ts` |
 | `@payloadcms/richtext-lexical` | done, the editors use `cargohold::richtext` | `src/endpoints/feeds.ts`, `src/payload.config.ts` |
 | `node:crypto` | hashes, signatures and random values are in `cargohold::js` | `src/lib/tokens.ts` |

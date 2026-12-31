@@ -20,14 +20,14 @@ use super::{
     CONSTANT, Capture, Kind, Local, OUTER_JOB, Part, Result, Stop, Term, Translator,
     callbacks::{FAILS_IN_CALLBACK, only_expressions},
     calls::ONE_NAME,
-    copies::KEPT,
+    copies::{Copies, KEPT, Search},
     maybe::{self, optional},
     mentions,
     operations::{changeable, owner},
     part,
     parts::is_part,
     reads::{is_around, is_inside},
-    shares::is_loop,
+    shares::{Step, is_loop},
     states::is_state,
     stop,
     stores::{STORED, has_place},
@@ -39,6 +39,15 @@ use crate::{json, rust::quote};
 
 const CHANGING_METHODS: &[&str] = &[
     "pop", "push", "reverse", "shift", "sort", "splice", "unshift",
+];
+const NOT_SETS: &[&str] = &[
+    "cookies",
+    "db",
+    "drizzle",
+    "headers",
+    "kv",
+    "payload",
+    "searchParams",
 ];
 pub const READS_LATER: &str = "reads a value later that changes until then";
 const CHANGES: &str = "changes a variable of the function around it";
@@ -87,6 +96,12 @@ pub enum Target {
 pub struct Entry {
     map: String,
     key: String,
+}
+
+impl Entry {
+    pub fn map(&self) -> &str {
+        &self.map
+    }
 }
 
 impl Target {
@@ -172,6 +187,46 @@ impl<'a> Translator<'_, 'a> {
         })
     }
 
+    fn is_changing(&self, member: &StaticMemberExpression<'a>) -> bool {
+        let method = member.property.name.as_str();
+        if !["add", "clear", "delete"].contains(&method) {
+            return CHANGING_METHODS.contains(&method);
+        }
+        self.can_be_set(&member.object)
+    }
+
+    fn can_be_set(&self, object: &Expression<'a>) -> bool {
+        match object.get_inner_expression() {
+            Expression::Identifier(name) if NOT_SETS.contains(&name.name.as_str()) => false,
+            Expression::Identifier(name) => {
+                let Some(symbol) = self.symbol(name) else {
+                    return false;
+                };
+                let semantic = &self.project.files[self.file].semantic;
+                let first = match semantic.symbol_declaration(symbol).kind() {
+                    AstKind::VariableDeclarator(own) if own.id.is_binding_identifier() => {
+                        own.init.as_ref()
+                    }
+                    _ => None,
+                };
+                let is_other = first.is_some_and(|own| match own.get_inner_expression() {
+                    Expression::NewExpression(_) => true,
+                    Expression::Identifier(_) | Expression::StaticMemberExpression(_) => {
+                        !self.can_be_set(own)
+                    }
+                    _ => false,
+                });
+                let is_known = matches!(self.locals.get(&symbol), Some(Local::Term(term))
+                    if !matches!(term.kind, Kind::Json | Kind::Owned));
+                !is_other && !is_known
+            }
+            Expression::StaticMemberExpression(inner) => {
+                !NOT_SETS.contains(&inner.property.name.as_str())
+            }
+            _ => true,
+        }
+    }
+
     fn changes_of(&self, symbol: SymbolId) -> Vec<u32> {
         self.changes_from(symbol, false, 0)
     }
@@ -202,7 +257,7 @@ impl<'a> Translator<'_, 'a> {
                 }
                 match nodes.kind(parent) {
                     AstKind::StaticMemberExpression(member)
-                        if CHANGING_METHODS.contains(&member.property.name.as_str())
+                        if self.is_changing(member)
                             && matches!(nodes.parent_kind(parent), AstKind::CallExpression(_)) =>
                     {
                         break !is_copy;
@@ -255,6 +310,11 @@ impl<'a> Translator<'_, 'a> {
                             && let Some(parameter) = callee.patterns().get(at)
                         {
                             changes.extend(self.changes_in(parameter, is_copy, steps));
+                        } else if let Some(at) = at
+                            && !is_copy
+                            && self.is_changed_by(call, at)
+                        {
+                            break true;
                         }
                         let is_parts = match part(&call.callee) {
                             Some(Part::Static(callee))
@@ -311,6 +371,29 @@ impl<'a> Translator<'_, 'a> {
             }
         }
         changes
+    }
+
+    fn is_changed_by(&self, call: &CallExpression<'a>, at: usize) -> bool {
+        let search = Search::default();
+        let copies = Copies::new(self.project, self.file, &search);
+        let Some((other, source)) = copies.called(&call.callee) else {
+            return false;
+        };
+        let patterns = source.patterns();
+        let name = patterns
+            .get(at)
+            .and_then(|own| own.get_binding_identifier());
+        let Some(name) = name else {
+            return false;
+        };
+        let uses = other.uses(name.symbol_id());
+        let nodes = other.semantic().nodes();
+        uses.changes.iter().any(|change| {
+            let is_method = matches!(nodes.kind(change.at.node), AstKind::CallExpression(call)
+                if part(&call.callee).is_some());
+            !matches!(change.path.as_slice(), [.., Step::Key(holder), Step::Any]
+                if is_method && NOT_SETS.contains(&holder.as_str()))
+        })
     }
 
     pub fn is_changed_for_later(&self, symbol: SymbolId, task: Span) -> bool {
@@ -1370,7 +1453,7 @@ impl<'a> Translator<'_, 'a> {
         Ok((format!("let {name} = {};\n", bare(&code)), name))
     }
 
-    fn changed_target(&mut self, target: &Target) -> Result<()> {
+    pub fn changed_target(&mut self, target: &Target) -> Result<()> {
         let place = self.place_of(target);
         self.forget_copies(&format!("{place}."));
         self.forget_computed(&place);
@@ -1550,7 +1633,7 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn forget_inside(&mut self, target: &Target) {
+    pub fn forget_inside(&mut self, target: &Target) {
         let place = format!("{}.prop(", self.place_of(target));
         self.forget(&place, "an item of a list");
     }

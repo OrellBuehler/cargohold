@@ -76,8 +76,9 @@ for (const [locale, { dates }] of Object.entries(locales)) {
     if (dates !== undefined) {
       const time = Math.floor(random() * 4e12) - 5e11
       const options = dateOptions()
-      const answer = new Intl.DateTimeFormat(locale, options).format(time)
-      console.log(JSON.stringify(['date', locale, options, time, answer]))
+      const format = new Intl.DateTimeFormat(locale, options)
+      const kinds = format.formatToParts(time).map(({ type, value }) => `${value.length} ${type}${value.includes('\u202f') ? '!' : ''}`)
+      console.log(JSON.stringify(['date', locale, options, time, format.format(time), kinds.join(', ')]))
     }
   }
 }

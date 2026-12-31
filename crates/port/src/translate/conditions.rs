@@ -322,7 +322,6 @@ impl<'a> Translator<'_, 'a> {
             | Kind::MaybeTransaction
             | Kind::SchemaError
             | Kind::Upload
-            | Kind::Localization
             | Kind::Enumeration(_, true)
             | Kind::Fields(COLLECTION_CONFIG | COLLECTION_IN | OWN_JOB) => existence(code, true),
             Kind::Choice => self.is_known(term),
@@ -351,6 +350,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Function(_)
             | Kind::Headers
             | Kind::Parts
+            | Kind::Several
             | Kind::Class
             | Kind::Hash
             | Kind::I18n
@@ -724,7 +724,6 @@ impl<'a> Translator<'_, 'a> {
                 Kind::Optional
                 | Kind::Failure
                 | Kind::Flag
-                | Kind::Localization
                 | Kind::MaybeDate(_)
                 | Kind::MaybeDrizzle
                 | Kind::MaybeLink

@@ -1,6 +1,10 @@
 use cargohold_contracts::{Context, Document, Value};
 
-use crate::{Js, View, view::from_end};
+use crate::{
+    Js, View,
+    set::{change_kept, key},
+    view::from_end,
+};
 
 pub trait Assign: Sized {
     fn assign(&mut self, key: &str, value: impl Js) {
@@ -237,6 +241,45 @@ pub trait Take {
         };
         let new = new.list().cloned().unwrap_or_default();
         Some(items.splice(start..start + count, new).collect())
+    }
+
+    fn add_item(&mut self, item: impl Js) {
+        self.add_item_at(&[], item);
+    }
+
+    fn add_item_at(&mut self, path: &[&str], item: impl Js) {
+        let item = key(item);
+        change_kept(self.place_at(path), |items| {
+            let is_new = !items.contains(&item);
+            if is_new {
+                items.push(item);
+            }
+            is_new
+        });
+    }
+
+    fn delete_item(&mut self, item: impl Js) -> bool {
+        self.delete_item_at(&[], item)
+    }
+
+    fn delete_item_at(&mut self, path: &[&str], item: impl Js) -> bool {
+        let item = key(item);
+        change_kept(self.place_at(path), |items| {
+            let count = items.len();
+            items.retain(|own| *own != item);
+            items.len() < count
+        })
+    }
+
+    fn clear_items(&mut self) {
+        self.clear_items_at(&[]);
+    }
+
+    fn clear_items_at(&mut self, path: &[&str]) {
+        change_kept(self.place_at(path), |items| {
+            items.clear();
+            true
+        });
     }
 
     fn rearrange(&mut self, change: impl FnOnce(&Value) -> Option<Value>) -> Option<Value> {

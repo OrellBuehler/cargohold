@@ -103,6 +103,7 @@ impl<'a> Translator<'_, 'a> {
             | "extractJWT"
             | "generateExpiredPayloadCookie"
             | "generatePayloadCookie"
+            | "getAccessResults"
             | "getFieldsToSign"
             | "jwtSign" => self.login_function(&name, first).map(Some),
             "generateCookie" => {

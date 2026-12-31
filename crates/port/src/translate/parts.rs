@@ -577,14 +577,28 @@ impl<'a> Translator<'_, 'a> {
         parameter: &FormalParameter<'a>,
         argument: Option<&Expression<'a>>,
     ) -> Result<()> {
-        let mut parts = Vec::new();
+        let mut parts: Vec<(String, Local<'a>)> = Vec::new();
         let options = match argument {
             Some(options) => self.options_of("a function", options)?,
             None => Vec::new(),
         };
         for option in options {
-            let Options::One(key, value) = option else {
-                return stop("computes options that are passed on");
+            let (key, value) = match option {
+                Options::One(key, value) => (key, value),
+                Options::Sometimes(test, given) => {
+                    let former: Vec<_> = parts
+                        .iter()
+                        .filter_map(|(key, own)| match own {
+                            Local::Term(term) => Some((key.clone(), term.clone())),
+                            _ => None,
+                        })
+                        .collect();
+                    let new =
+                        self.chosen_options("option", test, given, &former, &mut inner.first)?;
+                    parts.retain(|(own, _)| new.iter().all(|(key, _)| key != own));
+                    parts.extend(new.into_iter().map(|(key, own)| (key, Local::Term(own))));
+                    continue;
+                }
             };
             let part = match value {
                 Given::Known(term) => Local::Term(*term),

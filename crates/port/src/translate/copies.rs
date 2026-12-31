@@ -55,7 +55,7 @@ pub const VISITING: &[&str] = &[
 ];
 const MAX_COUNT_STEPS: usize = 500;
 const MAX_STEPS: usize = 12;
-const PAIRS: &str = "[pairs]";
+pub const PAIRS: &str = "[pairs]";
 
 pub type Given = (usize, Vec<Step>);
 pub type Losses = HashMap<(FileId, u32), Rc<Vec<Given>>>;
@@ -197,7 +197,7 @@ fn is_wrapper(kind: AstKind<'_>) -> bool {
     )
 }
 
-fn is_function(kind: AstKind<'_>) -> bool {
+pub fn is_function(kind: AstKind<'_>) -> bool {
     matches!(
         kind,
         AstKind::ArrowFunctionExpression(_) | AstKind::Function(_)
@@ -1236,7 +1236,10 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
                 };
                 let outer = nodes.parent_kind(nodes.parent_id(declared));
                 match (outer, &declarator.init) {
-                    (_, Some(init)) => self.missed(init, &path, at, steps),
+                    (_, Some(init)) => {
+                        let missed = self.missed(init, &path, at, steps);
+                        missed.or(|| self.missed_beside((&declarator.id, init), &path, at))
+                    }
                     (AstKind::ForOfStatement(statement), _) => {
                         self.missed(&statement.right, &after(Step::Any, &path), at, steps)
                     }
@@ -1248,6 +1251,84 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
                 None => Missed::No,
             },
             _ => Missed::No,
+        }
+    }
+
+    fn missed_beside(
+        &self,
+        (pattern, init): (&BindingPattern<'a>, &Expression<'a>),
+        path: &[Step],
+        at: At,
+    ) -> Missed {
+        let init = match init.get_inner_expression() {
+            Expression::AwaitExpression(own) => &own.argument,
+            _ => init,
+        };
+        let Some(Part::Call(call)) = part(init) else {
+            return Missed::No;
+        };
+        if self.search.target.is_some() || path.len() < 2 {
+            return Missed::No;
+        }
+        let Some((other, source)) = self.called(&call.callee) else {
+            return Missed::No;
+        };
+        let mut others = HashSet::new();
+        for name in pattern.get_binding_identifiers() {
+            let symbol = name.symbol_id();
+            let Some((own, _)) = path_in(pattern, symbol) else {
+                continue;
+            };
+            let keys: HashSet<_> = match own.first() {
+                Some(key) => HashSet::from([key.clone()]),
+                None => {
+                    let uses = self.uses(symbol);
+                    let keys = uses.reads.iter().filter_map(|own| own.first().cloned());
+                    keys.collect()
+                }
+            };
+            for key in keys.iter().filter(|key| !is_like(key, &path[0])) {
+                for (from, outer) in
+                    (1..path.len()).flat_map(|from| (0..3).map(move |own| (from, own)))
+                {
+                    let beside = [
+                        vec![key.clone()],
+                        vec![Step::Any; outer],
+                        path[from..].to_vec(),
+                    ]
+                    .concat();
+                    if beside.len() > own.len()
+                        && self.read_later(symbol, &beside[own.len()..], at) == Reading::Part
+                    {
+                        others.insert(beside);
+                    }
+                }
+            }
+        }
+        if others.is_empty() {
+            return Missed::No;
+        }
+        let nowhere = (usize::MAX, SymbolId::from_usize(0));
+        let within = |target: (Name, Vec<Step>), path: &[Step]| {
+            let search = Search {
+                target: Some(target),
+                ..Search::default()
+            };
+            let copies = Copies {
+                search: &search,
+                ..other
+            };
+            let missed = copies.missed_in_returns(&source, path, 0);
+            (missed, search.seen.into_inner())
+        };
+        let (_, origins) = within((nowhere, Vec::new()), path);
+        let is_shared = origins.into_iter().any(|origin| {
+            let mut others = others.iter();
+            others.any(|own| matches!(within(origin.clone(), own).0, Missed::Yes))
+        });
+        match is_shared {
+            true => Missed::Yes,
+            false => Missed::No,
         }
     }
 

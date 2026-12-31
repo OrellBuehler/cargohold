@@ -72,6 +72,7 @@ const GIVEN_FUNCTIONS: &[&str] = &[
 ];
 
 pub const JS_FUNCTIONS: &[&str] = &[
+    "access_results",
     "access_value",
     "add",
     "add_breadcrumb",
@@ -180,8 +181,10 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "largest",
     "letters_of",
     "list_of",
+    "listed_blocks",
     "listed_collections",
     "listed_globals",
+    "listed_localization",
     "local_time",
     "locales_of",
     "md5",
@@ -452,6 +455,12 @@ const TRAITS: &[(&str, &[&str])] = &[
     (
         "Take",
         &[
+            "add_item",
+            "add_item_at",
+            "clear_items",
+            "clear_items_at",
+            "delete_item",
+            "delete_item_at",
             "place",
             "place_at",
             "rearrange",
@@ -782,6 +791,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
                     | "Hash"
                     | "Held"
                     | "Js"
+                    | "KeptFormat"
                     | "Map"
                     | "NumberFormat"
                     | "SearchParams"

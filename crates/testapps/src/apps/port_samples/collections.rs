@@ -6,8 +6,9 @@ use cargohold::{
 
 use crate::apps::port_samples::{
     addresses, before, callers, changes, codes, copies, counters, country, everyday, failures,
-    given, growing, integers, kept, known, later, lists, makers, missing, moments, moves, numbers,
-    order, packages, recursion, schemas, services, shared, stored, texts, values, waiting,
+    filled, formats, given, groups, growing, integers, kept, known, later, lists, makers, missing,
+    moments, moves, numbers, order, packages, recursion, schemas, services, several, shared,
+    stored, texts, values, waiting,
 };
 
 pub fn collections() -> Vec<Collection> {
@@ -23,7 +24,10 @@ pub fn collections() -> Vec<Collection> {
         country(),
         everyday(),
         failures(),
+        filled(),
+        formats(),
         given(),
+        groups(),
         growing(),
         integers(),
         makers(),
@@ -39,6 +43,7 @@ pub fn collections() -> Vec<Collection> {
         packages(),
         recursion(),
         schemas(),
+        several(),
         services(),
         shared(),
         stored(),
@@ -324,6 +329,25 @@ fn failures() -> Collection {
         .before_change(failures::failures_before_change_8)
 }
 
+fn filled() -> Collection {
+    Collection::new("filled")
+        .before_change(filled::filled_before_change)
+        .before_change(filled::filled_before_change_2)
+        .before_change(filled::filled_before_change_3)
+        .before_change(filled::filled_before_change_4)
+        .before_change(filled::filled_before_change_5)
+        .before_change(filled::filled_before_change_6)
+}
+
+fn formats() -> Collection {
+    Collection::new("formats")
+        .before_change(formats::formats_before_change)
+        .before_change(formats::formats_before_change_2)
+        .before_change(formats::formats_before_change_3)
+        .before_change(formats::formats_before_change_4)
+        .before_change(formats::formats_before_change_5)
+}
+
 fn given() -> Collection {
     Collection::new("given")
         .before_change(given::given_before_change)
@@ -342,6 +366,16 @@ fn given() -> Collection {
         .before_change(given::given_before_change_14)
         .before_change(given::given_before_change_15)
         .before_change(given::given_before_change_16)
+}
+
+fn groups() -> Collection {
+    Collection::new("groups")
+        .before_change(groups::groups_before_change)
+        .before_change(groups::groups_before_change_2)
+        .before_change(groups::groups_before_change_3)
+        .before_change(groups::groups_before_change_4)
+        .before_change(groups::groups_before_change_5)
+        .before_change(groups::groups_before_change_6)
 }
 
 fn growing() -> Collection {
@@ -393,6 +427,8 @@ fn missing() -> Collection {
         .before_change(missing::missing_before_change_7)
         .before_change(missing::missing_before_change_8)
         .before_change(missing::missing_before_change_9)
+        .before_change(missing::missing_before_change_10)
+        .before_change(missing::missing_before_change_11)
 }
 
 fn moments() -> Collection {
@@ -573,6 +609,17 @@ fn schemas() -> Collection {
         .before_change(schemas::schemas_before_change_30)
         .before_change(schemas::schemas_before_change_31)
         .before_change(schemas::schemas_before_change_32)
+}
+
+fn several() -> Collection {
+    Collection::new("several")
+        .before_change(several::several_before_change)
+        .before_change(several::several_before_change_2)
+        .before_change(several::several_before_change_3)
+        .before_change(several::several_before_change_4)
+        .before_change(several::several_before_change_5)
+        .before_change(several::several_before_change_6)
+        .before_change(several::several_before_change_7)
 }
 
 fn services() -> Collection {

@@ -5,6 +5,7 @@ use serde_json::{Serializer, ser::PrettyFormatter};
 
 use crate::{
     Js, View,
+    set::kept_items,
     sort::{sort, try_sort},
     syntax::json_of,
 };
@@ -160,6 +161,7 @@ pub fn join_lists(lists: impl IntoIterator<Item = Option<Value>>) -> Value {
         .into_iter()
         .flat_map(|list| match list {
             Some(Value::Array(items)) => items,
+            Some(Value::Object(set)) => kept_items(&set).cloned().unwrap_or_default(),
             Some(Value::String(text)) => text
                 .chars()
                 .map(|letter| letter.to_string().into())

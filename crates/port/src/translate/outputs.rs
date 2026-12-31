@@ -51,6 +51,7 @@ pub enum Output {
     Response,
     Schedule,
     Set,
+    Several,
     Slugs,
     Sql,
     Strategy,
@@ -140,6 +141,7 @@ impl Output {
             Self::MaybeDate(_) => "Option<f64>",
             Self::Raw => "Bytes",
             Self::Set => "Set",
+            Self::Several => "()",
             Self::MaybeLink => "Option<Url>",
             Self::MaybeSql => "Option<Sql>",
             Self::Sql => "Sql",
@@ -245,6 +247,7 @@ impl<'a> Translator<'_, 'a> {
             | Output::MaybeDate(_)
             | Output::Raw
             | Output::Set
+            | Output::Several
             | Output::Documents
             | Output::Drizzle
             | Output::Fetched
@@ -290,7 +293,9 @@ impl<'a> Translator<'_, 'a> {
             return Ok(format!("{{\n{time};\n{value}\n}}"));
         }
         match part(expression) {
-            Some(Part::Call(call)) if self.has_steps(call, output) => self.delegated(call, output),
+            Some(Part::Call(call)) if output != Output::Several && self.has_steps(call, output) => {
+                self.delegated(call, output)
+            }
             _ => self.direct(expression, output),
         }
     }
@@ -402,6 +407,9 @@ impl<'a> Translator<'_, 'a> {
             Expression::ObjectExpression(object) if output == Output::AuthorizedMcp => {
                 let code = self.authorized_mcp(object)?;
                 return Ok(self.leaf(code));
+            }
+            Expression::ObjectExpression(object) if output == Output::Several => {
+                return self.several(object);
             }
             Expression::ObjectExpression(object) if output == Output::Schedule => {
                 let code = self.decision(object)?;
@@ -553,6 +561,9 @@ impl<'a> Translator<'_, 'a> {
         }
         if output == Output::Answer {
             return self.returned_answer(term);
+        }
+        if output == Output::Several {
+            return self.returned_several(term);
         }
         match term.kind {
             Kind::Constant => {

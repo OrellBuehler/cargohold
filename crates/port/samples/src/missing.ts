@@ -104,4 +104,19 @@ export const missing: CollectionBeforeChangeHook[] = [
     const [name, error] = load()
     return { first, third, tag, rest, name, isFine: error === null }
   },
+  ({ data }) => ({
+    none: data.missing?.includes('x'),
+    some: data.tags?.includes('x'),
+    certain: data.missing?.startsWith('x') ?? 'unknown',
+    isNo: data.missing?.startsWith('x') === false,
+    any: data.missing?.some((own) => own === 'x') ?? 'unknown',
+    or: data.missing?.includes('x') || null,
+    deep: data.missing?.tags.includes('x'),
+    last: data.items[99]?.name.startsWith('a'),
+  }),
+  ({ data }) => {
+    const isEvery = data.missing?.every((own) => own === 'x')
+    if (data.missing?.includes('x')) return { a: 1 }
+    return { isEvery: isEvery ?? 'unknown', isMissing: isEvery === undefined, isNot: !isEvery }
+  },
 ]

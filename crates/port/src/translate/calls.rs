@@ -19,6 +19,7 @@ use super::{
     lost::NOTHING,
     part,
     responses::Answers,
+    several::{Several, with_parts},
     statements::branch,
     stop,
     values::{Property, bare, constant_code, constant_text},
@@ -38,7 +39,7 @@ pub const VALIDATORS: [&str; 10] = [
 ];
 const SPECIAL_CASES: [&str; 4] = ["az", "el", "lt", "tr"];
 
-fn is_optional(callee: &Expression<'_>) -> bool {
+pub fn is_optional(callee: &Expression<'_>) -> bool {
     match part(callee) {
         Some(Part::Static(member)) => member.optional || is_optional(&member.object),
         _ => false,
@@ -147,8 +148,9 @@ impl<'a> Translator<'_, 'a> {
             }
             _ if is_plain(&call.callee) || self.is_own_member(&call.callee) => {
                 let names = self.names.clone();
-                return match self.inline(call)? {
-                    Some(Inlined::Condition(condition)) => Ok(Some(condition)),
+                return match self.inline(call) {
+                    Ok(Some(Inlined::Condition(condition))) => Ok(Some(condition)),
+                    Err(own) if !self.may_give_several(call) => Err(own),
                     _ => {
                         self.names = names;
                         Ok(None)
@@ -369,10 +371,18 @@ impl<'a> Translator<'_, 'a> {
         let Some(Part::Static(callee)) = part(&call.callee) else {
             return Ok(term);
         };
-        if !callee.optional || !matches!(term.kind, Kind::Integer | Kind::Number | Kind::Text) {
+        let is_known = !matches!(
+            term.kind,
+            Kind::Bool | Kind::Integer | Kind::Number | Kind::Text
+        );
+        if is_known || !is_optional(&call.callee) {
             return Ok(term);
         }
         let object = self.try_out(|own| own.value(&callee.object))?;
+        if matches!(object.kind, Kind::MaybeMap | Kind::MaybeSet) {
+            let code = term.code.replace(".is_some_and(", ".map(");
+            return Ok(Term::new(code, Kind::Scalar));
+        }
         let can_be_missing = matches!(
             object.kind,
             Kind::Entry
@@ -834,13 +844,33 @@ impl<'a> Translator<'_, 'a> {
         if let Some(term) = self.call_own(call)? {
             return Ok(term);
         }
-        match self.inline(call)? {
-            Some(Inlined::Value(term)) => Ok(term),
-            Some(Inlined::Condition(condition)) => {
+        match self.inline(call) {
+            Ok(Some(Inlined::Value(term))) => Ok(term),
+            Ok(Some(Inlined::Condition(condition))) => {
                 Ok(super::values::boolean(condition.into_code()))
             }
-            None => self.own_value(call),
+            Ok(None) => self.own_value(call),
+            Err(Stop::Reason(reason)) if self.may_give_several(call) => {
+                match self.own_steps(call, Output::Several) {
+                    Err(Stop::Reason(_)) => stop(reason),
+                    term => term,
+                }
+            }
+            Err(stop) => Err(stop),
         }
+    }
+
+    fn may_give_several(&mut self, call: &CallExpression<'a>) -> bool {
+        self.try_out(|own| match own.helper(call) {
+            Ok((inner, source)) => {
+                matches!(single(source.body), Some(body)
+                    if matches!(body.get_inner_expression(), Expression::ObjectExpression(_)))
+                    && own
+                        .own_outputs(inner.file, &source)
+                        .contains(&Output::Several)
+            }
+            Err(_) => false,
+        })
     }
 
     fn inline(&mut self, call: &CallExpression<'a>) -> Result<Option<Inlined>> {
@@ -957,6 +987,15 @@ impl<'a> Translator<'_, 'a> {
                 },
                 answer => answer,
             };
+        }
+        let makes_set = self.try_out(|own| {
+            matches!(own.helper(call), Ok((inner, source)) if own.makes_set(inner.file, &source))
+        });
+        if makes_set {
+            match self.own_steps(call, Output::Set) {
+                Err(Stop::Reason(_)) => {}
+                term => return term,
+            }
         }
         match self.own_json(call) {
             Err(Stop::Reason(reason)) => {
@@ -1088,6 +1127,15 @@ impl<'a> Translator<'_, 'a> {
     ) -> Result<Term> {
         let throws = std::mem::replace(&mut inner.mode.throws, false);
         inner.mode.fills_output = false;
+        let mut parts = Several::new();
+        if output == Output::Several {
+            let (mut first, _) = self.helper(call)?;
+            first.mode.throws = true;
+            first.mode.fills_output = false;
+            first.body(source.body, output)?;
+            parts = first.answers.parts;
+        }
+        inner.answers.parts.clone_from(&parts);
         let mut code = inner.body(source.body, output);
         if let Err(Stop::Fills(place)) = code {
             return stop(format!("sets a property of `{place}` and returns a value"));
@@ -1103,6 +1151,7 @@ impl<'a> Translator<'_, 'a> {
             }
             (inner, _) = self.helper(call)?;
             inner.mode.fills_output = false;
+            inner.answers.parts.clone_from(&parts);
             code = inner.body(source.body, output);
         }
         let code = code.map_err(|stop| self.inside_of(call, stop))?;
@@ -1134,9 +1183,12 @@ impl<'a> Translator<'_, 'a> {
             (Output::Sql, ..) => Kind::Sql,
             _ => Kind::Owned,
         };
-        let with_key = |term: Term| Term {
-            constant: answers.key.map_or(Value::Null, Value::from),
-            ..term
+        let with_key = |term: Term| match output {
+            Output::Several => with_parts(term, &parts),
+            _ => Term {
+                constant: answers.key.map_or(Value::Null, Value::from),
+                ..term
+            },
         };
         if waits || super::waits(&code) {
             if output == Output::String {

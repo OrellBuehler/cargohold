@@ -16,6 +16,7 @@ use super::{
     is_whole,
     outputs::constant_json,
     part,
+    several::Several,
     statements::branch,
     stop,
     values::{Property, bare},
@@ -29,6 +30,7 @@ pub struct Answers {
     pub key: Option<String>,
     pub has_values: bool,
     pub is_whole: bool,
+    pub parts: Several,
 }
 
 pub fn answered_value(answer: &Term) -> Term {

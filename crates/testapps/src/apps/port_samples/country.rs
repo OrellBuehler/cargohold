@@ -1,5 +1,5 @@
 use cargohold::{
-    BeforeChangeArgs, Document, Value,
+    BeforeChangeArgs, Document, Result, Value,
     js::{Assign, DateFormat, Js, NumberFormat, Prop, add, local_time, run, time_of},
     json,
 };
@@ -91,27 +91,28 @@ pub fn country_before_change_4(mut args: BeforeChangeArgs) -> Option<Document> {
     Some(args.data)
 }
 
-pub fn country_before_change_5(mut args: BeforeChangeArgs) -> Option<Document> {
-    let value = json!(["de-CH", "fr-CH", "en-GB", "ja", "pt-BR"])
-        .list()
-        .map(|items| {
-            items
-                .iter()
-                .map(|language| {
-                    Some(Value::from(
-                        DateFormat::new(language)
-                            .day("numeric")
-                            .month("long")
-                            .year("numeric")
-                            .weekday("long")
-                            .time_zone("UTC")
-                            .format(time_of(args.data.prop("start"))),
-                    ))
-                })
-                .collect::<Value>()
-        });
+pub fn country_before_change_5(mut args: BeforeChangeArgs) -> Result<Option<Document>> {
+    let value = {
+        let mut items = Vec::new();
+        for language in json!(["de-CH", "fr-CH", "en-GB", "ja", "pt-BR"])
+            .list()
+            .into_iter()
+            .flatten()
+        {
+            items.push(Value::from(
+                DateFormat::new(language)
+                    .day("numeric")
+                    .month("long")
+                    .year("numeric")
+                    .weekday("long")
+                    .time_zone("UTC")
+                    .try_format(time_of(args.data.prop("start")))?,
+            ));
+        }
+        Value::Array(items)
+    };
     args.data.assign("dates", value);
-    Some(args.data)
+    Ok(Some(args.data))
 }
 
 pub fn country_before_change_6(mut args: BeforeChangeArgs) -> Option<Document> {

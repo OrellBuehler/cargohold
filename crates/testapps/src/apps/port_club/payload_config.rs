@@ -1,8 +1,8 @@
 use std::env;
 
 use cargohold::{
-    AdminConfig, AutoRun, AutoRunCron, Config, Endpoint, JobAccess, Jobs, Localization, Plugin,
-    Req, Schedule, Task, TypescriptConfig, Workflow, email,
+    AdminConfig, AutoRun, AutoRunCron, Block, Config, Endpoint, JobAccess, Jobs, Localization,
+    Plugin, Req, Schedule, Task, TypescriptConfig, Workflow, email,
     js::{Header, Js},
     number,
     plugins::redirects::{RedirectsOptions, redirects_plugin},
@@ -14,16 +14,26 @@ use cargohold::{
 use crate::apps::port_club::{
     collections,
     collections::shop,
-    endpoints::{feeds, health, members},
+    endpoints::{feeds, health, members, stats},
     globals::notice,
     jobs,
     lib::faults,
     plugins,
 };
 
+fn quote() -> Block {
+    Block::new("quote").field(text("text"))
+}
+
+fn map() -> Block {
+    Block::new("map").field(text("place"))
+}
+
 pub fn config(config: Config) -> Config {
     config
         .admin(AdminConfig::new().user("users"))
+        .block(quote())
+        .block(map())
         .collection(collections::users())
         .collection(collections::teams())
         .collection(collections::events())
@@ -39,6 +49,10 @@ pub fn config(config: Config) -> Config {
         .endpoint(members::search())
         .endpoint(health::health())
         .endpoint(health::fault())
+        .endpoint(stats::rights())
+        .endpoint(stats::settings())
+        .endpoint(stats::titles())
+        .endpoint(stats::totals())
         .global(notice::notice())
         .after_error(faults::remember_error)
         .jobs(

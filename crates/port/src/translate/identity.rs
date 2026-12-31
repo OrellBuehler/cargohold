@@ -1,7 +1,10 @@
 use oxc::{
     ast::{
         AstKind,
-        ast::{ArrayExpressionElement, CallExpression, Expression, LogicalOperator},
+        ast::{
+            ArrayExpressionElement, BinaryOperator, CallExpression, Expression, LogicalOperator,
+            ObjectPropertyKind,
+        },
     },
     semantic::{NodeId, SymbolId},
 };
@@ -9,7 +12,8 @@ use oxc::{
 use super::{
     Kind, Local, Part, Result, Translator,
     copies::{
-        COPYING, Copies, FINDING, SORTING, Search, VISITING, argument, before, path_in, starts_like,
+        COPYING, Copies, FINDING, PAIRS, SORTING, Search, VISITING, argument, before, path_in,
+        starts_like,
     },
     part,
     shares::{Step, literal_key, step},
@@ -20,6 +24,16 @@ const MAX_STEPS: usize = 12;
 pub const SEARCHING: &[&str] = &["includes", "indexOf", "lastIndexOf"];
 
 type Origin = (SymbolId, Vec<Step>);
+
+fn choices<'e, 'a>(value: &'e Expression<'a>) -> Vec<&'e Expression<'a>> {
+    match value.get_inner_expression() {
+        Expression::ConditionalExpression(own) => {
+            [choices(&own.consequent), choices(&own.alternate)].concat()
+        }
+        Expression::LogicalExpression(own) => [choices(&own.left), choices(&own.right)].concat(),
+        _ => vec![value],
+    }
+}
 
 impl<'a> Copies<'_, '_, 'a> {
     fn origin(&self, value: &Expression<'a>, steps: usize) -> Option<Origin> {
@@ -40,6 +54,18 @@ impl<'a> Copies<'_, '_, 'a> {
                 return deeper(&member.object, step(literal_key(&member.expression)));
             }
             Some(Part::Call(call)) => {
+                if let Some((other, source)) = self.called(&call.callee) {
+                    let returned = other.returned(&source);
+                    return returned
+                        .iter()
+                        .flat_map(|own| choices(own))
+                        .find_map(|value| {
+                            let (root, path) = other.origin(value, steps)?;
+                            let (at, own) = other.parameter_of(&source, root)?;
+                            let (root, start) = self.origin(argument(call, at)?, steps)?;
+                            Some((root, [start, own, path].concat()))
+                        });
+                }
                 let Some(Part::Static(callee)) = part(&call.callee) else {
                     return None;
                 };
@@ -52,9 +78,13 @@ impl<'a> Copies<'_, '_, 'a> {
                 }
                 let is_global = matches!(callee.object.get_inner_expression(),
                     Expression::Identifier(_) if self.symbol(&callee.object).is_none());
-                return match is_global && matches!(method, "from" | "values") {
-                    true => self.origin(argument(call, 0)?, steps),
-                    false => None,
+                return match method {
+                    "entries" if is_global => {
+                        let (root, path) = self.origin(argument(call, 0)?, steps)?;
+                        Some((root, before(&path, Step::Key(PAIRS.into()))))
+                    }
+                    "from" | "values" if is_global => self.origin(argument(call, 0)?, steps),
+                    _ => None,
                 };
             }
             None => {}
@@ -102,7 +132,10 @@ impl<'a> Copies<'_, '_, 'a> {
             }
             _ => None,
         };
-        let found = found.map(|((root, path), (own, _))| (root, [path, own].concat()));
+        let found = found.map(|((root, path), (own, _))| {
+            let steps = own.into_iter();
+            (root, steps.fold(path, |path, own| before(&path, own)))
+        });
         let mut writes = semantic.symbol_references(symbol).filter_map(|reference| {
             match nodes.parent_kind(reference.node_id()) {
                 AstKind::AssignmentExpression(own) if reference.is_write() => {
@@ -128,6 +161,34 @@ impl<'a> Copies<'_, '_, 'a> {
         };
         let is_first = first.node_id() == parameter;
         (is_first && VISITING.contains(&callee.property.name.as_str())).then_some(&callee.object)
+    }
+
+    fn returns_object(&self, value: &Expression<'a>, steps: usize) -> bool {
+        if steps > MAX_STEPS {
+            return false;
+        }
+        if let Some(Part::Call(call)) = part(value) {
+            return self.called(&call.callee).is_some_and(|(other, source)| {
+                let returned = other.returned(&source);
+                returned.iter().flat_map(|own| choices(own)).any(|value| {
+                    let origin = other.origin(value, 0);
+                    origin.is_some_and(|own| {
+                        other.parameter_of(&source, own.0).is_some() && other.is_object(&own)
+                    })
+                })
+            });
+        }
+        let Some(symbol) = self.symbol(value) else {
+            return false;
+        };
+        let semantic = self.semantic();
+        match semantic.symbol_declaration(symbol).kind() {
+            AstKind::VariableDeclarator(own) => {
+                let init = own.init.as_ref();
+                init.is_some_and(|own| self.returns_object(own, steps + 1))
+            }
+            _ => false,
+        }
     }
 
     fn is_object(&self, (root, path): &Origin) -> bool {
@@ -171,7 +232,40 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn check_identity(&self, one: &Expression<'a>, two: &Expression<'a>) -> Result<()> {
+        if self.is_set_again(one, two) || self.is_set_again(two, one) {
+            return Ok(());
+        }
         self.check_same((one, two), |copies, own| copies.origin(own, 0))
+    }
+
+    fn is_set_again(&self, value: &Expression<'a>, place: &Expression<'a>) -> bool {
+        let Some(Part::Computed(member)) = part(place) else {
+            return false;
+        };
+        let nodes = self.project.files[self.file].semantic.nodes();
+        let test = nodes.parent_id(value.get_inner_expression().node_id());
+        let AstKind::ConditionalExpression(choice) = nodes.parent_kind(test) else {
+            return false;
+        };
+        let Expression::ObjectExpression(object) = choice.alternate.get_inner_expression() else {
+            return false;
+        };
+        let [
+            ObjectPropertyKind::SpreadProperty(all),
+            ObjectPropertyKind::ObjectProperty(own),
+        ] = object.properties.as_slice()
+        else {
+            return false;
+        };
+        let is_equal = matches!(choice.test.get_inner_expression(), Expression::BinaryExpression(own)
+            if own.operator == BinaryOperator::StrictEquality && own.node_id() == test);
+        let key = own.key.as_expression();
+        let object = self.snippet(&member.object);
+        is_equal
+            && self.snippet(&choice.consequent) == object
+            && self.snippet(&all.argument) == object
+            && self.snippet(&own.value) == self.snippet(value)
+            && key.is_some_and(|key| self.snippet(key) == self.snippet(&member.expression))
     }
 
     pub fn check_search(&self, call: &CallExpression<'a>) -> Result<()> {
@@ -209,7 +303,13 @@ impl<'a> Translator<'_, 'a> {
         let is_alike = first.0 == second.0
             && first.1.len() == second.1.len()
             && starts_like(&first.1, &second.1);
-        if !is_alike || !copies.is_object(&first) && !copies.is_object(&second) {
+        let is_object = || {
+            copies.is_object(&first)
+                || copies.is_object(&second)
+                || copies.returns_object(one, 0)
+                || copies.returns_object(two, 0)
+        };
+        if !is_alike || !is_object() {
             return Ok(());
         }
         let memory = self.memory(&copies, one);

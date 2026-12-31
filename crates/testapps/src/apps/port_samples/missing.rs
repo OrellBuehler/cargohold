@@ -1,5 +1,5 @@
 use cargohold::{
-    BeforeChangeArgs, Document, Value,
+    BeforeChangeArgs, Document, Value, document,
     js::{Assign, Js, Map, Prop, add, from_entries, join_lists, pair, run},
     json,
 };
@@ -290,5 +290,87 @@ pub fn missing_before_change_9(args: BeforeChangeArgs) -> Option<Document> {
             .with("rest", &rest)
             .with("name", source_2.prop(0))
             .with("isFine", source_2.prop(1).is_null()),
+    )
+}
+
+pub fn missing_before_change_10(args: BeforeChangeArgs) -> Option<Document> {
+    Some(
+        Document::new()
+            .with(
+                "none",
+                args.data
+                    .prop("missing")
+                    .if_present(|value| value.includes("x")),
+            )
+            .with(
+                "some",
+                args.data
+                    .prop("tags")
+                    .if_present(|value| value.includes("x")),
+            )
+            .with(
+                "certain",
+                args.data
+                    .prop("missing")
+                    .if_present(|value| value.starts_with("x"))
+                    .defined_or("unknown"),
+            )
+            .with(
+                "isNo",
+                args.data
+                    .prop("missing")
+                    .if_present(|value| value.starts_with("x"))
+                    .is(false),
+            )
+            .with(
+                "any",
+                args.data
+                    .prop("missing")
+                    .if_present(|value| {
+                        value
+                            .list()
+                            .is_some_and(|items| items.iter().any(|own| own.is("x")))
+                    })
+                    .defined_or("unknown"),
+            )
+            .with(
+                "or",
+                args.data
+                    .prop("missing")
+                    .if_present(|value| value.includes("x"))
+                    .truthy_or(Value::Null),
+            )
+            .with(
+                "deep",
+                args.data
+                    .prop("missing")
+                    .prop("tags")
+                    .if_present(|value| value.includes("x")),
+            )
+            .with(
+                "last",
+                args.data
+                    .prop("items")
+                    .prop(99)
+                    .prop("name")
+                    .if_present(|value| value.starts_with("a")),
+            ),
+    )
+}
+
+pub fn missing_before_change_11(args: BeforeChangeArgs) -> Option<Document> {
+    let is_every = args.data.prop("missing").if_present(|value| {
+        value
+            .list()
+            .is_some_and(|items| items.iter().all(|own| own.is("x")))
+    });
+    if args.data.prop("missing").includes("x") {
+        return Some(document! { "a": 1 });
+    }
+    Some(
+        Document::new()
+            .with("isEvery", is_every.defined_or("unknown"))
+            .with("isMissing", is_every.is_undefined())
+            .with("isNot", !is_every.is_truthy()),
     )
 }
