@@ -777,7 +777,7 @@ All are the same. With `SHOW=1` it prints what it compares, and `KEEP=<folder>` 
 
 `crates/port/testapps.sh` converts the configs in `testapps.txt`, the small apps, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script. [`settings`](settings/src) depends on environment variables in many ways. The script converts it a second time with other values, which has to give the same Rust, and compares its settings with the original under both.
 
-[`samples`](samples/src) holds 473 small functions, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
+[`samples`](samples/src) holds 475 small functions, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
 
 To check the functions of the test configs, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 

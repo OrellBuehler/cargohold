@@ -305,7 +305,7 @@ impl<'a> Translator<'_, 'a> {
             let condition = self.condition(expression)?.into_code();
             return Ok(self.leaf(condition));
         }
-        if output == Output::AccessCondition && self.is_boolean(expression) {
+        if output == Output::AccessCondition && self.gives_boolean(expression, true) {
             let condition = self.condition(expression)?.into_code();
             return Ok(self.leaf(condition));
         }
@@ -332,7 +332,7 @@ impl<'a> Translator<'_, 'a> {
             {
                 let test = self.condition(&logical.left)?;
                 if output == Output::AccessCondition {
-                    if !self.is_boolean(&logical.right) {
+                    if !self.gives_boolean(&logical.right, true) {
                         return stop("returns a value that is not a boolean");
                     }
                     let right = self.condition(&logical.right)?;
@@ -348,7 +348,7 @@ impl<'a> Translator<'_, 'a> {
             Expression::LogicalExpression(logical)
                 if logical.operator == LogicalOperator::Or
                     && matches!(output, Output::Access | Output::Validity)
-                    && self.is_boolean(&logical.left) =>
+                    && self.gives_boolean(&logical.left, true) =>
             {
                 let test = self.condition(&logical.left)?;
                 let yes = self.constant(output, &Value::Bool(true))?;

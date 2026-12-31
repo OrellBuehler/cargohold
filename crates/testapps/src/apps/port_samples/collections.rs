@@ -429,6 +429,8 @@ fn missing() -> Collection {
         .before_change(missing::missing_before_change_9)
         .before_change(missing::missing_before_change_10)
         .before_change(missing::missing_before_change_11)
+        .before_change(missing::missing_before_change_12)
+        .before_change(missing::missing_before_change_13)
 }
 
 fn moments() -> Collection {

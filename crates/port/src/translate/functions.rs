@@ -451,9 +451,9 @@ impl<'a> Translator<'_, 'a> {
                 return known;
             }
             let is_condition = |_: &mut Self| match (single(source.body), source.body) {
-                (Some(body), _) => inner.is_boolean(body),
+                (Some(body), _) => inner.gives_boolean(body, true),
                 (None, Body::Statements(statements)) => {
-                    matches!(inner.guarded(statements), Ok(Some(_)))
+                    matches!(inner.guarded(statements, true), Ok(Some(_)))
                 }
                 _ => false,
             };

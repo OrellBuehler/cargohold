@@ -599,9 +599,10 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn logical(&mut self, logical: &LogicalExpression<'a>) -> Result<Term> {
-        if self.is_boolean(&logical.left)
+        let is_or = logical.operator == LogicalOperator::Or;
+        if logical.operator != LogicalOperator::Coalesce
+            && self.gives_boolean(&logical.left, is_or)
             && self.is_boolean(&logical.right)
-            && logical.operator != LogicalOperator::Coalesce
         {
             let left = self.condition(&logical.left)?;
             let right = self.condition(&logical.right)?;
@@ -1186,6 +1187,7 @@ impl<'a> Translator<'_, 'a> {
             Kind::Answer | Kind::MaybeResponse | Kind::Response => {
                 stop("uses a response as a value")
             }
+            Kind::Bool if term.code.starts_with('!') => Ok(format!("({})", term.code)),
             Kind::Link => Ok(format!("{}.href()", term.code)),
             Kind::MaybeLink => stop("uses an address that can be missing as a value"),
             Kind::LinkParams | Kind::Params => stop("uses the parameters of an address as a value"),

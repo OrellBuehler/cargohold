@@ -5,6 +5,11 @@ const noteOf = (item) => (item.price > 1 ? item.name : undefined)
 const slugOf = (item) => {
   if (item.price > 1) return item.name
 }
+const hasOwn = (list, own) => list?.includes(own)
+const isOpenTo = (list, own) => {
+  if (own === 'all') return true
+  return list?.includes(own)
+}
 const later = async (item) => {
   await Promise.resolve()
   if (item.price > 1) return item.name
@@ -119,4 +124,25 @@ export const missing: CollectionBeforeChangeHook[] = [
     if (data.missing?.includes('x')) return { a: 1 }
     return { isEvery: isEvery ?? 'unknown', isMissing: isEvery === undefined, isNot: !isEvery }
   },
+  ({ data }) => {
+    const isEither = data.tags?.includes('zz') || data.missing?.includes('x')
+    const isBoth = data.missing?.includes('x') && data.tags?.includes('x')
+    return {
+      isEither: isEither ?? 'unknown',
+      isBoth: isBoth ?? 'unknown',
+      isNamed: data.missing?.includes('x') || data.name === 'x',
+      isOther: !data.missing?.includes('x') && data.tags?.includes('x'),
+      ...(!data.missing?.includes('x') && { more: 1 }),
+      ...(data.missing?.includes('x') && { less: 1 }),
+    }
+  },
+  ({ data }) => ({
+    none: hasOwn(data.missing, 'x') ?? 'unknown',
+    isSame: hasOwn(data.missing, 'x') === hasOwn(data.tags, 'zz'),
+    chosen: hasOwn(data.missing, 'x') ? 1 : 2,
+    all: isOpenTo(data.missing, 'all'),
+    open: isOpenTo(data.missing, 'x') ?? 'unknown',
+    kept: data.items.filter((item) => hasOwn(data.missing, item.name)).length,
+    flags: data.items.map((item) => hasOwn(data.missing, item.name) ?? 'unknown'),
+  }),
 ]

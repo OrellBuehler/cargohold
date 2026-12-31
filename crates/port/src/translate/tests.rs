@@ -6214,6 +6214,78 @@ fn a_function_returns_several_values() {
 }
 
 #[test]
+fn an_object_can_stand_at_two_places_of_one_value() {
+    for lines in [
+        "const own = { count: 0 }; const list = [own]; list.push(own); list[0].count = 3; \
+         return { list }",
+        "const own = { count: 0 }; const list = []; for (const item of data.items) list.push(own); \
+         list[0].count = 3; return { list }",
+        "const own = []; const all = new Map([['x', own], ['y', own]]); all.get('x').push('a'); \
+         return { other: all.get('y') }",
+        "const own = { count: 0 }; const found = { first: own, last: own }; found.first.count = 1; \
+         return found",
+        "const build = (items) => { const found = { all: [], main: [] }; \
+         for (const item of items) { const own = { count: 0 }; found.all.push(own); \
+         if (item.isMain) found.main.push(own) } return found }; \
+         const found = build(data.items); for (const own of found.all) own.count = 2; return found",
+    ] {
+        let code = format!("const rule = ({{ data }}) => {{ {lines} }}");
+        assert_eq!(
+            reason(&BEFORE_CHANGE, &code),
+            "changes a value that is also kept elsewhere"
+        );
+    }
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+        const own = { count: 0 }
+        const list = []
+        if (data.name) list.push(own)
+        else list.push(own)
+        list[0].count = 3
+        return { list }
+    }"
+        ),
+        "let mut list: Option<Value> = Some(json!([]));\n\
+         if args.data.prop(\"name\").is_truthy() {\n\
+         list.append(json!({ \"count\": 0 }));\n\
+         } else {\n\
+         list.append(json!({ \"count\": 0 }));\n\
+         }\n\
+         list.assign_at(&[\"0\", \"count\"], 3);\n\
+         Some(Document::new().with(\"list\", &list))"
+    );
+}
+
+#[test]
+fn a_test_of_a_missing_list_is_no_boolean() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const has = (list, own) => list?.includes(own)
+        const rule = ({ data }) => {
+            if (has(data.tags, 'a') || data.names?.includes('b')) return { isOn: true }
+            return {
+                either: data.tags?.includes('a') || data.names?.includes('b'),
+                not: !data.tags?.includes('a') && data.names,
+                own: has(data.tags, 'a'),
+            }
+        }"
+        ),
+        "if args.data.prop(\"tags\").includes(\"a\") || \
+         args.data.prop(\"names\").includes(\"b\") {\n\
+         return Some(document! { \"isOn\": true });\n\
+         }\n\
+         Some(Document::new().with(\"either\", args.data.prop(\"tags\").if_present(|value| \
+         value.includes(\"a\")).truthy_or(args.data.prop(\"names\").if_present(|value| \
+         value.includes(\"b\")))).with(\"not\", \
+         (!args.data.prop(\"tags\").includes(\"a\")).truthy_and(args.data.prop(\"names\"))).with(\"own\", \
+         args.data.prop(\"tags\").if_present(|value| value.includes(\"a\"))))"
+    );
+}
+
+#[test]
 fn parts_of_a_result_can_share_objects() {
     for lines in [
         "for (const own of list) own.count = 1; return { main }",

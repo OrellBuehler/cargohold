@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use super::{
     COLLECTION_CONFIG, COLLECTION_IN, Kind, Nothing, Part, Result, Term, Translator,
+    calls::is_optional,
     dates::{is_date, is_kept},
     members::{OPERATION_ARGS, OPERATION_RESULT, OWN_JOB, VARIANTS},
     operations::DATA,
@@ -224,7 +225,7 @@ impl<'a> Translator<'_, 'a> {
                 }
             },
             inner => {
-                if let Some(condition) = self.known_condition(inner)? {
+                if let Some(condition) = self.known_condition(inner, true)? {
                     return Ok(condition);
                 }
                 if let Some(Part::Call(call)) = part(inner)
@@ -243,22 +244,34 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    pub fn known_condition(&mut self, expression: &Expression<'a>) -> Result<Option<Condition>> {
+    fn known_condition(
+        &mut self,
+        expression: &Expression<'a>,
+        is_test: bool,
+    ) -> Result<Option<Condition>> {
         match part(expression) {
-            Some(Part::Call(call)) => self.call_condition(call),
+            Some(Part::Call(call)) if !is_test && is_optional(&call.callee) => Ok(None),
+            Some(Part::Call(call)) => self.call_condition(call, is_test),
             _ => Ok(None),
         }
     }
 
     pub fn is_boolean(&mut self, expression: &Expression<'a>) -> bool {
+        self.gives_boolean(expression, false)
+    }
+
+    pub fn gives_boolean(&mut self, expression: &Expression<'a>, is_test: bool) -> bool {
         match expression.get_inner_expression() {
             Expression::UnaryExpression(unary) => unary.operator == UnaryOperator::LogicalNot,
             Expression::BooleanLiteral(_) => true,
             Expression::LogicalExpression(logical) => {
-                self.is_boolean(&logical.left) && self.is_boolean(&logical.right)
+                let is_or = logical.operator == LogicalOperator::Or;
+                self.gives_boolean(&logical.left, is_test || is_or)
+                    && self.gives_boolean(&logical.right, is_test)
             }
             Expression::ConditionalExpression(conditional) => {
-                self.is_boolean(&conditional.consequent) && self.is_boolean(&conditional.alternate)
+                self.gives_boolean(&conditional.consequent, is_test)
+                    && self.gives_boolean(&conditional.alternate, is_test)
             }
             Expression::BinaryExpression(binary) => {
                 binary.operator.is_equality()
@@ -268,7 +281,7 @@ impl<'a> Translator<'_, 'a> {
                         BinaryOperator::In | BinaryOperator::Instanceof
                     )
             }
-            inner => self.try_out(|own| match own.known_condition(inner) {
+            inner => self.try_out(|own| match own.known_condition(inner, is_test) {
                 Ok(Some(_)) => true,
                 _ => matches!(
                     own.value(expression),
@@ -791,10 +804,7 @@ impl<'a> Translator<'_, 'a> {
             (Kind::Bool, Kind::Constant, _) => Ok(Condition::constant(false)),
             _ => {
                 let right = self.by_reference(right)?;
-                let left = match left.code.starts_with('!') {
-                    true => format!("({})", left.code),
-                    false => self.reference(left)?,
-                };
+                let left = self.reference(left)?;
                 Ok(Condition::new(format!("{left}.is({right})")))
             }
         }
