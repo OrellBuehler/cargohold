@@ -31,6 +31,8 @@ pub enum Api {
     Mcp,
 }
 
+pub const WITHOUT_HEADERS: &str = "without headers";
+
 #[derive(Clone)]
 pub struct Req(Arc<ReqParts>);
 
