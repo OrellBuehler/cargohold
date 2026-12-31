@@ -2,9 +2,9 @@ use std::sync::LazyLock;
 
 use cargohold::{
     AfterChangeArgs, AfterDeleteArgs, BeforeDeleteArgs, Count, Create, Document, Error, LocalApi,
-    Operation, Result, Value, document, field,
+    LoginHookArgs, Operation, Req, Result, Value, document, field,
     http::StatusCode,
-    js::{Assign, Header, Js, Prop, Set, keys, stringify},
+    js::{Assign, Header, Js, Prop, Set, keys, part_of, request_copy, stringify},
     json,
 };
 
@@ -176,4 +176,96 @@ pub async fn keep_used_teams(args: BeforeDeleteArgs) -> Result<()> {
         ));
     }
     Ok(())
+}
+
+async fn note(
+    req: &Req,
+    action: Option<&Value>,
+    slug: Option<&Value>,
+    title: Option<&Value>,
+) -> Result<()> {
+    req.cms
+        .create(
+            Create::new(
+                "audit-log",
+                Document::new()
+                    .with("action", action)
+                    .with(
+                        "changes",
+                        json!([Some(Value::from(Document::new().with("title", title)))]),
+                    )
+                    .with("slug", slug)
+                    .with(
+                        "user",
+                        if !req.user.prop("id").is_nullish() {
+                            req.user.prop("id").cloned()
+                        } else {
+                            Some(Value::Null)
+                        },
+                    ),
+            )
+            .req(req)
+            .override_access(true),
+        )
+        .await?;
+    Ok(())
+}
+
+pub async fn audit_login(args: LoginHookArgs) -> Result<Option<Document>> {
+    let signed_in = request_copy(&args.req).with(|parts| {
+        parts.user = Some(
+            args.user
+                .clone()
+                .with("collection", &args.collection.slug)
+                .into(),
+        );
+    });
+    note(
+        &signed_in,
+        Some(&Value::from("login")),
+        Some(&Value::from(args.collection.slug.clone())),
+        args.user.prop("email"),
+    )
+    .await?;
+    Ok(Some(args.user))
+}
+
+pub async fn audit_shape(args: AfterChangeArgs) -> Result<Option<Document>> {
+    if args.operation != Operation::Create {
+        return Ok(Some(args.doc));
+    }
+    let title = part_of(&args.collection.admin).prop("useAsTitle").cloned();
+    let people = part_of(&args.collection.flattened_fields)
+        .list()
+        .map(|items| {
+            items
+                .iter()
+                .filter(|field| field.prop("type").is("relationship"))
+                .cloned()
+                .collect::<Value>()
+        })
+        .list()
+        .map(|items| {
+            items
+                .iter()
+                .map(|field| field.prop("name").cloned())
+                .collect::<Value>()
+        });
+    note(
+        &args.req,
+        Some(&Value::from("shape")),
+        Some(&Value::from(args.collection.slug.clone())),
+        Some(&Value::from(format!(
+            "{} without {}",
+            (if title.is_truthy() {
+                args.doc.prop(&title.to_text()).cloned()
+            } else {
+                args.doc.prop("id").cloned()
+            })
+            .to_text(),
+            people.join(" and ").to_text()
+        ))),
+    )
+    .await?;
+    Ok(Some(args.doc))
 }

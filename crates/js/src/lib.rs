@@ -107,15 +107,17 @@ pub use request::{read_json, read_text};
 pub use response::{Answer, Answered, WithHeader, bytes_response, empty_response, text_response};
 pub use run::{NotPorted, OrExit, in_background, now_ms, run, run_async, settled, sleep, within};
 pub use schedule::ScheduleParts;
-pub use sentry::{add_breadcrumb, capture_exception, capture_message};
+pub use sentry::{add_breadcrumb, capture_exception, capture_message, capture_value};
 pub use set::{Map, Set, from_entries};
 pub use shared::{Borrowed, Common, Held, Shared};
 pub use slug::Slug;
-pub use sql::{Connected, Connections, Drizzle, Sql, sql, sql_list, sql_name, sql_number};
+pub use sql::{
+    Connected, Connections, Drizzle, Sql, sql, sql_list, sql_name, sql_number, table_exists,
+};
 pub use timers::{clear_timer, every, set_interval, set_timeout};
 pub use transaction::{
-    commit_if_open, commit_transaction, init_transaction, kill_transaction, open_transaction,
-    request_in, request_with, roll_back_if_open,
+    commit_if_open, commit_transaction, context_of, db_context, init_transaction, kill_transaction,
+    open_transaction, request_copy, request_in, request_with, roll_back_if_open, user_of,
 };
 pub use uri::{
     Query, SearchParams, decode_uri, decode_uri_component, encode_uri, encode_uri_component,

@@ -200,7 +200,7 @@ impl<'a> Translator<'_, 'a> {
                 let no = self.status(&choice.alternate)?;
                 return Ok(format!(
                     "if {} {{ {yes} }} else {{ {no} }}",
-                    test.into_code()
+                    test.into_test()
                 ));
             }
         }

@@ -7,6 +7,7 @@
 pub mod access;
 pub mod collections;
 pub mod endpoints;
+pub mod globals;
 pub mod hooks;
 pub mod jobs;
 pub mod lib;

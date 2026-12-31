@@ -12,8 +12,10 @@ use cargohold::{
 use crate::apps::port_club::{
     collections,
     collections::shop,
-    endpoints::{feeds, members},
+    endpoints::{feeds, health, members},
+    globals::notice,
     jobs,
+    lib::faults,
 };
 
 pub fn config(config: Config) -> Config {
@@ -32,6 +34,10 @@ pub fn config(config: Config) -> Config {
         .editor(lexical())
         .endpoint(Endpoint::get("/feed.xml", feeds::feed))
         .endpoint(members::search())
+        .endpoint(health::health())
+        .endpoint(health::fault())
+        .global(notice::notice())
+        .after_error(faults::remember_error)
         .jobs(
             Jobs::new()
                 .access(JobAccess::new().run(|req: Req| {

@@ -9,11 +9,11 @@
     "end_validate": "38f73125",
     "events": "abf33a34",
     "news": "2ab4aedd",
-    "teams": "6aa93076",
-    "users": "3b3b36a4"
+    "teams": "9bfefee8",
+    "users": "f00ef970"
   },
   "collections/shop.rs": {
-    "goods": "16de9a7c",
+    "goods": "99fbb3f1",
     "name_validate": "7aac5eeb",
     "numbers_collection": "37927099",
     "orders": "fc452435",
@@ -31,6 +31,13 @@
     "feed": "e303cc28",
     "program": "450c1a50",
     "program_handler": "12f8a531"
+  },
+  "endpoints/health.rs": {
+    "count_rows": "2ee7b4d4",
+    "fault": "7118d069",
+    "fault_handler": "3a68e68b",
+    "health": "f83e78eb",
+    "health_handler": "82d583ef"
   },
   "endpoints/login.rs": {
     "finish_o_auth": "77f831e4",
@@ -62,6 +69,17 @@
     "notes_handler": "7fa13f78",
     "raw": "ba2f7fa3",
     "raw_handler": "a74b8934"
+  },
+  "endpoints/shelves.rs": {
+    "below": "6856671e",
+    "free": "0bc8a638",
+    "free_goods": "e97b3a65",
+    "free_goods_handler": "c1f988c3",
+    "is_gone": "c9659a57",
+    "is_reserved": "ba14e966",
+    "items_on": "429cc402",
+    "shelf_items": "ad8c5b8d",
+    "shelf_items_handler": "6bcc42e8"
   },
   "endpoints/shop.rs": {
     "answer": "1aa2e811",
@@ -97,12 +115,22 @@
     "try_move": "a6b678d1",
     "try_move_handler": "5c553a03"
   },
+  "globals/mod.rs": {},
+  "globals/notice.rs": {
+    "count_reads": "3ec0a639",
+    "notice": "ecf13c5f",
+    "notice_before_operation": "e935445f",
+    "notice_read_access": "28f4cfe1"
+  },
   "hooks/audit.rs": {
     "audit": "47aebf69",
     "audit_delete": "d0a1c53e",
+    "audit_login": "68d7c654",
+    "audit_shape": "5ca5160f",
     "changed_fields": "4fd7f0a8",
     "ignored": "d7c6a35a",
-    "keep_used_teams": "3733a8fd"
+    "keep_used_teams": "3733a8fd",
+    "note": "88b806b0"
   },
   "hooks/members.rs": {
     "age": "6cd419ab",
@@ -135,6 +163,11 @@
     "next_number": "1c6acaa8",
     "own_session_of": "eff2cd18"
   },
+  "lib/faults.rs": {
+    "fault_of": "d8d11b54",
+    "messages_of": "ee5d960f",
+    "remember_error": "56bd3b0d"
+  },
   "lib/later.rs": {
     "after_commit": "50ca3f2f",
     "hold_all": "59cb062c",
@@ -158,6 +191,6 @@
     "tag": "30ccbe16"
   },
   "payload_config.rs": {
-    "config": "be1d8014"
+    "config": "40600b8c"
   }
 }

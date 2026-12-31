@@ -72,6 +72,14 @@ fn parts(error: &Error) -> Document {
     }
 }
 
+fn source_value(source: &(dyn StdError + 'static)) -> Value {
+    Document::new()
+        .with("name", "Error")
+        .with("message", source.to_string())
+        .with("cause", source.source().map(source_value))
+        .into()
+}
+
 fn with_part(error: &Error, name: &str, value: impl Js) -> Option<Box<dyn StdError + Send + Sync>> {
     let parts = parts(error).with("cause", error.part("cause"));
     Some(Box::new(Parts(parts.with(name, value).into())))
@@ -186,6 +194,26 @@ pub trait ErrorPart {
         Some(own.into())
     }
 
+    fn error_value(&self) -> Option<Value> {
+        let error = self.error()?;
+        let mut own = parts(error)
+            .with("name", &*error.name)
+            .with("message", &error.message)
+            .with("cause", error.part("cause"));
+        own.shift_remove("class");
+        if let Some(issues) = error.issues() {
+            own.assign("issues", issues);
+        }
+        let is_known = PAYLOAD.contains(&&*error.name) && error.database_error().is_none();
+        if is_known || error.status != StatusCode::INTERNAL_SERVER_ERROR {
+            own.assign("status", error.status.as_u16());
+            own.assign("data", error.data.clone().unwrap_or_default());
+            own.assign("isOperational", true);
+            own.assign("isPublic", error.is_public);
+        }
+        Some(own.into())
+    }
+
     fn error_text(&self) -> String {
         match self.error() {
             Some(error) if error.issues().is_some() => error.message.clone(),
@@ -232,9 +260,12 @@ impl ErrorPart for Error {
                     .into()
             });
         }
-        let source = self.source.as_ref()?;
-        let Parts(parts) = source.downcast_ref()?;
-        parts.get(name).filter(|part| !part.is_null()).cloned()
+        let source = self.source.as_deref()?;
+        match source.downcast_ref() {
+            Some(Parts(parts)) => parts.get(name).filter(|part| !part.is_null()).cloned(),
+            None if name == "cause" && !PLAIN.contains(&&*self.name) => Some(source_value(source)),
+            None => None,
+        }
     }
 }
 

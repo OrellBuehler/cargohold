@@ -284,13 +284,14 @@ mod tests {
     }
 
     #[test]
-    fn a_new_app_gets_its_own_lock_with_the_first_build() {
-        let project = env::temp_dir().join(format!("cargohold-new-{}", std::process::id()));
-        create(&project, None).expect("app");
-        assert!(!has_own_lock(&project));
-
-        fs::write(project.join("Cargo.lock"), "[[package]]\nname = \"app\"\n").expect("write");
-        assert!(has_own_lock(&project));
+    fn the_lock_of_cargohold_is_not_the_one_of_the_app() {
+        let project = env::temp_dir().join(format!("cargohold-lock-{}", std::process::id()));
+        fs::create_dir_all(&project).expect("folder");
+        for (package, is_own) in [("cargohold-testapps", false), ("app", true)] {
+            let lock = format!("[[package]]\nname = \"{package}\"\n");
+            fs::write(project.join("Cargo.lock"), lock).expect("write");
+            assert_eq!(has_own_lock(&project), is_own);
+        }
         fs::remove_dir_all(project).expect("remove");
     }
 }

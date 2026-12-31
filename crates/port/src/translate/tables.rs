@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 
 use super::{
     Kind, Local, Part, Resolved, Result, Source, Term, Translator, calls::MAX_DEPTH,
-    conditions::Condition, part, source, stop, texts, values::bare,
+    conditions::Condition, functions::function_of, part, source, stop, texts, values::bare,
 };
 use crate::{
     graph::{Item, NodeIndex, NodeKind},
@@ -123,7 +123,9 @@ impl<'t, 'a> Translator<'t, 'a> {
     }
 
     pub fn site_called(&self, callee: &Expression<'a>) -> Option<Called<'t, 'a>> {
-        let index = self.node_called(callee)?;
+        let Some(index) = self.node_called(callee) else {
+            return self.function_at_top(callee);
+        };
         let node = &self.graph.nodes[index];
         let (Some(site), NodeKind::Function { environment, .. }) = (node.site, &node.kind) else {
             return None;
@@ -139,6 +141,29 @@ impl<'t, 'a> Translator<'t, 'a> {
             file,
             source,
             environment: captured.is_none().then_some(environment.as_slice()),
+        })
+    }
+
+    fn function_at_top(&self, callee: &Expression<'a>) -> Option<Called<'t, 'a>> {
+        let Expression::Identifier(name) = callee.get_inner_expression() else {
+            return None;
+        };
+        if self.known(&name.name).is_some() {
+            return None;
+        }
+        let symbol = self.symbol(name)?;
+        let Resolved::Local(file, symbol) = self.project.resolve(self.file, symbol) else {
+            return None;
+        };
+        let scoping = self.project.files[file].semantic.scoping();
+        let is_at_top = scoping.symbol_scope_id(symbol) == scoping.root_scope_id();
+        if !is_at_top || scoping.symbol_is_mutated(symbol) {
+            return None;
+        }
+        Some(Called {
+            file,
+            source: function_of(self.project, file, symbol)?,
+            environment: Some(&[]),
         })
     }
 

@@ -76,6 +76,9 @@ The migrations of Payload's templates and test suites are converted too, and eve
 - An error of the app keeps its own properties and its cause, also what `JSON.stringify` shows of it. The numbers in `errno` differ between systems, so a function that reads them is not converted.
 - A date that can be missing is an `Option<f64>`, the milliseconds. A comparison takes `null` as 0 and `undefined` as `NaN`, as in JavaScript.
 - A copy of a request, `{ ...req, transactionID }`, shares the user and the context with the original. It has no headers and no method, because JavaScript does not copy those either.
+- What an app keeps for a request in a `WeakMap` or `WeakSet` is in `req.marks`, under the name of the file and the variable. A nested operation with the same request sees it, a copy of the request does not, as in JavaScript.
+- An error that a function goes through like any value, such as along its causes, becomes a value with the parts that JavaScript sees. Rust cannot throw such a value again, so a function that throws one of the causes stays by hand. The cause of an error of Payload that keeps none there, such as a failed upload, is the Rust error behind it.
+- `payload.db.tables[slug]` asks the database whether the table exists. Payload looks into its schema, which is the same once the migrations ran.
 - A file of the app is looked up in the folder of the Rust app, without the original's `src`. The report lists the files, because the tool copies none.
 - A function that another one makes at the top of a file, such as `const send = makeSender('shop')`, becomes a function of its own with the values it was made with.
 - A variable that a given function changes while the outer one waits stands behind a lock, `Common`. In JavaScript both work on the same variable, and Rust allows that only with a lock. What only reads it borrows it.

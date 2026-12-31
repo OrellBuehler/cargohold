@@ -9,7 +9,7 @@ use cargohold::{
 };
 
 use crate::apps::port_club::{
-    endpoints::{notes, shop, stock},
+    endpoints::{notes, shelves, shop, stock},
     lib::db,
 };
 
@@ -23,12 +23,14 @@ pub fn numbers_collection() -> Collection {
 pub fn goods() -> Collection {
     Collection::new("goods")
         .read_access(|_| true)
+        .endpoint(shelves::free_goods())
         .endpoint(stock::keys_endpoint())
         .endpoint(stock::move_endpoint())
         .endpoint(stock::move_all())
         .endpoint(notes::note_all())
         .endpoint(notes::notes())
         .endpoint(notes::raw())
+        .endpoint(shelves::shelf_items())
         .endpoint(stock::try_move())
         .field(
             text("name")

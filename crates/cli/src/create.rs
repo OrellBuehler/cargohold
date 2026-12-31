@@ -182,6 +182,10 @@ pub(crate) fn write_app(folder: &Path, mut files: Files) -> Result<()> {
         .args(["init", "--quiet"])
         .current_dir(folder)
         .status();
+    let _ = Command::new("cargo")
+        .args(["update", "--workspace"])
+        .current_dir(folder)
+        .output();
     Ok(())
 }
 

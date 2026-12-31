@@ -3,7 +3,7 @@ import { activeMembers, atLeast, fieldAtLeast, ownTeams, ranks } from '../access
 import { calendar, program } from '../endpoints/feeds'
 import { finishOAuth, leave, requestLink, startOAuth, useLink } from '../endpoints/login'
 import { importMembers, signUp } from '../endpoints/members'
-import { audit, auditDelete, keepUsedTeams } from '../hooks/audit'
+import { audit, auditDelete, auditLogin, auditShape, keepUsedTeams } from '../hooks/audit'
 import {
   age,
   avatar,
@@ -68,7 +68,7 @@ export const Users: CollectionConfig = {
   hooks: {
     afterChange: [audit, welcome],
     afterDelete: [auditDelete],
-    afterLogin: [rememberLogin],
+    afterLogin: [rememberLogin, auditLogin],
     afterRead: [hideForOthers],
     beforeChange: [memberNumber, locate],
     beforeValidate: [oneEmail],
@@ -83,7 +83,7 @@ export const Teams: CollectionConfig = {
     { name: 'coaches', type: 'relationship', hasMany: true, relationTo: 'users' },
     { name: 'members', type: 'relationship', hasMany: true, relationTo: 'users' },
   ],
-  hooks: { afterChange: [audit], beforeDelete: [keepUsedTeams] },
+  hooks: { afterChange: [audit, auditShape], beforeDelete: [keepUsedTeams] },
 }
 
 export const Events: CollectionConfig = {

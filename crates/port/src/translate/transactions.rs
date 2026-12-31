@@ -20,6 +20,7 @@ use super::{
     maybe::{optional, whole},
     part, stop,
     values::Property,
+    waits,
 };
 use crate::{
     json,
@@ -27,6 +28,7 @@ use crate::{
 };
 
 const MAX_STEPS: usize = 8;
+const COMPUTES: &str = "computes the request";
 const PROPERTY: &str = "transactionID";
 const PLACE: &str = ".transaction";
 
@@ -161,9 +163,18 @@ impl<'a> Project<'a> {
                     _ => name.name == "req",
                 }
             }
-            Expression::ObjectExpression(object) => sets_transaction(object),
+            Expression::ObjectExpression(object) => {
+                sets_transaction(object) || self.copies_request(file, object, steps)
+            }
             _ => false,
         }
+    }
+
+    fn copies_request(&self, file: FileId, object: &ObjectExpression<'a>, steps: usize) -> bool {
+        object.properties.iter().any(|property| {
+            matches!(property, ObjectPropertyKind::SpreadProperty(own)
+                if self.is_request(file, &own.argument, steps + 1))
+        })
     }
 
     fn called(&self, file: FileId, call: &CallExpression<'a>) -> Option<Resolved> {
@@ -434,12 +445,14 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn request_object(&mut self, object: &ObjectExpression<'a>) -> Result<Option<Term>> {
-        if !sets_transaction(object) {
+        let is_copy = self.project.copies_request(self.file, object, 0);
+        if !is_copy && !sets_transaction(object) {
             return Ok(None);
         }
         let mut id = None;
         let mut base = None;
         let mut cms = None;
+        let mut parts = String::new();
         let mut has_others = false;
         for property in self.properties(object)? {
             match property {
@@ -455,6 +468,9 @@ impl<'a> Translator<'_, 'a> {
                     if term.kind != Kind::Request || base.replace(term.code).is_some() {
                         return Ok(None);
                     }
+                    if id.is_some() || !parts.is_empty() {
+                        return stop(COMPUTES);
+                    }
                 }
                 Property::Value(key, value) if key == "payload" => {
                     let term = self.value(value)?;
@@ -463,25 +479,62 @@ impl<'a> Translator<'_, 'a> {
                     }
                     cms = Some(term.code);
                 }
+                Property::Value(key, value) if is_copy => {
+                    let part = self.request_part(&key, value)?;
+                    parts.push_str(&format!("parts.{key} = {part};\n"));
+                }
                 _ => has_others = true,
             }
         }
-        let Some(id) = id.filter(|id| base.is_some() || is_transaction(id)) else {
+        let id = id.filter(|id| base.is_some() || is_transaction(id));
+        if id.is_none() && (!is_copy || base.is_none()) {
             return Ok(None);
-        };
-        if has_others {
-            return stop("computes the request");
         }
-        let id = match is_transaction(&id) {
+        if has_others {
+            return stop(COMPUTES);
+        }
+        let id = id.map(|id| match is_transaction(&id) {
             true => lent(&id),
             false => "None".into(),
+        });
+        let code = match (base, id, cms.or_else(|| self.own_cms())) {
+            (Some(req), Some(id), _) => {
+                format!("request_with({}, {id})", self.lent_request(&req))
+            }
+            (Some(req), None, _) => format!("request_copy({})", self.lent_request(&req)),
+            (None, Some(id), Some(cms)) => format!("request_in(&{cms}, {id})"),
+            _ => return stop(COMPUTES),
         };
-        let code = match (base, cms.or_else(|| self.own_cms())) {
-            (Some(req), _) => format!("request_with({}, {id})", self.lent_request(&req)),
-            (None, Some(cms)) => format!("request_in(&{cms}, {id})"),
-            (None, None) => return stop("computes the request"),
+        let code = match parts.is_empty() {
+            true => code,
+            false => format!("{code}.with(|parts| {{\n{parts}}})"),
         };
         Ok(Some(Term::new(code, Kind::Request)))
+    }
+
+    fn request_part(&mut self, key: &str, value: &Expression<'a>) -> Result<String> {
+        let term = self.value(value)?;
+        let code = match (key, term.kind) {
+            ("context", _) => format!("context_of({})", self.document(&term)?),
+            ("headers", Kind::Headers) if term.code.ends_with("req.headers") => {
+                format!("{}.clone()", term.code)
+            }
+            ("locale", Kind::Constant | Kind::Text) => {
+                format!("Some({}.into())", self.slug(&term)?)
+            }
+            ("user", Kind::Undefined) => "None".into(),
+            ("user", _) if term.constant.is_null() && term.kind == Kind::Constant => "None".into(),
+            ("user", Kind::Optional) if term.code.ends_with("req.user") => {
+                format!("{}.clone()", term.code)
+            }
+            ("user", Kind::Document) => format!("Some({}.into())", self.document(&term)?),
+            ("user", _) => format!("user_of({})", self.by_reference(&term)?),
+            _ => return stop(COMPUTES),
+        };
+        match waits(&code) || code.contains("?") {
+            true => stop(COMPUTES),
+            false => Ok(code),
+        }
     }
 
     pub fn made_request(&mut self, options: &Expression<'a>) -> Result<Term> {

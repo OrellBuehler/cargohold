@@ -51,9 +51,11 @@ pub enum Kind {
     Integer,
     Item,
     Jobs,
+    KeyValues,
     Json,
     Link,
     LinkParams,
+    Marks,
     Localization,
     Logger,
     Map,
@@ -61,7 +63,9 @@ pub enum Kind {
     MaybeDate(Nothing),
     MaybeDrizzle,
     MaybeLink,
+    MaybeMap,
     MaybeResponse,
+    MaybeSet,
     MaybeSql,
     MaybeTransaction,
     McpItems,
@@ -89,6 +93,8 @@ pub enum Kind {
     Sql,
     SqlParts,
     Stripe,
+    Table,
+    Tables,
     Tasks,
     Text,
     Transaction,
@@ -165,6 +171,7 @@ pub const CMS: &[Member] = &[
     ("config", ".config", Fields(CONFIG)),
     ("db", "", Kind::Database),
     ("jobs", "", Kind::Jobs),
+    ("kv", ".kv", Kind::KeyValues),
     ("logger", "", Kind::Logger),
 ];
 
@@ -233,6 +240,7 @@ pub const DATABASE: &[Member] = &[
     ("drizzle", ".drizzle()", Kind::Drizzle),
     ("pool", ".drizzle()", Kind::Drizzle),
     ("sessions", "", Kind::Sessions),
+    ("tables", "", Kind::Tables),
 ];
 
 pub const CONFIG: &[Member] = &[
@@ -393,7 +401,7 @@ const DATA: Member = ("data", ".data", Object);
 const OWN_DATA: Member = ("data", ".data", Document);
 const COLLECTION_SLUG: Member = ("collectionSlug", ".collection_slug", Text);
 const COLLECTION: Member = ("collection", ".collection", Fields(COLLECTION_PARTS));
-const COLLECTION_PARTS: &[Member] = &[
+pub const COLLECTION_PARTS: &[Member] = &[
     SLUG,
     ("auth", ".auth.get()", Flag),
     ("timestamps", ".timestamps", Bool),
@@ -401,7 +409,8 @@ const COLLECTION_PARTS: &[Member] = &[
     ("upload", ".upload.get()", Flag),
     ("versions", ".versions.get()", Flag),
 ];
-const GLOBAL: Member = ("global", ".global", Fields(&[SLUG]));
+const GLOBAL: Member = ("global", ".global", Fields(GLOBAL_PARTS));
+pub const GLOBAL_PARTS: &[Member] = &[SLUG, ("versions", ".versions.get()", Flag)];
 const ENTITY_COLLECTION: Member = (
     "collection",
     ".entity",
@@ -569,6 +578,7 @@ const SCHEDULE: &[Member] = &[("cron", ".cron", Text), ("queue", ".queue", Text)
 const AFTER_ERROR: &[Member] = &[
     REQ,
     CONTEXT,
+    ("collection", ".collection", Fields(OWN_JOB)),
     ("error", ".error", Kind::Error),
     ("result", ".result", Optional),
 ];

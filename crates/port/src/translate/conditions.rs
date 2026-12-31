@@ -111,6 +111,10 @@ impl Condition {
         self.code
     }
 
+    pub fn into_test(self) -> String {
+        bare(&self.code).into()
+    }
+
     pub fn as_constant(&self) -> Option<bool> {
         self.code.parse().ok()
     }
@@ -302,6 +306,8 @@ impl<'a> Translator<'_, 'a> {
             | Kind::MaybeDrizzle
             | Kind::MaybeLink
             | Kind::MaybeResponse
+            | Kind::MaybeMap
+            | Kind::MaybeSet
             | Kind::MaybeSql
             | Kind::MaybeTransaction
             | Kind::SchemaError
@@ -310,6 +316,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Enumeration(_, true)
             | Kind::Fields(COLLECTION_CONFIG | COLLECTION_IN | OWN_JOB) => existence(code, true),
             Kind::Choice => self.is_known(term),
+            Kind::Table => Condition::new(self.wait(code, Kind::Bool)?.code),
             Kind::Address
             | Kind::Bytes
             | Kind::Cms
@@ -339,10 +346,12 @@ impl<'a> Translator<'_, 'a> {
             | Kind::InlineTask
             | Kind::NumberFormat
             | Kind::Jobs
+            | Kind::KeyValues
             | Kind::Link
             | Kind::LinkParams
             | Kind::Logger
             | Kind::Map
+            | Kind::Marks
             | Kind::McpItems
             | Kind::Method
             | Kind::Object
@@ -362,6 +371,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Sql
             | Kind::SqlParts
             | Kind::Stripe
+            | Kind::Tables
             | Kind::Tasks
             | Kind::Transaction
             | Kind::Translate => Condition::constant(true),
@@ -591,6 +601,7 @@ impl<'a> Translator<'_, 'a> {
                 | Kind::Jobs
                 | Kind::Link
                 | Kind::Map
+                | Kind::Marks
                 | Kind::Object
                 | Kind::Params
                 | Kind::Raw
@@ -684,6 +695,8 @@ impl<'a> Translator<'_, 'a> {
                 | Kind::MaybeDrizzle
                 | Kind::MaybeLink
                 | Kind::MaybeResponse
+                | Kind::MaybeMap
+                | Kind::MaybeSet
                 | Kind::MaybeSql
                 | Kind::MaybeTransaction
                 | Kind::SchemaError
@@ -800,7 +813,7 @@ fn compared(code: &str, operator: BinaryOperator, number: i64) -> Condition {
     }
 }
 
-fn existence(code: &str, is_there: bool) -> Condition {
+pub fn existence(code: &str, is_there: bool) -> Condition {
     let (yes, no) = match code.strip_suffix(".first()") {
         Some(list) => (format!("!{list}.is_empty()"), format!("{list}.is_empty()")),
         None => (format!("{code}.is_some()"), format!("{code}.is_none()")),

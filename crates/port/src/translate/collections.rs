@@ -100,6 +100,17 @@ impl<'a> Translator<'_, 'a> {
         method: &str,
         item: &Expression<'a>,
     ) -> Result<Option<Condition>> {
+        if matches!(collection.kind, Kind::MaybeMap | Kind::MaybeSet) && method == "has" {
+            let item = self.value(item)?;
+            let item = self.by_reference(&item)?;
+            return Ok(Some(Condition::new(format!(
+                "{}.as_ref().is_some_and(|own| own.contains({item}))",
+                collection.code
+            ))));
+        }
+        if collection.kind == Kind::Marks {
+            return self.is_marked(collection, method, item);
+        }
         let method = match (collection.kind, method) {
             (Kind::Map | Kind::Set, "delete") if collection.is_place => {
                 self.changed.insert(collection.code.clone());
@@ -123,11 +134,20 @@ impl<'a> Translator<'_, 'a> {
         arguments: &[&Expression<'a>],
     ) -> Result<Option<Term>> {
         let own = &object.code;
+        if object.kind == Kind::Marks {
+            return self.mark(object, method, arguments);
+        }
         Ok(Some(match (object.kind, method, arguments) {
             (Kind::Map, "get", [key]) => {
                 let key = self.value(key)?;
                 let key = self.by_reference(&key)?;
                 Term::new(format!("{own}.get({key})"), Kind::Json)
+            }
+            (Kind::MaybeMap, "get", [key]) => {
+                let key = self.value(key)?;
+                let key = self.by_reference(&key)?;
+                let code = format!("{own}.as_ref().and_then(|own| own.get({key}))");
+                Term::new(code, Kind::Json)
             }
             (Kind::Form, "get" | "getAll", [name]) => {
                 let name = self.value(name)?;
@@ -148,6 +168,11 @@ impl<'a> Translator<'_, 'a> {
                 };
                 Term::new(format!("{own}{params}.all({name})"), Kind::Item)
             }
+            (Kind::MaybeMap, "entries" | "keys" | "values", [])
+            | (Kind::MaybeSet, "values", []) => Term::new(
+                format!("{own}.as_ref().map(|own| own.{method}())"),
+                Kind::Owned,
+            ),
             (Kind::Map, "entries" | "keys" | "values", []) | (Kind::Set, "values", []) => {
                 Term::new(format!("{own}.{method}()"), Kind::Item)
             }

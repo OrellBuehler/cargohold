@@ -127,6 +127,19 @@ impl Drizzle {
     }
 }
 
+pub async fn table_exists(cms: &Cms, name: impl Js) -> Result<bool> {
+    let statement = match cms.db.name() {
+        "sqlite" => "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = $1",
+        _ => {
+            "SELECT 1 FROM information_schema.tables WHERE table_name = $1 \
+             AND table_schema NOT IN ('information_schema', 'pg_catalog')"
+        }
+    };
+    let query = Query::new(statement).params([name.to_text()]);
+    let found = cms.db.query(&DbContext::default(), query).await?;
+    Ok(!found.rows.is_empty())
+}
+
 fn failed(mut error: Error, statement: &str, params: Vec<Value>) -> Error {
     let params = Value::from(params).to_text();
     error.message = format!("Failed query: {statement}\nparams: {params}");

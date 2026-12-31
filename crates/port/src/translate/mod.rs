@@ -9,10 +9,12 @@ mod closures;
 mod collections;
 mod conditions;
 mod copies;
+mod database;
 mod dates;
 mod definitions;
 mod errors;
 mod files;
+mod flows;
 mod functions;
 mod hashes;
 mod identity;
@@ -25,6 +27,7 @@ mod logins;
 mod loops;
 mod lost;
 mod made;
+mod marks;
 mod maybe;
 mod mcp;
 mod members;
@@ -94,8 +97,9 @@ use functions::Given;
 pub use functions::{HELPER, Helper};
 use made::Made;
 use members::{
-    ADDRESS, CMS, COLLECTION_CONFIG, COLLECTION_IN, CONFIG, DATABASE, FETCHED, Kind, LINK, Member,
-    Nothing, PARSED, Parameters, REQUEST, TOOL_RESPONSE, UPLOAD, parameters,
+    ADDRESS, CMS, COLLECTION_CONFIG, COLLECTION_IN, COLLECTION_PARTS, CONFIG, DATABASE, FETCHED,
+    GLOBAL_PARTS, Kind, LINK, Member, Nothing, PARSED, Parameters, REQUEST, TOOL_RESPONSE, UPLOAD,
+    parameters,
 };
 use operations::FILE_PART;
 pub use outputs::Output;
@@ -763,7 +767,19 @@ fn finished(body: &str) -> String {
             _ => Some(line.into()),
         }
     });
-    lines.collect::<Vec<_>>().join("\n")
+    let body = lines.collect::<Vec<_>>().join("\n");
+    match value_at_end(&body) {
+        Some(short) => short,
+        None => body,
+    }
+}
+
+fn value_at_end(body: &str) -> Option<String> {
+    let (start, name) = body.rsplit_once(";\n")?;
+    let (start, value) = start.rsplit_once(&format!("let {name} = "))?;
+    let is_own_line = start.is_empty() || start.ends_with('\n');
+    (is_own_line && !value.contains(';') && places(value, name).next().is_none())
+        .then(|| format!("{start}{value}"))
 }
 
 fn attempts(
@@ -1678,6 +1694,9 @@ impl<'t, 'a> Translator<'t, 'a> {
     fn outer_value(&mut self, name: &str, place: Resolved, value: Option<&Value>) -> Result<Term> {
         let unknown = || stop(format!("uses `{name}`"));
         if let Resolved::Local(file, symbol) = place {
+            if let Some(term) = self.marks(file, symbol) {
+                return Ok(term);
+            }
             if (self.project.is_changed(&place) || self.project.is_set_later(file, symbol))
                 && let Some(term) = self.state(file, symbol, name)?
             {
@@ -1719,7 +1738,14 @@ impl<'t, 'a> Translator<'t, 'a> {
             }
         }
         let Some(value) = value else {
-            return unknown();
+            let literal = match place {
+                Resolved::Local(file, symbol) => self.project.files[file].initializer(symbol),
+                _ => None,
+            };
+            return match literal.and_then(json::literal) {
+                Some(literal) => Ok(Term::constant(literal)),
+                None => unknown(),
+            };
         };
         let is_written = self.is_written(&place);
         let is_setting = |value: &Value| !is_written && self.graph.holds_environment(value);
@@ -1915,6 +1941,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             Kind::Undefined => Ok(Term::undefined()),
             Kind::Class if key == "name" => Ok(Term::new(&*term.code, Kind::Scalar)),
             Kind::Database => find(DATABASE),
+            Kind::Tables => self.computed(term, &Term::constant(key.into())),
             Kind::Drizzle | Kind::MaybeDrizzle if key == "db" => Ok(term.clone()),
             Kind::SqlParts if key == "length" => {
                 Ok(Term::new(format!("{}.len()", term.code), Kind::Integer))
@@ -1952,6 +1979,19 @@ impl<'t, 'a> Translator<'t, 'a> {
             )),
             Kind::Fields(CONFIG) if matches!(key, "admin" | "cors" | "csrf" | "custom") => {
                 let code = format!("part_of(&{}.{key})", term.code);
+                Ok(Term::new(code, Kind::Owned))
+            }
+            Kind::Fields(COLLECTION_PARTS | GLOBAL_PARTS)
+                if matches!(
+                    key,
+                    "admin" | "custom" | "dbName" | "fields" | "flattenedFields"
+                ) =>
+            {
+                let code = format!("part_of(&{}.{})", term.code, snake(key));
+                Ok(Term::new(code, Kind::Owned))
+            }
+            Kind::Fields(COLLECTION_PARTS) if matches!(key, "defaultSort" | "labels") => {
+                let code = format!("part_of(&{}.{})", term.code, snake(key));
                 Ok(Term::new(code, Kind::Owned))
             }
             Kind::Dated => self.dated_member(term, key),
@@ -2049,6 +2089,10 @@ impl<'t, 'a> Translator<'t, 'a> {
             Kind::Raw if matches!(key, "byteLength" | "length") => {
                 Ok(Term::new(format!("{}.len()", term.code), Kind::Integer))
             }
+            Kind::MaybeMap | Kind::MaybeSet if key == "size" => Ok(Term::new(
+                format!("{}.as_ref().map(|own| own.len())", term.code),
+                Kind::Scalar,
+            )),
             Kind::Map | Kind::Set if key == "size" => {
                 Ok(Term::new(format!("{}.len()", term.code), Kind::Integer))
             }

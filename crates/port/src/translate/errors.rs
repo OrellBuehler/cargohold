@@ -95,9 +95,19 @@ impl<'a> Translator<'_, 'a> {
             Some(Sink::Log) => "error_text",
             Some(Sink::Json) => "error_json",
             None if term.kind == Kind::SchemaError && !is_given => "error_json",
+            None if term.known == Value::Bool(true) => "error_value",
             None => return stop(format!("uses `{}` as a value", term.code)),
         };
         Ok(format!("{}.{method}()", term.code))
+    }
+
+    pub fn error_view(&self, term: &Term) -> Term {
+        match term.kind {
+            Kind::Error if term.known == Value::Bool(true) => {
+                Term::new(format!("{}.error_value()", term.code), Kind::Owned)
+            }
+            _ => term.clone(),
+        }
     }
 
     pub fn is_failed_result(&self, member: &StaticMemberExpression<'a>) -> bool {
@@ -221,7 +231,7 @@ impl<'a> Translator<'_, 'a> {
                     Some(false) => self.error(&own.alternate),
                     None => Ok(format!(
                         "if {} {{\n{}\n}} else {{\n{}\n}}",
-                        test.into_code(),
+                        test.into_test(),
                         self.error(&own.consequent)?,
                         self.error(&own.alternate)?
                     )),

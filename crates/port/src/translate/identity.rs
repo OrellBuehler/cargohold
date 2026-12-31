@@ -32,6 +32,7 @@ impl<'a> Copies<'_, '_, 'a> {
             Some((root, before(&path, key)))
         };
         match part(value) {
+            Some(Part::Static(member)) if member.property.name == "length" => return None,
             Some(Part::Static(member)) => {
                 return deeper(&member.object, step(Some(member.property.name.to_string())));
             }
