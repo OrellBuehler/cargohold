@@ -1,5 +1,12 @@
 import type { CollectionBeforeChangeHook } from 'payload'
 
+const rounded = (value, places = 2) =>
+  Math.round((value + Number.EPSILON) * 10 ** places) / 10 ** places
+const uniqueBy = (list, key) => {
+  const seen = new Set()
+  return list.filter((item) => !seen.has(item[key]) && seen.add(item[key]))
+}
+
 export const everyday: CollectionBeforeChangeHook[] = [
   ({ data }) => {
     let current = data.items
@@ -495,4 +502,16 @@ export const everyday: CollectionBeforeChangeHook[] = [
     data.stack = stack
     return data
   },
+  () => ({
+    prices: [1.005, 2.345, -1.5, 0.1 + 0.2, 12345.6789].map((price) => rounded(price)),
+    exact: rounded(2.55555, 3),
+  }),
+  ({ data }) => {
+    const [first, second] = data.name.split(' ', 2)
+    return { first, second, all: 'a b c'.split(' ', 2), one: 'a-b'.split('-', 1)[0] }
+  },
+  ({ data }) => ({
+    names: uniqueBy(data.items, 'name').map((item) => item.id),
+    count: uniqueBy(data.items, 'id').length,
+  }),
 ]

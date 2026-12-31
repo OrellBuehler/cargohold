@@ -41,6 +41,7 @@ fn known_number(name: &str) -> Option<&'static str> {
     Some(match name {
         "`Math.E`" => "std::f64::consts::E",
         "`Math.PI`" => "std::f64::consts::PI",
+        "`Number.EPSILON`" => "f64::EPSILON",
         "`Number.MAX_SAFE_INTEGER`" => "9_007_199_254_740_991.0",
         "`Number.MAX_VALUE`" => "f64::MAX",
         "`Number.MIN_SAFE_INTEGER`" => "-9_007_199_254_740_991.0",
