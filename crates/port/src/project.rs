@@ -54,6 +54,7 @@ pub struct Project<'a> {
     pub counts: RefCell<Counts>,
     pub pairs: RefCell<HashSet<(FileId, NodeId)>>,
     names: OnceCell<Names>,
+    pub copies_requests: OnceCell<bool>,
     pub work: Cell<usize>,
     pub definitions: Definitions,
 }
@@ -261,6 +262,7 @@ impl<'a> Project<'a> {
             counts: RefCell::default(),
             pairs: RefCell::default(),
             names: OnceCell::new(),
+            copies_requests: OnceCell::new(),
             work: Cell::default(),
             definitions: Definitions::default(),
             root: root.to_path_buf(),

@@ -2120,6 +2120,10 @@ impl<'t, 'a> Translator<'t, 'a> {
                 let link = self.request_url(&address)?;
                 self.member(&link, key)
             }
+            Kind::Request if key == "method" => match self.request_method(term) {
+                Some(method) => Ok(method),
+                None => find(REQUEST),
+            },
             Kind::Request => find(REQUEST),
             Kind::Cms if key == "secret" => Ok(Term::new(
                 format!("payload_secret(&{})", term.code),

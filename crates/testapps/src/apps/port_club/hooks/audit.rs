@@ -4,7 +4,10 @@ use cargohold::{
     AfterChangeArgs, AfterDeleteArgs, BeforeDeleteArgs, Count, Create, Document, Error, LocalApi,
     LoginHookArgs, Operation, Req, Result, Value, document, field,
     http::StatusCode,
-    js::{Assign, Header, Js, Prop, Set, keys, part_of, request_copy, stringify},
+    js::{
+        Assign, Header, Js, Prop, Set, has_headers, keys, method_of, part_of, request_copy,
+        stringify,
+    },
     json,
 };
 
@@ -178,6 +181,16 @@ pub async fn keep_used_teams(args: BeforeDeleteArgs) -> Result<()> {
     Ok(())
 }
 
+fn source_of(req: &Req) -> Option<Value> {
+    if !has_headers(req) {
+        return Some(Value::from(format!("copied {}", method_of(req).to_text())));
+    }
+    Some(Value::from(format!(
+        "sent with {}",
+        method_of(req).to_text()
+    )))
+}
+
 async fn note(
     req: &Req,
     action: Option<&Value>,
@@ -194,6 +207,7 @@ async fn note(
                         "changes",
                         json!([Some(Value::from(Document::new().with("title", title)))]),
                     )
+                    .with("ip", source_of(req))
                     .with("slug", slug)
                     .with(
                         "user",

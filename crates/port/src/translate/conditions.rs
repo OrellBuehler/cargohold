@@ -234,6 +234,9 @@ impl<'a> Translator<'_, 'a> {
                 {
                     return Ok(Condition::new(format!("{{\n{code}\ntrue\n}}")));
                 }
+                if let Some(test) = self.headers_method_test(expression) {
+                    return Ok(test);
+                }
                 let term = self.value(expression)?;
                 self.truthy(&term)
             }
@@ -324,6 +327,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Fields(COLLECTION_CONFIG | COLLECTION_IN | OWN_JOB) => existence(code, true),
             Kind::Choice => self.is_known(term),
             Kind::Table => Condition::new(self.wait(code, Kind::Bool)?.code),
+            Kind::Headers if let Some(test) = self.headers_test(term) => test,
             Kind::Address
             | Kind::Bytes
             | Kind::Cms
@@ -555,6 +559,13 @@ impl<'a> Translator<'_, 'a> {
                 {
                     return Ok(Condition::constant(name.value == "undefined"));
                 }
+                if let Some(test) = self.headers_method_test(&unary.argument) {
+                    return Ok(match name.value.as_str() {
+                        Some("function") => test,
+                        Some("undefined") => test.negate(),
+                        _ => Condition::constant(false),
+                    });
+                }
                 let term = self.value(&unary.argument)?;
                 return self.type_check(&term, name.value.as_str().unwrap_or_default());
             }
@@ -580,6 +591,13 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn type_check(&mut self, term: &Term, name: &str) -> Result<Condition> {
         let code = &term.code;
+        if let Some(test) = self.headers_test(term) {
+            return Ok(match name {
+                "object" => test,
+                "undefined" => test.negate(),
+                _ => Condition::constant(false),
+            });
+        }
         Ok(match (term.kind, name) {
             (Kind::Bool, _) => Condition::constant(name == "boolean"),
             (Kind::Text, _) => Condition::constant(name == "string"),
@@ -686,6 +704,12 @@ impl<'a> Translator<'_, 'a> {
             });
         }
         if is_null || is_undefined {
+            if let Some(test) = self.headers_test(left) {
+                return Ok(match is_undefined || is_loose {
+                    true => test.negate(),
+                    false => Condition::constant(false),
+                });
+            }
             return Ok(match left.kind {
                 Kind::MaybeDate(Nothing::Either) if !is_loose => {
                     return stop("tells `null` from `undefined` in place of a date");

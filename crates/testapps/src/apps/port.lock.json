@@ -3943,7 +3943,7 @@
   },
   "versions/collections/drafts.rs": {
     "block": "801518b1",
-    "draft_posts": "e62bc37a",
+    "draft_posts": "ab1be2a2",
     "draft_posts_after_change": "a48fb909",
     "draft_posts_before_change": "204c0f33",
     "draft_posts_before_validate": "3becc8b3",

@@ -16,6 +16,7 @@ use oxc::{
 use super::{
     Kind, Local, Part, Result, Term, Translator,
     callbacks::only_expressions,
+    conditions::Condition,
     functions::function_of,
     maybe::{optional, whole},
     part, stop,
@@ -168,6 +169,18 @@ impl<'a> Project<'a> {
             }
             _ => false,
         }
+    }
+
+    fn makes_requests(&self) -> bool {
+        *self.copies_requests.get_or_init(|| {
+            (0..self.files.len()).any(|file| {
+                let mut nodes = self.files[file].semantic.nodes().iter();
+                nodes.any(|node| {
+                    matches!(node.kind(), AstKind::ObjectExpression(object)
+                        if sets_transaction(object) || self.copies_request(file, object, 0))
+                })
+            })
+        })
     }
 
     fn copies_request(&self, file: FileId, object: &ObjectExpression<'a>, steps: usize) -> bool {
@@ -583,6 +596,39 @@ impl<'a> Translator<'_, 'a> {
             true => req.into(),
             false => format!("&{req}"),
         }
+    }
+
+    fn is_first_request(&self, req: &str) -> bool {
+        !self.given.contains_key(req)
+            && req
+                .strip_prefix(self.root)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+    }
+
+    pub fn headers_test(&self, headers: &Term) -> Option<Condition> {
+        let req = headers.code.strip_suffix(".headers")?;
+        let can_miss = headers.kind == Kind::Headers
+            && headers.is_place
+            && !self.is_first_request(req)
+            && self.project.makes_requests();
+        can_miss.then(|| Condition::new(format!("has_headers({})", self.lent_request(req))))
+    }
+
+    pub fn headers_method_test(&mut self, method: &Expression<'a>) -> Option<Condition> {
+        let Some(Part::Static(member)) = part(method) else {
+            return None;
+        };
+        let headers = match member.optional {
+            true => self.value(&member.object).ok()?,
+            false => return None,
+        };
+        self.headers_test(&headers)
+    }
+
+    pub fn request_method(&self, req: &Term) -> Option<Term> {
+        let is_from_web = self.is_first_request(&req.code) && self.root == "req";
+        let code = format!("method_of({})", self.lent_request(&req.code));
+        (!is_from_web).then(|| Term::new(code, Kind::Scalar))
     }
 
     pub fn is_own_request(&self, object: &Expression<'a>, req: &Term) -> bool {

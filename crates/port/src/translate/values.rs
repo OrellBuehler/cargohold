@@ -650,6 +650,15 @@ impl<'a> Translator<'_, 'a> {
                 None => stop("chooses between the database and a value"),
             };
         }
+        if let Some(test) = self.headers_test(&left) {
+            if logical.operator != LogicalOperator::And {
+                return stop("chooses other headers for a copied request");
+            }
+            let right = self.value(&logical.right)?;
+            let (test, right) = (test.into_code(), self.json_option(&right, false)?);
+            let code = format!("(if {test} {{ {} }} else {{ None }})", bare(&right));
+            return Ok(Term::new(code, Kind::Owned));
+        }
         let known = match logical.operator {
             LogicalOperator::Coalesce => match left.kind {
                 Kind::Undefined => Some(true),

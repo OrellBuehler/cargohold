@@ -117,8 +117,9 @@ pub use sql::{
 };
 pub use timers::{clear_timer, every, set_interval, set_timeout};
 pub use transaction::{
-    commit_if_open, commit_transaction, context_of, db_context, init_transaction, kill_transaction,
-    open_transaction, request_copy, request_in, request_with, roll_back_if_open, user_of,
+    commit_if_open, commit_transaction, context_of, db_context, has_headers, init_transaction,
+    kill_transaction, method_of, open_transaction, request_copy, request_in, request_with,
+    roll_back_if_open, user_of,
 };
 pub use uri::{
     Query, SearchParams, decode_uri, decode_uri_component, encode_uri, encode_uri_component,
