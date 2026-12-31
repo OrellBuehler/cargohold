@@ -13,6 +13,10 @@ const { default: config } = await import(pathToFileURL(`${folder}/src/payload.co
 await getPayload({ config })
 http
   .createServer(async (req, res) => {
+    req.headers['x-forwarded-for'] ??= req.socket.remoteAddress
+    req.headers['x-forwarded-host'] ??= req.headers.host
+    req.headers['x-forwarded-port'] ??= port
+    req.headers['x-forwarded-proto'] ??= 'http'
     const hasBody = !['GET', 'HEAD'].includes(req.method)
     const request = new Request(`http://localhost:${port}${req.url}`, {
       body: hasBody ? Readable.toWeb(req) : undefined,
@@ -27,4 +31,4 @@ http
     if (cookies.length) res.setHeader('set-cookie', cookies)
     res.end(Buffer.from(await response.arrayBuffer()))
   })
-  .listen(Number(port), () => console.log('ready'))
+  .listen(Number(port), '127.0.0.1', () => console.log('ready'))

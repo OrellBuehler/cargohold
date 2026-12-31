@@ -731,15 +731,20 @@ impl<'a> Translator<'_, 'a> {
             match key.as_str() {
                 "collection" | "global" => {
                     let term = self.value(value)?;
-                    let Some(slug) = term.constant.as_str() else {
-                        return stop("throws an error with computed options");
+                    let slug = match (term.kind, term.constant.as_str()) {
+                        (_, Some(slug)) => quote(slug),
+                        (Kind::Scalar | Kind::Text, _) => {
+                            let text = self.text(&term)?;
+                            format!("&{}", text.strip_suffix(".to_string()").unwrap_or(&text))
+                        }
+                        _ => return stop("throws an error with computed options"),
                     };
                     let kind = if key == "global" {
                         "Global"
                     } else {
                         "Collection"
                     };
-                    entity = format!("Some(Entity::{kind}({}))", quote(slug));
+                    entity = format!("Some(Entity::{kind}({slug}))");
                 }
                 "errors" => errors = Some(value),
                 "id" => {

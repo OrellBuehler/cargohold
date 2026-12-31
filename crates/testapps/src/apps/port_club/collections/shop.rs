@@ -10,7 +10,7 @@ use cargohold::{
 };
 
 use crate::apps::port_club::{
-    endpoints::{notes, shelves, shop, stock},
+    endpoints::{kinds, notes, shelves, shop, stock},
     lib::db,
     plugins,
 };
@@ -28,10 +28,12 @@ pub fn goods() -> Collection {
         .endpoint(notes::counts())
         .endpoint(shelves::free_goods())
         .endpoint(stock::keys_endpoint())
+        .endpoint(kinds::look_around())
         .endpoint(stock::move_endpoint())
         .endpoint(stock::move_all())
         .endpoint(notes::note_all())
         .endpoint(notes::notes())
+        .endpoint(kinds::of_no_kind())
         .endpoint(notes::raw())
         .endpoint(shelves::shelf_items())
         .endpoint(stock::try_move())
@@ -68,6 +70,7 @@ pub fn goods() -> Collection {
         )
         .field(relationship("madeBy", "users").admin(FieldAdmin::new().read_only(true)))
         .field(relationship("changedBy", "users").admin(FieldAdmin::new().read_only(true)))
+        .before_validate(kinds::valid_link)
         .before_change(plugins::signed)
 }
 

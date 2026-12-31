@@ -1,19 +1,22 @@
 use oxc::{
-    ast::ast::{
-        Argument, BindingPattern, CallExpression, CatchClause, Expression, NewExpression,
-        Statement, TryStatement,
+    ast::{
+        AstKind,
+        ast::{
+            Argument, BindingPattern, CallExpression, CatchClause, Expression, NewExpression,
+            Statement, TryStatement,
+        },
     },
-    span::Span,
+    span::{GetSpan, Span},
 };
 
 use super::{
-    Body, Kind, LATER_WAIT, Part, Result, Sink, Source, Stop, Term, Translator,
+    Body, InTry, Jumps, Kind, LATER_WAIT, Part, Result, Sink, Source, Stop, Term, Translator,
     blocks::{always_leaves, before_returns, end_of, optional_returns},
     calls::{is_plain, single},
     can_fail,
     changes::READS_LATER,
     ends, is_whole,
-    loops::CONTINUE_EACH,
+    loops::{CONTINUE_EACH, NOTHING},
     mentions,
     outputs::{Output, as_result},
     part, stop,
@@ -22,6 +25,7 @@ use super::{
 };
 use crate::rust::names;
 
+const JUMPS: &str = "leaves a loop from inside of `try`";
 pub const WAITS_IN_CALLBACK: &str = "waits inside of a list callback";
 
 pub fn only<'a>(body: Body<'a>) -> Option<&'a Expression<'a>> {
@@ -338,9 +342,18 @@ impl<'a> Translator<'_, 'a> {
         };
         let (work_tail, output) = (tail.map(work_output), output.map(work_output));
         let throws = std::mem::replace(&mut self.mode.throws, true);
-        let jumps = std::mem::take(&mut self.jumps);
+        let tries = InTry {
+            is_last: self.is_last_step(statement),
+            ..InTry::default()
+        };
+        let inner = Jumps {
+            tries: Some(tries),
+            ..Jumps::default()
+        };
+        let jumps = std::mem::replace(&mut self.jumps, inner.clone());
         let names = self.names.clone();
         let plain = self.statements(&statement.block.body, None, None);
+        let left = self.jumps.tries.take().and_then(|own| own.left);
         if plain.is_err() {
             self.names = names;
         }
@@ -348,7 +361,7 @@ impl<'a> Translator<'_, 'a> {
         self.keeps_values |= self.returns_again(statement.block.span, handler.span);
         let mut is_partial = false;
         let (body, returns) = match (plain, work_tail) {
-            (Ok(body), _) => (Ok(format!("{body}\nOk(())")), false),
+            (Ok(body), _) => (Ok(with_end(&body, left.is_some())), false),
             (Err(Stop::Reason(reason)), Some(tail)) if reason.is("returns early") => (
                 self.statements(&statement.block.body, Some(tail), Some(tail)),
                 true,
@@ -360,8 +373,14 @@ impl<'a> Translator<'_, 'a> {
                     (true, true) => (stop("returns inside of `try`"), true),
                     (true, false) => {
                         self.keeps_values = true;
+                        self.jumps = inner;
                         let body = self.statements(&statement.block.body, output, None);
-                        (body.map(|body| optional_returns(&body)), true)
+                        let nothing = format!("Some({NOTHING})");
+                        let body = body.map(|own| optional_returns(&own).replace(&nothing, "None"));
+                        match self.jumps.tries.take().and_then(|own| own.left) {
+                            Some(_) if body.is_ok() => (stop(JUMPS), true),
+                            _ => (body, true),
+                        }
                     }
                 }
             }
@@ -380,11 +399,22 @@ impl<'a> Translator<'_, 'a> {
         };
         let name = self.caught(handler)?;
         let own_tail = tail.filter(|_| returns);
+        let jump = match left.filter(|_| !returns) {
+            Some(kind) => Some(self.jump(&kind, None)?),
+            None => None,
+        };
         let catch = self.statements(&handler.body.body, given, own_tail)?;
         let name = match is_used(&catch, &name) {
             true => name,
             false => "_".into(),
         };
+        if let Some(jump) = jump {
+            let jump = jump.trim_end_matches(';');
+            let code = format!(
+                "match {work} {{\nOk(true) => {jump},\nOk(false) => {{}}\nErr({name}) => {{\n{catch}\n}}\n}}"
+            );
+            return Ok((code, false));
+        }
         if returns && given == Some(Output::Next) {
             let (name_of_value, value) = match &self.jumps.collects {
                 Some(list) => ("value", format!("{list}.push(value.unwrap_or_default())")),
@@ -442,6 +472,27 @@ impl<'a> Translator<'_, 'a> {
             }
             false => (on_error(&work, &name, &catch), false),
         })
+    }
+
+    fn is_last_step(&self, statement: &TryStatement<'a>) -> bool {
+        let nodes = self.project.files[self.file].semantic.nodes();
+        let mut node = statement.node_id();
+        loop {
+            let parent = nodes.parent_id(node);
+            let at = nodes.kind(node).span();
+            match nodes.kind(parent) {
+                AstKind::BlockStatement(own)
+                    if own.body.last().is_some_and(|own| own.span() == at) => {}
+                AstKind::CatchClause(_) | AstKind::IfStatement(_) | AstKind::TryStatement(_) => {}
+                AstKind::DoWhileStatement(_)
+                | AstKind::ForInStatement(_)
+                | AstKind::ForOfStatement(_)
+                | AstKind::ForStatement(_)
+                | AstKind::WhileStatement(_) => return true,
+                _ => return false,
+            }
+            node = parent;
+        }
     }
 
     fn with_last_steps(
@@ -869,6 +920,20 @@ fn without_work(code: &str) -> String {
         rest = &rest[end_of(rest, at)..];
     }
     text + rest
+}
+
+fn with_end(body: &str, leaves: bool) -> String {
+    let nothing = if leaves { "false" } else { "()" };
+    let body = body.replace(NOTHING, nothing);
+    let last = body.lines().last().unwrap_or_default();
+    match last.strip_prefix("return Ok(") {
+        Some(_) if leaves || last == "return Ok(());" => {
+            let rest = &body[..body.len() - last.len()];
+            let last = last.trim_start_matches("return ").trim_end_matches(';');
+            format!("{rest}{last}")
+        }
+        _ => format!("{body}\nOk({nothing})"),
+    }
 }
 
 fn on_error(work: &str, name: &str, catch: &str) -> String {

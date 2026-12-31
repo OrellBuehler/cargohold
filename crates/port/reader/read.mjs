@@ -247,9 +247,21 @@ const schemaOf = (value) => {
   return schema
 }
 
+const sqlOf = (chunk) =>
+  chunk?.constructor?.name === 'StringChunk'
+    ? chunk.value.join('')
+    : chunk.queryChunks.map(sqlOf).join('')
+
 const textOf = (value) => {
   if (value instanceof Date) {
     return value.toISOString()
+  }
+  if (value.constructor?.name === 'SQL') {
+    try {
+      return sqlOf(value)
+    } catch {
+      return ''
+    }
   }
   return value instanceof RegExp ? String(value) : String(value.uriTemplate ?? '')
 }

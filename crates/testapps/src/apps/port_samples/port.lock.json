@@ -86,7 +86,7 @@
     "counters": "9708d1dc",
     "country": "7a26b656",
     "everyday": "2d58ddb9",
-    "failures": "4410e79a",
+    "failures": "8a328ec7",
     "given": "30821293",
     "growing": "564fe500",
     "integers": "ef4bc745",
@@ -105,7 +105,7 @@
     "schemas": "e166715e",
     "services": "810c5f09",
     "shared": "7ac0c55b",
-    "stored": "6b5adf05",
+    "stored": "45d4fc69",
     "texts": "c258cd11",
     "values_collection": "e0ed41f1",
     "waiting": "3acc648e"
@@ -261,6 +261,8 @@
     "failures_before_change_4": "718b1c8c",
     "failures_before_change_5": "ded7760b",
     "failures_before_change_6": "6021f796",
+    "failures_before_change_7": "a92161b7",
+    "failures_before_change_8": "7ee8797d",
     "is_taken": "d4f6a949",
     "lacking": "47a55236",
     "refuse": "28b573b7"
@@ -658,7 +660,9 @@
     "stored_before_change_2": "7c6b3c26",
     "stored_before_change_3": "84d0cf20",
     "stored_before_change_4": "f39e53d8",
-    "stored_before_change_5": "1ab8b975"
+    "stored_before_change_5": "1ab8b975",
+    "stored_before_change_6": "f9813f3e",
+    "stored_before_change_7": "b44661a8"
   },
   "texts.rs": {
     "digest_of": "7bf45d4f",

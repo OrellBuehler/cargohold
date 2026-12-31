@@ -2,8 +2,8 @@ use cargohold::{
     BeforeChangeArgs, Document, Error, Result, Value,
     http::StatusCode,
     js::{
-        Assign, Class, ErrorPart, Js, Prop, WithParts, error_from, parse_json, run, settled,
-        stringify,
+        Append, Assign, Class, ErrorPart, Js, Prop, WithParts, add, error_from, parse_json, run,
+        settled, stringify,
     },
     json,
 };
@@ -187,4 +187,151 @@ pub fn failures_before_change_6(args: BeforeChangeArgs) -> Result<Option<Documen
     )
     .with_name("Failed")
     .with_parts(json!({ "code": "LAST" })))
+}
+
+pub fn failures_before_change_7(mut args: BeforeChangeArgs) -> Option<Document> {
+    let mut done: Option<Value> = Some(json!([]));
+    let mut count: Option<Value> = Some(json!(0));
+    for item in args.data.prop("items").each().iter() {
+        match run(|| -> Result<_> {
+            if !item.prop("price").is_truthy() {
+                return Ok(true);
+            }
+            if item.prop("name").is("b") {
+                {
+                    refuse(item.prop("name"))?;
+                    None::<Value>
+                };
+            }
+            done.append(item.prop("name"));
+            count = Some(add(&count, 1));
+            Ok(false)
+        }) {
+            Ok(true) => continue,
+            Ok(false) => {}
+            Err(error) => {
+                done.append(format!("{} ({})", error.name, error.message));
+            }
+        }
+        done.append("next");
+    }
+    args.data.assign(
+        "done",
+        Document::new().with("count", &count).with("done", &done),
+    );
+    Some(args.data)
+}
+
+pub fn failures_before_change_8(mut args: BeforeChangeArgs) -> Option<Document> {
+    let mut done: Option<Value> = Some(json!([]));
+    let mut at: Option<Value> = Some(json!(0));
+    loop {
+        at = Some(add(&at, 1));
+        match run(|| -> Result<_> {
+            if (at.to_number() % 2.0).is_truthy() {
+                return Ok(false);
+            }
+            if at.to_number() > 7.0 {
+                return Ok(true);
+            }
+            if at.is(4) {
+                refuse(Some(&Value::from("four")))?;
+            }
+            done.append(&at);
+            Ok(false)
+        }) {
+            Ok(true) => break,
+            Ok(false) => {}
+            Err(error) => {
+                done.append(format!("{} ({})", error.name, error.message));
+            }
+        }
+    }
+    args.data.assign(
+        "done",
+        Document::new().with("done", &done).with(
+            "firsts",
+            json!([
+                run(|| {
+                    for name in json!(["", "x", "long"]).each().iter() {
+                        match run(|| -> Result<_> {
+                            if !name.is_truthy() {
+                                return Ok(None);
+                            }
+                            if name.length().to_number() > 1.0 {
+                                return Ok(Some(name.to_json()));
+                            }
+                            if name.is("x") {
+                                refuse(Some(name))?;
+                            }
+                            Ok(None)
+                        }) {
+                            Ok(Some(value)) => return value,
+                            Ok(None) => {}
+                            Err(error_2) => {
+                                return Some(Value::from(format!(
+                                    "{} ({})",
+                                    error_2.name, error_2.message
+                                )));
+                            }
+                        }
+                    }
+                    Some(Value::from("none"))
+                }),
+                run(|| {
+                    for name in json!(["", "long", "x"]).each().iter() {
+                        match run(|| -> Result<_> {
+                            if !name.is_truthy() {
+                                return Ok(None);
+                            }
+                            if name.length().to_number() > 1.0 {
+                                return Ok(Some(name.to_json()));
+                            }
+                            if name.is("x") {
+                                refuse(Some(name))?;
+                            }
+                            Ok(None)
+                        }) {
+                            Ok(Some(value)) => return value,
+                            Ok(None) => {}
+                            Err(error_2) => {
+                                return Some(Value::from(format!(
+                                    "{} ({})",
+                                    error_2.name, error_2.message
+                                )));
+                            }
+                        }
+                    }
+                    Some(Value::from("none"))
+                }),
+                run(|| {
+                    for name in json!([""]).each().iter() {
+                        match run(|| -> Result<_> {
+                            if !name.is_truthy() {
+                                return Ok(None);
+                            }
+                            if name.length().to_number() > 1.0 {
+                                return Ok(Some(name.to_json()));
+                            }
+                            if name.is("x") {
+                                refuse(Some(name))?;
+                            }
+                            Ok(None)
+                        }) {
+                            Ok(Some(value)) => return value,
+                            Ok(None) => {}
+                            Err(error_2) => {
+                                return Some(Value::from(format!(
+                                    "{} ({})",
+                                    error_2.name, error_2.message
+                                )));
+                            }
+                        }
+                    }
+                    Some(Value::from("none"))
+                })
+            ]),
+        ),
+    );
+    Some(args.data)
 }

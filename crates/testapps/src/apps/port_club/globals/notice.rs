@@ -14,9 +14,12 @@ fn notice_read_access(args: AccessArgs) -> Access {
     {
         return Access::Allow;
     }
-    if json!(["guest", "member", "coach", "board", "admin"])
-        .index_of(args.req.user.prop("rank").defined_or("guest"))
-        >= json!(["guest", "member", "coach", "board", "admin"]).index_of("board")
+    if args.req.user.is_some()
+        && args.req.user.has("rank")
+        && args.req.user.prop("rank").is("admin")
+        || (json!(["guest", "member", "coach", "board", "admin"])
+            .index_of(args.req.user.prop("rank").defined_or("guest"))
+            >= json!(["guest", "member", "coach", "board", "admin"]).index_of("board"))
     {
         Access::Allow
     } else {
@@ -29,9 +32,12 @@ async fn notice_before_operation(args: BeforeOperationArgs) -> Result<Option<Ope
         && !args.override_access
         && args.args.arg("draft").is_truthy();
     if !wants_draft
-        || (json!(["guest", "member", "coach", "board", "admin"])
-            .index_of(args.req.user.prop("rank").defined_or("guest"))
-            >= json!(["guest", "member", "coach", "board", "admin"]).index_of("board"))
+        || (args.req.user.is_some()
+            && args.req.user.has("rank")
+            && args.req.user.prop("rank").is("admin")
+            || (json!(["guest", "member", "coach", "board", "admin"])
+                .index_of(args.req.user.prop("rank").defined_or("guest"))
+                >= json!(["guest", "member", "coach", "board", "admin"]).index_of("board")))
     {
         return Ok(None);
     }

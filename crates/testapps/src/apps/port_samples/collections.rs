@@ -320,6 +320,8 @@ fn failures() -> Collection {
         .before_change(failures::failures_before_change_4)
         .before_change(failures::failures_before_change_5)
         .before_change(failures::failures_before_change_6)
+        .before_change(failures::failures_before_change_7)
+        .before_change(failures::failures_before_change_8)
 }
 
 fn given() -> Collection {
@@ -603,6 +605,8 @@ fn stored() -> Collection {
         .before_change(stored::stored_before_change_3)
         .before_change(stored::stored_before_change_4)
         .before_change(stored::stored_before_change_5)
+        .before_change(stored::stored_before_change_6)
+        .before_change(stored::stored_before_change_7)
 }
 
 fn texts() -> Collection {

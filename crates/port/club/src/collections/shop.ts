@@ -5,6 +5,7 @@ import { sql } from '@payloadcms/db-postgres'
 import { nextNumber, lockedDatabase } from '../lib/db'
 import { byTeam, countReads, details, draftOnly, errors, extremes, refused, types } from '../endpoints/shop'
 import { freeGoods, shelfItems } from '../endpoints/shelves'
+import { lookAround, ofNoKind, validLink } from '../endpoints/kinds'
 import { counts, noteAll, notes, raw } from '../endpoints/notes'
 import { keys, move, moveAll, tryMove } from '../endpoints/stock'
 
@@ -20,7 +21,7 @@ export const Numbers: CollectionConfig = {
 export const Goods: CollectionConfig = {
   slug: 'goods',
   access: { read: () => true },
-  endpoints: [counts, freeGoods, keys, move, moveAll, noteAll, notes, raw, shelfItems, tryMove],
+  endpoints: [counts, freeGoods, keys, lookAround, move, moveAll, noteAll, notes, ofNoKind, raw, shelfItems, tryMove],
   fields: [
     {
       name: 'name',
@@ -53,6 +54,7 @@ export const Goods: CollectionConfig = {
     { name: 'link', type: 'text' },
     { name: 'plain', type: 'text', maxLength: 5, validate: text },
   ],
+  hooks: { beforeValidate: [validLink] },
 }
 
 export const Orders: CollectionConfig = {

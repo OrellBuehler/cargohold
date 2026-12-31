@@ -1,6 +1,9 @@
 use cargohold::{
     BeforeChangeArgs, Document, Value, document,
-    js::{Append, Assign, Js, Map, Prop, Take, add, entries, entries_mut, objects_mut, values_mut},
+    js::{
+        Append, Assign, Js, Map, Prop, Take, add, entries, entries_mut, join_lists, objects_mut,
+        values_mut,
+    },
     json,
 };
 
@@ -157,5 +160,65 @@ pub fn stored_before_change_5(mut args: BeforeChangeArgs) -> Option<Document> {
         row_2.rearrange(|list| list.reversed());
     }
     args.data.assign("sorted", &rows);
+    Some(args.data)
+}
+
+pub fn stored_before_change_6(mut args: BeforeChangeArgs) -> Option<Document> {
+    let mut report = document! { "missing": [], "names": [] };
+    for item in args.data.prop("items").each().iter() {
+        if item.prop("price").is_undefined() {
+            report.append_at(&["missing"], item.prop("name"));
+        } else {
+            report.append_at(&["names"], item.prop("name"));
+        }
+        if item.prop("price").to_number() > 2.0 {
+            report.assign("most", item.prop("name"));
+        }
+    }
+    report.append_at(&["missing"], "end");
+    args.data.assign("report", &report);
+    args.data.assign(
+        "all",
+        join_lists([
+            report.prop("missing").cloned(),
+            report.prop("names").cloned(),
+        ]),
+    );
+    Some(args.data)
+}
+
+pub fn stored_before_change_7(mut args: BeforeChangeArgs) -> Option<Document> {
+    let mut own = document! { "more": { "names": [] }, "count": 0 };
+    let seen = Document::new();
+    let mut options = Document::new().with("least", 1).with("seen", &seen);
+    let mut changed: Option<Value> = Some(Value::from(false));
+    for item in args.data.prop("items").each().iter() {
+        if options
+            .prop("seen")
+            .prop(&item.prop("name").to_text())
+            .defined_or(0)
+            .is_at_least(options.prop("least"))
+        {
+            continue;
+        }
+        let value = add(
+            options
+                .prop("seen")
+                .prop(&item.prop("name").to_text())
+                .defined_or(0),
+            1,
+        );
+        options.assign_at(&["seen", &item.prop("name").to_text()], value);
+        changed = Some(Value::from(true));
+        own.append_at(&["more", "names"], item.prop("name"));
+        let value = add(own.prop("count"), 1);
+        own.assign("count", value);
+    }
+    if changed.is_truthy() {
+        args.data.assign(
+            "seen",
+            json!([own.to_json(), options.prop("seen").cloned()]),
+        );
+    }
     Some(args.data)
 }

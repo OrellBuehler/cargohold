@@ -117,9 +117,11 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `const textOf = (node) => node.children.map(textOf).join('')` | `fn text_of(node: Option<&Value>) -> Option<Value>` |
 | `const nameOf = async (id, day: Date, req): Promise<string> => { … }`, `await nameOf(data.page, new Date(), req)` | `async fn name_of(id: Option<&Value>, day: f64, req: &Req) -> Result<String>`, `name_of(args.data.prop("page"), now_ms(), &args.req).await?` |
 | `rows: while (…) { continue rows }`, `for (let at = 0; at < 10; at += 2)` | `'rows: while … { continue 'rows; }`, `for at in (0..10).step_by(2)` |
+| `for (…) { try { if (!item.term) continue; … } catch (error) { … } }` | the steps of `try` answer with `Ok(true)` for `continue`, and the loop goes on |
 | `try { … } finally { await unlock() }` | the last steps run after an error or a `return` too, then it goes on |
 | `const byRank = groupBy(users, (user) => user.rank)`, with a `groupBy` of the app | `list::group_by(users, \|user\| user.prop("rank").cloned())` |
 | `await retry(() => check(order), 3)`, with a `retry` of the app | `retry(\|\| Box::pin(async move { … }), Some(&Value::from(3))).await?` |
+| `const { errors } = result`, then `errors.push(problem)` | `result.append_at(&["errors"], problem)`, because both are the same list |
 | `COLUMNS.map(({ key, format }) => (format ? format(row[key]) : row[key]))` | `json!([row.prop("name").cloned(), …])`, one entry for each column of the list |
 | `class RateLimiter { … }`, `limiter.allow(ip)`, `import * as mails from './mails'` | the functions of its methods and of the module |
 | `await payload.jobs.queue({ task: 'remind', input })`, `await payload.jobs.run({ queue: 'daily' })` | `cms.queue(QueueJob::new()…).await?`, `cms.run(RunJobs::new()…).await?` |
@@ -263,7 +265,7 @@ let source = db
     .await?;
 ```
 
-A query in the session of a request belongs to its transaction. The rows have the types that the original gets, such as a text for a `numeric` and for a count. An error has the same message, and its `cause` the database's `code`, `constraint`, `detail` and `table`. A piece of SQL at the top of a file, also one that a helper makes, such as `const isFixed = isOneOf(['a', 'b'])`, becomes a function that gives it. Queries that Drizzle builds from tables, such as `db.select().from(posts)`, stay by hand.
+A query in the session of a request belongs to its transaction. The rows have the types that the original gets, such as a text for a `numeric` and for a count. An error has the same message, and its `cause` the database's `code`, `constraint`, `detail` and `table`. A piece of SQL at the top of a file, also one that a helper makes, such as `const isFixed = isOneOf(['a', 'b'])`, becomes a function that gives it. If the helper can throw or uses what the tool cannot convert, the function gives the finished text, `sql("'shirt', 'ball'", [])`. Queries that Drizzle builds from tables, such as `db.select().from(posts)`, stay by hand.
 
 ### Transactions
 

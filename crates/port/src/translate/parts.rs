@@ -1,20 +1,20 @@
 use oxc::{
     ast::{
         AstKind,
-        ast::{BindingPattern, Expression, FormalParameter, TSType, TSTypeName},
+        ast::{BindingPattern, Expression, FormalParameter, ObjectPattern, TSType, TSTypeName},
     },
     semantic::{NodeId, SymbolId},
     span::{GetSpan, Span},
 };
 
 use super::{
-    Kind, Local, Part, Result, Stop, Term, Translator,
+    Kind, Local, Part, Result, Source, Stop, Term, Translator,
     calls::single,
     functions::function_of,
     local_api,
     lost::happens_once,
     options::{Given, Options},
-    part, stop,
+    part, source_of, stop,
     values::Property,
 };
 use crate::{
@@ -325,6 +325,34 @@ impl<'a> Project<'a> {
         }
     }
 
+    fn function_named(
+        &self,
+        file: FileId,
+        callee: &Expression<'a>,
+    ) -> Option<(FileId, Source<'a>)> {
+        match callee.get_inner_expression() {
+            Expression::Identifier(name) => {
+                let scoping = self.files[file].semantic.scoping();
+                let symbol = scoping.get_reference(name.reference_id()).symbol_id()?;
+                let Resolved::Local(file, symbol) = self.resolve(file, symbol) else {
+                    return None;
+                };
+                Some((file, function_of(self, file, symbol)?))
+            }
+            Expression::CallExpression(maker) => {
+                let (file, maker) = self.function_named(file, &maker.callee)?;
+                let node = match single(maker.body)?.get_inner_expression() {
+                    Expression::ArrowFunctionExpression(own) => own.node_id(),
+                    Expression::FunctionExpression(own) => own.node_id(),
+                    _ => return None,
+                };
+                let made = source_of(self.files[file].semantic.nodes().kind(node))?;
+                Some((file, made))
+            }
+            _ => None,
+        }
+    }
+
     fn find_parts(
         &self,
         file: FileId,
@@ -382,11 +410,7 @@ impl<'a> Project<'a> {
                     if pattern.rest.is_some() {
                         return None;
                     }
-                    for property in &pattern.properties {
-                        let key = json::key(&property.key)?;
-                        found.is_needed |= NEEDED.contains(&&*key);
-                        found.add(key);
-                    }
+                    found.add_all(pattern)?;
                 }
                 AstKind::CallExpression(call) => {
                     let mut given = call.arguments.iter();
@@ -398,16 +422,16 @@ impl<'a> Project<'a> {
                         found.is_needed = true;
                         continue;
                     }
-                    let Expression::Identifier(callee) = call.callee.get_inner_expression() else {
-                        return None;
+                    let (file, source) = self.function_named(file, &call.callee)?;
+                    let given = source.parameters.items.get(at)?;
+                    let BindingPattern::ObjectPattern(pattern) = &given.pattern else {
+                        self.find_parts(file, given, found)?;
+                        continue;
                     };
-                    let scoping = semantic.scoping();
-                    let symbol = scoping.get_reference(callee.reference_id()).symbol_id()?;
-                    let Resolved::Local(file, symbol) = self.resolve(file, symbol) else {
+                    if pattern.rest.is_some() || given.initializer.is_some() {
                         return None;
-                    };
-                    let source = function_of(self, file, symbol)?;
-                    self.find_parts(file, source.parameters.items.get(at)?, found)?;
+                    }
+                    found.add_all(pattern)?;
                 }
                 _ => return None,
             }
@@ -417,6 +441,15 @@ impl<'a> Project<'a> {
 }
 
 impl Found {
+    fn add_all(&mut self, pattern: &ObjectPattern<'_>) -> Option<()> {
+        for property in &pattern.properties {
+            let key = json::key(&property.key)?;
+            self.is_needed |= NEEDED.contains(&&*key);
+            self.add(key);
+        }
+        Some(())
+    }
+
     fn add(&mut self, key: String) {
         if !self.keys.contains(&key) {
             self.keys.push(key);
@@ -491,6 +524,28 @@ impl<'a> Translator<'_, 'a> {
             parts.push((key, part));
         }
         Ok(Some(parts))
+    }
+
+    pub fn bind_known_parts(
+        &mut self,
+        inner: &mut Self,
+        pattern: &ObjectPattern<'a>,
+        argument: &Expression<'a>,
+    ) -> Result<bool> {
+        let object = match self.local_of(argument) {
+            Some(Local::Term(own)) if own.kind == Kind::Parts && pattern.rest.is_none() => {
+                own.clone()
+            }
+            _ => return Ok(false),
+        };
+        for property in &pattern.properties {
+            let Some(key) = json::key(&property.key) else {
+                return Ok(false);
+            };
+            let term = self.member(&object, &key).map_err(Stop::outside);
+            inner.bind(&property.value, term);
+        }
+        Ok(true)
     }
 
     fn given_part(
@@ -579,7 +634,12 @@ impl<'a> Translator<'_, 'a> {
     pub fn part_of(&mut self, object: &Term, key: &str) -> Result<Term> {
         let symbol = self.parts.get(&format!("{}.{key}", object.code)).copied();
         let term = symbol.and_then(|symbol| self.local_value(symbol, key));
-        term.unwrap_or_else(|| Ok(Term::undefined()))
+        let is_own = |own: &Local| matches!(own, Local::Term(own) if own.code == object.code);
+        match term {
+            Some(term) => term,
+            None if self.locals.values().any(is_own) => Ok(Term::undefined()),
+            None => stop("uses an object of the function around it"),
+        }
     }
 
     pub fn is_own_part(&self, callee: &Expression<'a>) -> bool {

@@ -11,6 +11,10 @@ export const atLeast =
   ({ req: { user } }) =>
     rankOf(user) >= ranks.indexOf(rank)
 
+const isAdmin: Access = ({ req: { user } }) => Boolean(user && 'rank' in user && user.rank === 'admin')
+
+export const editors: Access = (args) => isAdmin(args) || atLeast('board')(args)
+
 export const fieldAtLeast =
   (rank: Rank): FieldAccess =>
   ({ doc, req: { user } }) =>

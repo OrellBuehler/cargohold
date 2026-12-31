@@ -7,7 +7,7 @@ use oxc::{
 };
 
 use super::{
-    HELPER, Kind, Local, Part, Result, Term, Translator, big_ints,
+    HELPER, Kind, Local, Part, Result, Stop, Term, Translator, big_ints,
     callbacks::only_expressions,
     calls::single,
     functions::{Function, function_of},
@@ -16,7 +16,10 @@ use super::{
     transactions::{is_transaction, lent},
     values::{Property, bare},
 };
+use serde_json::Value;
+
 use crate::{
+    graph::{Item, Node, NodeKind},
     project::{FileId, Resolved},
     rust::quote,
 };
@@ -309,6 +312,7 @@ impl<'a> Translator<'_, 'a> {
         file: FileId,
         name: &str,
         init: &'a Expression<'a>,
+        value: Option<&Value>,
     ) -> Result<Option<Term>> {
         if !self.is_sql_part_in(file, init) && !self.is_sql_made_in(file, init) {
             return Ok(None);
@@ -316,10 +320,17 @@ impl<'a> Translator<'_, 'a> {
         let key = (file, init.span().start);
         let own = format!("{HELPER}{}_{}", key.0, key.1);
         if !self.functions.contains_key(&key) {
-            let term = self.outside_value(file, init)?;
-            if term.kind != Kind::Sql {
-                return Ok(None);
-            }
+            let can_throw = |term: &Term| term.code.contains(")?");
+            let term = match (self.outside_value(file, init), self.finished_sql(value)) {
+                (Ok(term), _) if term.kind == Kind::Sql && !can_throw(&term) => term,
+                (Err(Stop::Reason(_)) | Ok(_), Some(text)) => {
+                    Term::new(format!("sql({}, [])", quote(&text)), Kind::Sql)
+                }
+                (Ok(term), None) if term.kind == Kind::Sql => {
+                    return stop("makes SQL at the start with a function that can throw");
+                }
+                (made, _) => return made.map(|_| None),
+            };
             let helpers = self.helpers(&term.code);
             if states::has_state(&term.code) || !self.states_of(&term.code, &helpers).is_empty() {
                 return stop("uses a value which changes");
@@ -330,6 +341,22 @@ impl<'a> Translator<'_, 'a> {
             );
         }
         Ok(Some(Term::new(format!("{own}()"), Kind::Sql)))
+    }
+
+    fn finished_sql(&self, value: Option<&Value>) -> Option<String> {
+        match self.graph.item(value?) {
+            Item::Node(
+                _,
+                Node {
+                    kind: NodeKind::Other { name, text, .. },
+                    ..
+                },
+            ) if name == "SQL" && !text.is_empty() => {
+                let is_open = !self.graph.holds_environment(&Value::from(text.as_str()));
+                is_open.then(|| text.clone())
+            }
+            _ => None,
+        }
     }
 
     pub fn declare_sql_parts(

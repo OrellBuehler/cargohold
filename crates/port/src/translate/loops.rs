@@ -36,6 +36,7 @@ const COUNTS_LEFT: &str = "counts the items of a filtered list while it changes 
 const GROWN: &str = "changes a list while it loops over it";
 const UNUSUAL_COUNT: &str = "counts in an unusual way";
 
+pub const NOTHING: &str = "\u{5}nothing";
 pub const CONTINUE_EACH: &str = "continue '\0;";
 const CHANGES: &[&str] = &[
     "append",
@@ -194,6 +195,16 @@ impl<'a> Translator<'_, 'a> {
             (None, "break") => self.jumps.can_break,
             (None, _) => self.jumps.can_continue,
         };
+        if !is_possible && let Some(tries) = &mut self.jumps.tries {
+            if tries.is_last && kind == "continue" {
+                return Ok(format!("return Ok({NOTHING});"));
+            }
+            let is_first = tries.left.as_ref().is_none_or(|own| own == kind);
+            if is_first && !(tries.in_switch && kind == "break") {
+                tries.left = Some(kind.into());
+                return Ok("return Ok(true);".into());
+            }
+        }
         match is_possible {
             true => Ok(format!("{kind};")),
             false => stop("leaves a loop from an unusual place"),
@@ -1296,7 +1307,11 @@ impl<'a> Translator<'_, 'a> {
             });
             tests.clear();
         }
+        let left = self.jumps.tries.take().and_then(|own| own.left);
         self.jumps = jumps;
+        if let Some(tries) = &mut self.jumps.tries {
+            tries.left = left;
+        }
         Ok((code, own_tail.is_some() || (has_default && all_end)))
     }
 }

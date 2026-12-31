@@ -409,6 +409,14 @@ struct Jumps {
     skips: Option<String>,
     collects: Option<String>,
     labels: Vec<(String, String)>,
+    tries: Option<InTry>,
+}
+
+#[derive(Clone, Default)]
+struct InTry {
+    in_switch: bool,
+    is_last: bool,
+    left: Option<String>,
 }
 
 impl Jumps {
@@ -417,13 +425,19 @@ impl Jumps {
             can_break: true,
             can_continue: true,
             skips: None,
+            tries: None,
             ..self.clone()
         }
     }
 
     fn in_switch(&self) -> Self {
+        let tries = self.tries.clone().map(|own| InTry {
+            in_switch: true,
+            ..own
+        });
         Self {
             can_break: false,
+            tries,
             ..self.clone()
         }
     }
@@ -1813,7 +1827,7 @@ impl<'t, 'a> Translator<'t, 'a> {
                 {
                     return self.outside_value(file, initializer);
                 }
-                if let Some(term) = self.sql_constant(file, name, initializer)? {
+                if let Some(term) = self.sql_constant(file, name, initializer, value)? {
                     return Ok(term);
                 }
                 match self.environment_value(file, initializer) {
@@ -1965,7 +1979,7 @@ impl<'t, 'a> Translator<'t, 'a> {
         match value {
             Some(value) if self.project.uses_sql => {
                 let name = format!("{}_{}", name.name, member.property.name);
-                match self.sql_constant(file, &name, value)? {
+                match self.sql_constant(file, &name, value, None)? {
                     Some(term) => Ok(Some(term)),
                     None => self.environment_value(file, value),
                 }
