@@ -674,6 +674,16 @@ impl<'a> Project<'a> {
         found
     }
 
+    pub fn comes_back(&self, file: FileId, span: Span) -> bool {
+        let mut is_start = true;
+        self.reaches(file, span, &mut HashSet::new(), &mut |id, own| {
+            !std::mem::take(&mut is_start)
+                && id == file
+                && own.start <= span.start
+                && span.end <= own.end
+        })
+    }
+
     fn reaches(
         &self,
         id: FileId,

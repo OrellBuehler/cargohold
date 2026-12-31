@@ -34,7 +34,7 @@ pub fn chunk(items: Option<&Value>, size: Option<&Value>) -> Option<Value> {
 }
 
 pub async fn retry<'f>(
-    work: impl Fn() -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync,
+    work: impl Fn() -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync + 'f,
     attempts: Option<&Value>,
     delay: Option<&Value>,
 ) -> Result<Option<Value>> {

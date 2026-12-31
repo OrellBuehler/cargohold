@@ -195,7 +195,7 @@ pub fn chosen(req: &Req) -> Result<Response> {
 
 pub async fn with_user<'f>(
     req: &Req,
-    work: impl Fn(Option<Value>) -> BoxFuture<'f, Result<Response>> + Send + Sync,
+    work: impl Fn(Option<Value>) -> BoxFuture<'f, Result<Response>> + Send + Sync + 'f,
 ) -> Result<Response> {
     let guard = require_user(req)?;
     if !guard.value.prop("ok").is_truthy() {

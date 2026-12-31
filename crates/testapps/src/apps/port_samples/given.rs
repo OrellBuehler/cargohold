@@ -19,7 +19,7 @@ fn group_by(items: Option<&Value>, key: impl Fn(Option<&Value>) -> Option<Value>
 }
 
 async fn retry<'f>(
-    work: impl Fn(Option<Value>) -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync,
+    work: impl Fn(Option<Value>) -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync + 'f,
     attempts: Option<&Value>,
 ) -> Result<Option<Value>> {
     let attempts = attempts.given_or(3);

@@ -1160,7 +1160,7 @@ fn a_caught_error_is_kept_in_a_variable() {
             }"
         ),
         "async fn retry<'f>(work: impl Fn() -> BoxFuture<'f, Result<Option<Value>>> \
-         + Send + Sync) -> Result<Option<Value>> {\n\
+         + Send + Sync + 'f) -> Result<Option<Value>> {\n\
          let mut last_error: Option<Error> = None;\n\
          for _ in 0..3 {\n\
          match run_async(async {\nwork().await\n}).await {\n\
@@ -3027,7 +3027,7 @@ fn a_helper_opens_a_transaction_around_a_given_function() {
             }"
         ),
         "async fn locked<'f>(cms: &Cms, ids: Option<&Value>, work: impl Fn(Req) -> \
-         BoxFuture<'f, Result<Option<Value>>> + Send + Sync, req: &Req) -> \
+         BoxFuture<'f, Result<Option<Value>>> + Send + Sync + 'f, req: &Req) -> \
          Result<Option<Value>> {\n\
          let id = match req.transaction.clone() {\n\
          Some(own) => Some(own),\n\
@@ -3698,7 +3698,7 @@ fn given_functions_change_what_is_around_them() {
             }"
         ),
         "async fn in_order<'f>(items: Option<&Value>, work: impl Fn(Option<Value>) -> \
-         BoxFuture<'f, Result<Option<Value>>> + Send + Sync) -> Result<()> {\n\
+         BoxFuture<'f, Result<Option<Value>>> + Send + Sync + 'f) -> Result<()> {\n\
          for item in items.each().iter() {\n\
          work(item.to_json()).await?;\n\
          }\n\
@@ -3739,7 +3739,7 @@ fn given_functions_change_what_is_around_them() {
             }"
         ),
         "async fn later<'f>(req: &Req, work: impl Fn() -> BoxFuture<'f, Result<Option<Value>>> \
-         + Send + Sync) -> Result<Option<Value>> {\n\
+         + Send + Sync + 'f) -> Result<Option<Value>> {\n\
          req.cms.count(Count::new(\"posts\").req(req)).await?;\n\
          work().await\n\
          }\n\
@@ -3806,7 +3806,7 @@ fn given_functions_change_what_is_around_them() {
             }"
         ),
         "async fn later<'f>(work: impl Fn() -> BoxFuture<'f, Result<Option<Value>>> + Send + \
-         Sync) -> Result<()> {\n\
+         Sync + 'f) -> Result<()> {\n\
          work().await?;\n\
          Ok(())\n\
          }\n\
@@ -4298,7 +4298,7 @@ fn a_function_that_is_translated_again_borrows_a_lock_once() {
             }"
         ),
         "async fn each<'f>(work: impl Fn(Option<Value>) -> BoxFuture<'f, \
-         Result<Option<Value>>> + Send + Sync) -> Result<()> {\n\
+         Result<Option<Value>>> + Send + Sync + 'f) -> Result<()> {\n\
          for at in json!([1, 2]).each().iter() {\n\
          work(at.to_json()).await?;\n\
          }\n\

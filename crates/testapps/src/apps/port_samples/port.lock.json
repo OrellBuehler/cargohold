@@ -44,8 +44,8 @@
     "callers_before_change_8": "5171bb98",
     "callers_before_change_9": "9dc4d3a8",
     "count_into": "af5d6678",
-    "in_batches": "2c89ac80",
-    "later": "7e2036e7",
+    "in_batches": "1a10fa5c",
+    "later": "2552642d",
     "names_in": "01e78975",
     "picked": "5e583082",
     "price_of": "91cfc169",
@@ -99,7 +99,7 @@
     "moves": "75268679",
     "order": "faa72217",
     "packages": "87370849",
-    "recursion": "30f74bfe",
+    "recursion": "5e5b600d",
     "schemas": "e166715e",
     "services": "810c5f09",
     "shared": "7ac0c55b",
@@ -279,7 +279,7 @@
     "given_before_change_8": "f4048b98",
     "given_before_change_9": "b012e273",
     "group_by": "032be530",
-    "retry": "9143c2a2",
+    "retry": "dc82b771",
     "size_of": "96dcfa64",
     "twice": "79147a20"
   },
@@ -383,9 +383,9 @@
     "problems_of": "99a9b900"
   },
   "makers.rs": {
-    "attempts": "5486f4ff",
+    "attempts": "0e63770c",
     "checked": "e88168a5",
-    "each_of": "0a439726",
+    "each_of": "abe004c1",
     "makers_before_change": "386c8030",
     "makers_before_change_2": "484a969e",
     "makers_before_change_3": "9d90242c",
@@ -414,7 +414,7 @@
     "moments_before_change_7": "64040463"
   },
   "moves.rs": {
-    "each": "2e5901a3",
+    "each": "b9a5bb7a",
     "embedded": "8935e819",
     "link": "5a39e000",
     "moves_before_change": "ebd818ab",
@@ -451,6 +451,7 @@
     "config": "286bff40"
   },
   "recursion.rs": {
+    "change_all": "ff037aed",
     "check_node": "1e58f455",
     "check_nodes": "bd739ae5",
     "extract_text": "469ef37a",
@@ -465,6 +466,9 @@
     "recursion_before_change_10": "5aef23e3",
     "recursion_before_change_11": "e9e82b86",
     "recursion_before_change_12": "c5e9d88d",
+    "recursion_before_change_13": "74f8dd0c",
+    "recursion_before_change_14": "9c87a4bd",
+    "recursion_before_change_15": "27d73417",
     "recursion_before_change_2": "6c5ac15f",
     "recursion_before_change_3": "029820e1",
     "recursion_before_change_4": "efadff7e",
@@ -473,6 +477,13 @@
     "recursion_before_change_7": "1daaaf7b",
     "recursion_before_change_8": "b3e58718",
     "recursion_before_change_9": "488b4d47",
+    "visit_all": "74e3ef9f",
+    "visit_each": "3285e999",
+    "visit_even": "b5e6f83a",
+    "visit_late": "42851201",
+    "visit_named": "1e81bec4",
+    "visit_odd": "cd894647",
+    "visit_twice": "0a2ec3cc",
     "weigh": "5ca3052a",
     "weigh_all": "a258921b"
   },

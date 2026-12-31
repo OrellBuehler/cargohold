@@ -74,6 +74,47 @@ const weighAll = async (nodes, allowed) => {
   return sum
 }
 
+const visitAll = (node, visit) => {
+  visit(node)
+  for (const child of node.children ?? []) visitAll(child, visit)
+}
+
+const visitEach = async (node, visit) => {
+  await visit(node)
+  for (const child of node.children ?? []) await visitEach(child, visit)
+}
+
+const visitLate = async (node, visit) => {
+  await pause()
+  visit(node)
+  for (const child of node.children ?? []) await visitLate(child, visit)
+}
+
+const visitTwice = async (node, visit) => {
+  await visitEach(node, visit)
+  await visit({ type: 'end' })
+}
+
+const visitNamed = (node, path, visit) => {
+  if (!node.children) return visit(`${path}/${node.text}`)
+  for (const child of node.children) visitNamed(child, node.type, (own) => visit(`${path}/${own}`))
+}
+
+const visitEven = (node, visit) => {
+  visit(node)
+  for (const child of node.children ?? []) visitOdd(child, visit)
+}
+
+const visitOdd = (node, visit) => {
+  visit({ type: `odd ${node.type}` })
+  for (const child of node.children ?? []) visitEven(child, visit)
+}
+
+const changeAll = (node, change) => ({
+  ...change(node),
+  children: (node.children ?? []).map((child) => changeAll(child, change)),
+})
+
 export const recursion: CollectionBeforeChangeHook[] = [
   ({ data }) => {
     const depth = (n) => (n <= 0 ? 0 : 1 + depth(n - 1))
@@ -169,5 +210,34 @@ export const recursion: CollectionBeforeChangeHook[] = [
       data.others = error.message
     }
     return data
+  },
+  ({ data }) => {
+    const types = []
+    const names = []
+    const paths = []
+    visitAll(data.content.root, (node) => types.push(node.type))
+    visitEven(data.content.root, (node) => names.push(node.type))
+    visitNamed(data.content.root, '', (path) => paths.push(path))
+    return { types, names, paths }
+  },
+  async ({ data }) => {
+    const types = []
+    let count = 0
+    await visitTwice(data.content.root, async (node) => {
+      await pause()
+      types.push(node.type)
+    })
+    await visitLate(data.content.root, () => {
+      count += 1
+    })
+    return { types, count }
+  },
+  ({ data }) => {
+    const local = (nodes, test) => nodes.some((node) => test(node) || local(node.children ?? [], test))
+    return {
+      tree: changeAll(data.content.root, (node) => ({ kind: node.type, size: node.text?.length })),
+      hasList: local(data.content.root.children, (node) => node.type === 'list'),
+      hasNone: local(data.content.root.children, (node) => node.type === 'none'),
+    }
   },
 ]

@@ -608,6 +608,12 @@ impl<'a> Translator<'_, 'a> {
         given: &[Term],
     ) -> Result<Term> {
         self.same_request(given)?;
+        let has_work = given
+            .iter()
+            .any(|own| matches!(own.kind, Kind::Function(_)));
+        let is_lent = has_work && self.project.comes_back(file, source.span);
+        let given: Vec<_> = given.iter().map(|own| lent_work(own, is_lent)).collect();
+        let given = given.as_slice();
         let start = source.span.start;
         let mut versions = (start..start + VERSIONS).map(|at| (file, at));
         let key = versions.find(|key| match self.functions.get(key) {
@@ -818,6 +824,9 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn given_as(&self, term: &Term) -> Given {
+        if let Kind::Function(work) = term.kind {
+            return Given::Function(work);
+        }
         if let Some(given) = self.given.get(&term.code) {
             return *given;
         }
@@ -835,7 +844,6 @@ impl<'a> Translator<'_, 'a> {
             Kind::Link => Given::Link,
             Kind::Sql => Given::Sql,
             Kind::Document if term.is_place => Given::Document,
-            Kind::Function(work) => Given::Function(work),
             Kind::Optional if ends("req.user") => Given::User,
             Kind::Optional if ends(".original_doc") || ends(".previous_doc") => {
                 Given::FormerDocument
@@ -877,7 +885,7 @@ impl<'a> Translator<'_, 'a> {
     fn lent_out(&self, term: &Term) -> String {
         let code = bare(&term.code);
         match self.given_as(term) {
-            Given::Function(_) if term.is_place => format!("&{code}"),
+            Given::Function(work) if term.is_place && !work.is_lent => format!("&{code}"),
             Given::Function(_) => term.code.clone(),
             Given::Transaction => optional(term).unwrap_or_default(),
             _ if self.is_given(code) => code.into(),
@@ -1542,10 +1550,14 @@ impl<'a> Translator<'_, 'a> {
             false => output.into(),
         };
         let types = types.join(", ");
-        let lives = if types.contains("'f") { "<'f>" } else { "" };
+        let lives = match (is_boxed || types.contains("'f"), types.contains("'w")) {
+            (_, true) => "<'f, 'w: 'f>",
+            (true, false) => "<'f>",
+            (false, false) => "",
+        };
         let (signature, body) = match (is_boxed, output.as_str()) {
             (true, _) => (
-                format!("<'f>({types}) -> BoxFuture<'f, {output}>"),
+                format!("{lives}({types}) -> BoxFuture<'f, {output}>"),
                 format!("Box::pin(async move {{\n{code}\n}})"),
             ),
             (false, "()") => (format!("{lives}({types})"), code),
@@ -1629,6 +1641,21 @@ impl<'a> Translator<'_, 'a> {
             | Statement::VariableDeclaration(_) => true,
             other => !returns_value(std::slice::from_ref(other)),
         })
+    }
+}
+
+fn lent_work(given: &Term, is_lent: bool) -> Term {
+    match given.kind {
+        Kind::Function(work) if work.is_lent != is_lent => Term {
+            code: match is_lent {
+                true => format!("&{}", given.code),
+                false => given.code.clone(),
+            },
+            kind: Kind::Function(work.lent(is_lent)),
+            is_place: false,
+            ..given.clone()
+        },
+        _ => given.clone(),
     }
 }
 
