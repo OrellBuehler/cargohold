@@ -350,6 +350,13 @@ await step('goods on shelves', {
   method: 'POST',
   path: '/goods/on-shelves',
 })
+await step('totals', { path: '/totals' })
+await step('some totals', { path: "/totals?name=O'Neil&least=3" })
+await step('settings', { path: '/settings' })
+for (const as of [undefined, 'guest', 'coach', 'admin']) {
+  await step(`titles for ${as}`, { as, path: '/titles?without=x' })
+  await step(`rights of ${as}`, { as, path: '/rights' })
+}
 await step('goods of no kind', { path: '/goods/of-no-kind' })
 for (const least of [3, 100, 100]) {
   await step(`look around for ${least}`, { as: 'admin', method: 'POST', path: `/goods/look-around?least=${least}` })

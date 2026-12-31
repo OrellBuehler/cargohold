@@ -56,7 +56,10 @@ pub use assign::{Append, Assign, AssignShared, Take};
 pub use big_int::*;
 pub use bytes::Bytes;
 pub use collator::Collator;
-pub use config::{collections_by_slug, listed_collections, listed_globals, part_of};
+pub use config::{
+    collections_by_slug, listed_blocks, listed_collections, listed_globals, listed_localization,
+    part_of,
+};
 pub use crypto::{
     Content, Hash, hmac_sha1, hmac_sha256, hmac_sha256_hex, hmac_sha512, is_same_secret, md5,
     random_bytes, random_hex, sha1, sha256, sha256_hex, sha512,
@@ -75,13 +78,13 @@ pub use header::{
     set_response_header,
 };
 pub use intl::{
-    DateFormat, NumberFormat, has_known_dates, is_known_currency, is_known_locale,
+    DateFormat, KeptFormat, NumberFormat, has_known_dates, is_known_currency, is_known_locale,
     is_known_time_zone,
 };
 pub use listed::{Entities, Listed, access_value, list_of, locales_of};
 pub use login::{
-    create_auth_token, expired_payload_cookie, extract_jwt, fields_to_sign, jwt_sign,
-    payload_cookie, payload_secret,
+    access_results, create_auth_token, expired_payload_cookie, extract_jwt, fields_to_sign,
+    jwt_sign, payload_cookie, payload_secret,
 };
 pub use next::{revalidate_path, revalidate_path_as, revalidate_tag, revalidate_tag_as};
 pub use number::{

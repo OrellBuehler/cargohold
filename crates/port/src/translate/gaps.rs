@@ -14,8 +14,8 @@ use oxc::{
 use super::{
     Body, Part, Result, Source, Term, Translator,
     callbacks::present,
-    calls::single,
-    copies::{Copies, Search, VISITING, argument},
+    calls::{is_optional, single},
+    copies::{Copies, Search, VISITING, argument, is_function},
     counts::Count,
     identity::SEARCHING,
     part,
@@ -24,6 +24,7 @@ use super::{
 };
 use crate::{json, project::Resolved};
 
+const MAX_STEPS: usize = 5;
 const GAP: &str = "tells `undefined` from `null` in a list";
 const MISSING_GLOBALS: &[&str] = &["structuredClone"];
 const NEVER_MISSING: &[&str] = &[
@@ -117,10 +118,14 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
         if !self.search.can_go_on() {
             return true;
         }
+        if self.is_proven(value) {
+            return false;
+        }
         match part(value) {
             Some(Part::Call(call)) => return self.can_give_nothing(call),
             Some(Part::Static(member)) => {
-                return member.property.name != "length" && !self.is_global(&member.object);
+                return is_optional(value)
+                    || member.property.name != "length" && !self.is_global(&member.object);
             }
             Some(Part::Computed(_)) => return true,
             None => {}
@@ -158,6 +163,7 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
             return other.can_return_nothing(&source);
         }
         match part(&call.callee) {
+            Some(Part::Static(_)) if is_optional(&call.callee) => true,
             Some(Part::Static(callee)) => {
                 let name = callee.property.name.as_str();
                 let is_known = name.starts_with("to")
@@ -176,7 +182,129 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
         }
     }
 
+    fn text_of(&self, value: &Expression<'a>) -> &'a str {
+        let source = self.project.files[self.file].source;
+        value.get_inner_expression().span().source_text(source)
+    }
+
+    fn is_proven(&self, value: &Expression<'a>) -> bool {
+        let value = value.get_inner_expression();
+        if !matches!(
+            value,
+            Expression::Identifier(_) | Expression::StaticMemberExpression(_)
+        ) {
+            return false;
+        }
+        let nodes = self.semantic().nodes();
+        let own = value.span();
+        let around = nodes.ancestor_kinds(value.node_id());
+        let mut around = around.take_while(|kind| !is_function(*kind));
+        around.any(|kind| {
+            let test = match kind {
+                AstKind::ConditionalExpression(choice)
+                    if choice.consequent.span().contains_inclusive(own) =>
+                {
+                    &choice.test
+                }
+                AstKind::IfStatement(choice)
+                    if choice.consequent.span().contains_inclusive(own) =>
+                {
+                    &choice.test
+                }
+                AstKind::LogicalExpression(both)
+                    if both.operator == LogicalOperator::And
+                        && both.right.span().contains_inclusive(own) =>
+                {
+                    &both.left
+                }
+                _ => return false,
+            };
+            let is_changed = self.symbol(value).is_some_and(|symbol| {
+                let mut writes = self.semantic().symbol_references(symbol);
+                writes.any(|own| own.is_write())
+            });
+            !is_changed && self.proves(test, self.text_of(value))
+        })
+    }
+
+    fn proves(&self, test: &Expression<'a>, name: &str) -> bool {
+        match test.get_inner_expression() {
+            Expression::LogicalExpression(both) => {
+                both.operator == LogicalOperator::And
+                    && (self.proves(&both.left, name) || self.proves(&both.right, name))
+            }
+            Expression::BinaryExpression(own) => match own.left.get_inner_expression() {
+                Expression::UnaryExpression(kind) => {
+                    own.operator == BinaryOperator::StrictEquality
+                        && kind.operator == UnaryOperator::Typeof
+                        && self.text_of(&kind.argument) == name
+                        && matches!(own.right.get_inner_expression(), Expression::StringLiteral(own)
+                            if own.value != "undefined")
+                }
+                left => {
+                    self.text_of(left) == name
+                        && match own.operator {
+                            BinaryOperator::Inequality => {
+                                is_undefined(self, &own.right)
+                                    || matches!(own.right, Expression::NullLiteral(_))
+                            }
+                            BinaryOperator::StrictInequality => is_undefined(self, &own.right),
+                            _ => false,
+                        }
+                }
+            },
+            test => self.text_of(test) == name,
+        }
+    }
+
+    fn is_never_undefined(&self, own: &str, steps: usize) -> bool {
+        const KINDS: &[&str] = &[
+            "bigint", "boolean", "false", "null", "number", "string", "true",
+        ];
+        let own = own.trim();
+        let own = own
+            .strip_prefix("Promise<")
+            .and_then(|own| own.strip_suffix('>'))
+            .unwrap_or(own);
+        let is_word = |own: &str| own.chars().all(|own| own.is_alphanumeric() || own == '_');
+        !own.is_empty()
+            && own.split('|').all(|one| {
+                let one = one.trim();
+                let one = one.strip_suffix("[]").map_or(one, |_| "null");
+                let is_text = one.starts_with(['\'', '"']) && one.ends_with(['\'', '"']);
+                KINDS.contains(&one)
+                    || is_text
+                    || one.parse::<f64>().is_ok()
+                    || is_word(one) && steps < MAX_STEPS && self.is_plain_type(one, steps)
+            })
+    }
+
+    fn is_plain_type(&self, name: &str, steps: usize) -> bool {
+        let semantic = self.semantic();
+        let Some(symbol) = semantic.scoping().get_root_binding(name.into()) else {
+            return name == "Date";
+        };
+        match semantic.symbol_declaration(symbol).kind() {
+            AstKind::TSTypeAliasDeclaration(own) => {
+                let source = self.project.files[self.file].source;
+                let own = own.type_annotation.span().source_text(source);
+                own.starts_with('{') && own.ends_with('}')
+                    || self.is_never_undefined(own, steps + 1)
+            }
+            AstKind::Class(_)
+            | AstKind::ImportSpecifier(_)
+            | AstKind::TSEnumDeclaration(_)
+            | AstKind::TSInterfaceDeclaration(_) => true,
+            _ => false,
+        }
+    }
+
     pub fn can_return_nothing(&self, source: &Source<'a>) -> bool {
+        let text = self.project.files[self.file].source;
+        let returns = source.returns.map(|own| own.source_text(text));
+        if returns.is_some_and(|own| self.is_never_undefined(own, 0)) {
+            return false;
+        }
         let falls_through = match source.body {
             Body::Statements(statements) => !statements.last().is_some_and(always_leaves),
             Body::Value(_) => false,

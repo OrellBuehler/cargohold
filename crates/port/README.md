@@ -108,6 +108,12 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `validate: text`, `text(value, options)` of `payload/shared`, also `number`, `email` and others that do not wait | `args.valid_text(value)` |
 | `payload.find({ …, populate, joins, select })` | `Find::new(…).populate(…).joins(…).select(…)` |
 | `new Set(tags)`, `new Map(rows.map((row) => [row.id, row]))` | `Set::new(…)`, `Map::new(…)`, which keep the order like JavaScript |
+| `const names = groups.get(kind) ?? new Set()`, `names.add(name)`, `groups.set(kind, names)` | `let mut names = groups.get(kind).defined_or(Set::default().kept())`, `names.add_item(name)`, `groups.set(kind, &names)` |
+| `const { having, where } = filtersOf(req.query)`, two pieces of SQL or a `Map` in one object | `let parts = filters_of(…)`, `let having = parts.0`, `let where_ = parts.1` |
+| `new Intl.DateTimeFormat('en', { timeZone }).formatToParts(date)`, a format in a `Map` | `DateFormat::new("en").try_time_zone(time_zone)?.format_to_parts(date)?`, `KeptFormat::of(formats.get(time_zone))?` |
+| `collect(child, path, found)`, a function that calls itself and fills the list `found` | `collect(child, path, &mut found)` |
+| `const access = as === 'all' ? { overrideAccess: true } : { overrideAccess: false, user }`, then `payload.find({ collection, ...access })` | `let access_override_access = …`, `let access_user = …`, then `.override_access(…).user(…)` |
+| `payload.config.localization`, `payload.config.blocks`, `await getAccessResults({ req })` | `listed_localization(&cms.config)`, `listed_blocks(&cms.config)`, `access_results(&req).await?` |
 | `const { password, ...rest } = user` | `without(&user, &["password"])` |
 | `due.setDate(due.getDate() + 14)` | `due = set_date(due, [get_date(due) + 14.0])` |
 | `sendMail(doc).catch(log)` or `setTimeout(work, 0)` without `await` | `in_background(async move { … })` |
@@ -210,7 +216,7 @@ A field hook that changes other fields of the document answers with `FieldHookOu
 
 Rust copies a value where JavaScript shares it. So a function stays a stub when the copy and the original would differ. The report calls it:
 
-- "changes a value that is also kept elsewhere": `const own = { ...data }`, then `own.meta.size = 1`, and `data.meta` is read later. The same goes for an item of `new Map(items.map((item) => [item.id, item]))`, a list after `filter`, and a helper that gives back a part of what it got.
+- "changes a value that is also kept elsewhere": `const own = { ...data }`, then `own.meta.size = 1`, and `data.meta` is read later. The same goes for an item of `new Map(items.map((item) => [item.id, item]))`, a list after `filter`, a helper that gives back a part of what it got, and a helper that returns `{ list, main: list.filter(…) }`, when the items of `list` change later.
 - "reads `best` after it changed": `let best = items[0]`, then a loop that sets `sum` on every item, and `best.sum` is read later.
 - "compares two copies of an object": `const last = items.at(-1)`, then `item === last`. `item.id === last.id` is converted.
 
@@ -229,6 +235,7 @@ A function that calls a package without a counterpart, or that waits in the midd
 These stay by hand too:
 
 - errors that are kept in a list or an object, `AggregateError`, and `error.errno`
+- formats in an object at the top of a file, `const FORMATS = { day: new Intl.DateTimeFormat('de') }`
 - a `WeakMap` or `WeakSet` whose keys are not requests
 - the forms of `fs` with a callback, streams, and a `Buffer` that is kept in memory, a list or an object
 - `BigInt` with more than 128 bits, which ends with a `RangeError` in Rust, and lists of `BigInt`s
@@ -770,7 +777,7 @@ All are the same. With `SHOW=1` it prints what it compares, and `KEEP=<folder>` 
 
 `crates/port/testapps.sh` converts the configs in `testapps.txt`, the small apps, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script. [`settings`](settings/src) depends on environment variables in many ways. The script converts it a second time with other values, which has to give the same Rust, and compares its settings with the original under both.
 
-[`samples`](samples/src) holds 365 small functions, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
+[`samples`](samples/src) holds 475 small functions, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
 
 To check the functions of the test configs, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 

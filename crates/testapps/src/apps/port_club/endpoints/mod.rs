@@ -6,4 +6,5 @@ pub mod members;
 pub mod notes;
 pub mod shelves;
 pub mod shop;
+pub mod stats;
 pub mod stock;

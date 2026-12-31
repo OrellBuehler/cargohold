@@ -4,9 +4,10 @@ use oxc::{
 };
 
 use super::{
-    Kind, Local, Part, Result, Term, Translator,
+    Kind, Local, Part, Result, Stop, Term, Translator,
     callbacks::can_fail,
     calls::single,
+    conditions::Condition,
     part,
     parts::{PARTS, is_part},
     stop,
@@ -20,7 +21,15 @@ pub enum Given<'e, 'a> {
 
 pub enum Options<'e, 'a> {
     One(String, Given<'e, 'a>),
-    Sometimes(&'e Expression<'a>, bool, Vec<(String, &'e Expression<'a>)>),
+    Sometimes(&'e Expression<'a>, [Vec<(String, &'e Expression<'a>)>; 2]),
+}
+
+fn is_choice(value: &Expression<'_>) -> bool {
+    match value.get_inner_expression() {
+        Expression::ConditionalExpression(_) => true,
+        Expression::LogicalExpression(own) => own.operator == LogicalOperator::And,
+        _ => false,
+    }
 }
 
 impl<'a> Translator<'_, 'a> {
@@ -30,42 +39,104 @@ impl<'a> Translator<'_, 'a> {
         init: &Expression<'a>,
         lines: &mut Vec<String>,
     ) -> Result<bool> {
-        let Expression::ObjectExpression(object) = init.get_inner_expression() else {
-            return Ok(false);
-        };
         let symbol = identifier.symbol_id();
-        if !self.project.are_options(self.file, symbol, None, 0) {
+        let is_object = matches!(init.get_inner_expression(), Expression::ObjectExpression(_));
+        if !is_choice(init) && !is_object || !self.project.are_options(self.file, symbol, None, 0) {
             return Ok(false);
         }
+        let options = match is_object {
+            true => match self.options_of("a function", init) {
+                Err(Stop::Reason(_)) => return Ok(false),
+                options => options?,
+            },
+            false => match self.options_sometimes(init)? {
+                Some(options) => options,
+                None => return Ok(false),
+            },
+        };
         let mut parts = Vec::new();
-        for property in self.properties(object)? {
-            let (key, value) = match property {
-                Property::Value(key, value) => (key, value),
-                Property::Spread(value) => match self.known_options(value)? {
-                    Some(known) => {
-                        for option in known {
-                            let Options::One(key, Given::Known(term)) = option else {
-                                return Ok(false);
-                            };
-                            parts.retain(|(own, _)| *own != key);
-                            parts.push((key, Local::Term(*term)));
-                        }
-                        continue;
-                    }
-                    None => return Ok(false),
-                },
-                Property::Computed(..) => return Ok(false),
+        let mut own_lines = Vec::new();
+        for option in options {
+            let new = match option {
+                Options::One(key, Given::Known(term)) => vec![(key, *term)],
+                Options::One(_, Given::Own(value)) if self.function_at(value).is_some() => {
+                    return Ok(false);
+                }
+                Options::One(key, Given::Own(value)) => {
+                    let term = self.value(value)?;
+                    let name = format!("{}_{key}", identifier.name);
+                    vec![(key, self.declare_as(&name, term, &mut own_lines))]
+                }
+                Options::Sometimes(test, given) => {
+                    let name = identifier.name.as_str();
+                    self.chosen_options(name, test, given, &parts, &mut own_lines)?
+                }
             };
-            if self.function_at(value).is_some() {
-                return Ok(false);
-            }
-            let term = self.value(value)?;
-            parts.retain(|(own, _)| *own != key);
-            let name = format!("{}_{key}", identifier.name);
-            parts.push((key, Local::Term(self.declare_as(&name, term, lines))));
+            parts.retain(|(own, _)| new.iter().all(|(key, _)| key != own));
+            parts.extend(new);
         }
-        self.bind_parts(symbol, parts);
+        lines.append(&mut own_lines);
+        let parts = parts.into_iter();
+        self.bind_parts(
+            symbol,
+            parts.map(|(key, term)| (key, Local::Term(term))).collect(),
+        );
         Ok(true)
+    }
+
+    pub fn chosen_options(
+        &mut self,
+        name: &str,
+        test: &Expression<'a>,
+        [yes, no]: [Vec<(String, &Expression<'a>)>; 2],
+        former: &[(String, Term)],
+        lines: &mut Vec<String>,
+    ) -> Result<Vec<(String, Term)>> {
+        let test = self.condition(test)?;
+        let known = test.as_constant();
+        let mut keys: Vec<&String> = Vec::new();
+        for (key, _) in yes.iter().chain(&no) {
+            if !keys.contains(&key) {
+                keys.push(key);
+            }
+        }
+        let test = match (known, keys.len()) {
+            (None, 2..) => {
+                let test = Term::new(test.into_code(), Kind::Bool);
+                self.declare_as("is_first", test, lines).code
+            }
+            _ => test.into_code(),
+        };
+        let mut parts = Vec::new();
+        for key in keys {
+            let mut term = |given: &[(String, &Expression<'a>)]| {
+                let own = given.iter().rfind(|(own, _)| own == key);
+                let former = former.iter().find(|(own, _)| own == key);
+                match (own, former) {
+                    (Some((_, value)), _) => self.known_option(key, value),
+                    (_, Some((_, former))) => Ok(former.clone()),
+                    _ => Ok(Term::undefined()),
+                }
+            };
+            let term = match known {
+                Some(true) => term(&yes)?,
+                Some(false) => term(&no)?,
+                None => {
+                    let (yes, no) = (term(&yes)?, term(&no)?);
+                    match (yes.constant.as_bool(), no.constant.as_bool()) {
+                        (Some(true), Some(false)) => Term::new(test.clone(), Kind::Bool),
+                        (Some(false), Some(true)) => {
+                            let test = Condition::new(test.clone()).negate();
+                            Term::new(test.into_code(), Kind::Bool)
+                        }
+                        _ => self.choose(&test, yes, no)?,
+                    }
+                }
+            };
+            let term = self.declare_as(&format!("{name}_{key}"), term, lines);
+            parts.push((key.clone(), term));
+        }
+        Ok(parts)
     }
 
     pub fn options_of<'e>(
@@ -175,60 +246,65 @@ impl<'a> Translator<'_, 'a> {
         &mut self,
         value: &'e Expression<'a>,
     ) -> Result<Option<Vec<Options<'e, 'a>>>> {
-        let choices = match value.get_inner_expression() {
-            Expression::ConditionalExpression(choice) => vec![
-                (&choice.test, true, &choice.consequent),
-                (&choice.test, false, &choice.alternate),
-            ],
+        let (test, choices) = match value.get_inner_expression() {
+            Expression::ConditionalExpression(choice) => (
+                &choice.test,
+                [Some(&choice.consequent), Some(&choice.alternate)],
+            ),
             Expression::LogicalExpression(choice) if choice.operator == LogicalOperator::And => {
-                vec![(&choice.left, true, &choice.right)]
+                (&choice.left, [Some(&choice.right), None])
             }
             _ => return Ok(None),
         };
-        let mut all = Vec::new();
-        for (test, is_met, given) in choices {
-            let Expression::ObjectExpression(object) = given.get_inner_expression() else {
-                match given.get_inner_expression() {
-                    Expression::NullLiteral(_) => continue,
-                    Expression::Identifier(name) if name.name == "undefined" => continue,
-                    _ => return Ok(None),
-                }
+        let mut all = [Vec::new(), Vec::new()];
+        for (own, given) in all.iter_mut().zip(choices) {
+            let Some(given) = given.map(Expression::get_inner_expression) else {
+                continue;
             };
-            let mut own = Vec::new();
+            let object = match given {
+                Expression::ObjectExpression(object) => object,
+                Expression::NullLiteral(_) => continue,
+                Expression::Identifier(name) if name.name == "undefined" => continue,
+                _ => return Ok(None),
+            };
             for property in self.properties(object)? {
                 let Property::Value(key, value) = property else {
                     return Ok(None);
                 };
                 own.push((key, value));
             }
-            if !own.is_empty() {
-                all.push(Options::Sometimes(test, is_met, own));
-            }
         }
-        Ok(Some(all))
+        Ok(Some(vec![Options::Sometimes(test, all)]))
     }
 
     pub fn option_sometimes(
         &mut self,
-        (test, is_met): (&Expression<'a>, bool),
-        given: &[(String, &Expression<'a>)],
+        test: &Expression<'a>,
+        [yes, no]: &[Vec<(String, &Expression<'a>)>; 2],
         has_request: bool,
     ) -> Result<String> {
-        let test = match is_met {
-            true => self.condition(test)?,
-            false => self.condition(test)?.negate(),
-        };
-        let mut code = String::from("query");
-        for (key, value) in given {
-            let given = Given::Own(value);
-            let option = self.inside_callback(|own| own.option(key, &given, has_request))?;
-            code.push_str(&option);
+        let mut all = String::new();
+        for (is_met, given) in [(true, yes), (false, no)] {
+            if given.is_empty() {
+                continue;
+            }
+            let test = match is_met {
+                true => self.condition(test)?,
+                false => self.condition(test)?.negate(),
+            };
+            let mut code = String::from("query");
+            for (key, value) in given {
+                let given = Given::Own(value);
+                let option = self.inside_callback(|own| own.option(key, &given, has_request))?;
+                code.push_str(&option);
+            }
+            match (test.as_constant(), can_fail(&code)) {
+                (_, true) => return stop("computes an option that is only given sometimes"),
+                (Some(true), _) => all.push_str(&code["query".len()..]),
+                (Some(false), _) => {}
+                _ => all.push_str(&format!(".when({}, |query| {code})", test.into_code())),
+            }
         }
-        match (test.as_constant(), can_fail(&code)) {
-            (_, true) => stop("computes an option that is only given sometimes"),
-            (Some(true), _) => Ok(code["query".len()..].into()),
-            (Some(false), _) => Ok(String::new()),
-            _ => Ok(format!(".when({}, |query| {code})", test.into_code())),
-        }
+        Ok(all)
     }
 }

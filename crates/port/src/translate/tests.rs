@@ -6071,3 +6071,481 @@ fn work_inside_of_a_finished_promise_is_done() {
          Ok(Some(args.data))"
     );
 }
+
+#[test]
+fn a_format_is_kept_in_a_map() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const formats = new Map<string, Intl.DateTimeFormat>()
+            const formatFor = (timeZone: string) => {
+                let format = formats.get(timeZone)
+                if (!format) {
+                    format = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric' })
+                    formats.set(timeZone, format)
+                }
+                return format
+            }
+            const rule = ({ data }) => {
+                const parts = formatFor(data.zone).formatToParts(new Date(data.at))
+                return { year: parts.find((part) => part.type === 'year')?.value ?? '' }
+            }"
+        ),
+        "fn format_for(formats: &mut Map, time_zone: Option<&Value>) -> Result<Option<Value>> \
+         {\n\
+         let mut format: Option<Value> = formats.get(time_zone).cloned();\n\
+         if !format.is_truthy() {\n\
+         format = \
+         Some(DateFormat::new(\"en-CA\").try_time_zone(time_zone)?.year(\"numeric\").kept());\n\
+         formats.set(time_zone, &format);\n\
+         }\n\
+         Ok(format)\n\
+         }\n\
+         let mut formats = lock_formats();\n\
+         let parts = KeptFormat::of(format_for(&mut formats, \
+         args.data.prop(\"zone\"))?)?.format_to_parts(time_of(args.data.prop(\"at\")))?;\n\
+         Ok(Some(Document::new().with(\"year\", parts.list().and_then(|items| \
+         items.iter().find(|part| \
+         part.prop(\"type\").is(\"year\"))).prop(\"value\").defined_or(\"\"))))"
+    );
+}
+
+#[test]
+fn sets_are_kept_in_a_map() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const groups = new Map<string, Set<string>>()
+                for (const { kind, name } of data.items) {
+                    const names = groups.get(kind) ?? new Set<string>()
+                    names.add(name)
+                    groups.set(kind, names)
+                }
+                groups.get('a')?.delete('x')
+                return {
+                    all: [...groups].map(([kind, names]) => ({ kind, names: [...names] })),
+                    isKnown: groups.get('a')?.has('y'),
+                }
+            }"
+        ),
+        "let mut groups = Map::default();\n\
+         for item in args.data.prop(\"items\").each().iter() {\n\
+         let mut names: Option<Value> = \
+         groups.get(item.prop(\"kind\")).defined_or(Set::default().kept());\n\
+         names.add_item(item.prop(\"name\"));\n\
+         groups.set(item.prop(\"kind\"), &names);\n\
+         }\n\
+         groups.get_mut(\"a\").delete_item(\"x\");\n\
+         Some(Document::new().with(\"all\", groups.entries().list().map(|items| \
+         items.iter().map(|item_2| Some(Value::from(Document::new().with(\"kind\", \
+         item_2.prop(0)).with(\"names\", \
+         join_lists([item_2.prop(1).cloned()]))))).collect::<Value>())).with(\"isKnown\", \
+         groups.get(\"a\").if_present(|value| value.has_item(\"y\"))))"
+    );
+}
+
+#[test]
+fn a_function_returns_several_values() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { sql } from '@payloadcms/db-postgres'
+            const filtersOf = (query) => {
+                const where = [sql`a = 1`]
+                const having = [sql`count(*) > 0`]
+                if (query.name) where.push(sql`name = ${query.name}`)
+                return { having: sql.join(having, sql` AND `), where: sql.join(where, sql` AND `) }
+            }
+            const rule = async (req) => {
+                const { having, where } = filtersOf(req.query)
+                const { rows } = await req.payload.db.drizzle.execute(
+                    sql`SELECT a FROM b WHERE ${where} GROUP BY a HAVING ${having}`,
+                )
+                return Response.json(rows)
+            }"
+        ),
+        "fn filters_of(query: Option<&Value>) -> (Sql, Sql) {\n\
+         let mut where_: Vec<Sql> = vec![sql(\"a = 1\", [])];\n\
+         let having: Vec<Sql> = vec![sql(\"count(*) > 0\", [])];\n\
+         if query.prop(\"name\").is_truthy() {\n\
+         where_.push(sql(\"name = $1\", [query.prop(\"name\").cloned()]));\n\
+         }\n\
+         (sql_list(having.clone(), &sql(\" AND \", [])), sql_list(where_.clone(), &sql(\" AND \
+         \", [])))\n\
+         }\n\
+         let parts = filters_of(req.query.to_json().as_ref());\n\
+         let having = parts.0;\n\
+         let where_ = parts.1;\n\
+         let source = req.cms.drizzle().execute(sql(\"SELECT a FROM b WHERE \", \
+         []).then(where_.clone()).then(sql(\" GROUP BY a HAVING \", \
+         [])).then(having.clone())).await?;\n\
+         json_response(StatusCode::OK, &source.prop(\"rows\"))"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const perhaps = (items, isOn) => {
+                if (!isOn) return { count: 0, prices: null }
+                const prices = new Map(items.map(({ name, price }) => [name, price]))
+                return { count: prices.size, prices }
+            }
+            const rule = ({ data }) => {
+                const found = perhaps(data.items, data.isOn)
+                return { count: found.count, first: found.prices?.get('a'), has: found.prices?.has('a') ?? 'no' }
+            }"
+        ),
+        "fn perhaps(items: Option<&Value>, is_on: Option<&Value>) -> (Option<Value>, \
+         Option<Map>) {\n\
+         if !is_on.is_truthy() {\n\
+         return (Some(json!(0)), None);\n\
+         }\n\
+         let prices = Map::new(items.list().map(|items| items.iter().map(|item| \
+         Some(pair(item.prop(\"name\"), item.prop(\"price\")))).collect::<Value>()));\n\
+         (Some(Value::from(prices.len())), Some(prices.clone()))\n\
+         }\n\
+         let found = perhaps(args.data.prop(\"items\"), args.data.prop(\"isOn\"));\n\
+         let found_count = found.0;\n\
+         let found_prices = found.1;\n\
+         Some(Document::new().with(\"count\", &found_count).with(\"first\", \
+         found_prices.as_ref().and_then(|own| own.get(\"a\"))).with(\"has\", \
+         (found_prices.as_ref().map(|own| own.contains(\"a\"))).defined_or(\"no\")))"
+    );
+}
+
+#[test]
+fn an_object_can_stand_at_two_places_of_one_value() {
+    for lines in [
+        "const own = { count: 0 }; const list = [own]; list.push(own); list[0].count = 3; \
+         return { list }",
+        "const own = { count: 0 }; const list = []; for (const item of data.items) list.push(own); \
+         list[0].count = 3; return { list }",
+        "const own = []; const all = new Map([['x', own], ['y', own]]); all.get('x').push('a'); \
+         return { other: all.get('y') }",
+        "const own = { count: 0 }; const found = { first: own, last: own }; found.first.count = 1; \
+         return found",
+        "const build = (items) => { const found = { all: [], main: [] }; \
+         for (const item of items) { const own = { count: 0 }; found.all.push(own); \
+         if (item.isMain) found.main.push(own) } return found }; \
+         const found = build(data.items); for (const own of found.all) own.count = 2; return found",
+    ] {
+        let code = format!("const rule = ({{ data }}) => {{ {lines} }}");
+        assert_eq!(
+            reason(&BEFORE_CHANGE, &code),
+            "changes a value that is also kept elsewhere"
+        );
+    }
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+        const own = { count: 0 }
+        const list = []
+        if (data.name) list.push(own)
+        else list.push(own)
+        list[0].count = 3
+        return { list }
+    }"
+        ),
+        "let mut list: Option<Value> = Some(json!([]));\n\
+         if args.data.prop(\"name\").is_truthy() {\n\
+         list.append(json!({ \"count\": 0 }));\n\
+         } else {\n\
+         list.append(json!({ \"count\": 0 }));\n\
+         }\n\
+         list.assign_at(&[\"0\", \"count\"], 3);\n\
+         Some(Document::new().with(\"list\", &list))"
+    );
+}
+
+#[test]
+fn a_test_of_a_missing_list_is_no_boolean() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const has = (list, own) => list?.includes(own)
+        const rule = ({ data }) => {
+            if (has(data.tags, 'a') || data.names?.includes('b')) return { isOn: true }
+            return {
+                either: data.tags?.includes('a') || data.names?.includes('b'),
+                not: !data.tags?.includes('a') && data.names,
+                own: has(data.tags, 'a'),
+            }
+        }"
+        ),
+        "if args.data.prop(\"tags\").includes(\"a\") || \
+         args.data.prop(\"names\").includes(\"b\") {\n\
+         return Some(document! { \"isOn\": true });\n\
+         }\n\
+         Some(Document::new().with(\"either\", args.data.prop(\"tags\").if_present(|value| \
+         value.includes(\"a\")).truthy_or(args.data.prop(\"names\").if_present(|value| \
+         value.includes(\"b\")))).with(\"not\", \
+         (!args.data.prop(\"tags\").includes(\"a\")).truthy_and(args.data.prop(\"names\"))).with(\"own\", \
+         args.data.prop(\"tags\").if_present(|value| value.includes(\"a\"))))"
+    );
+}
+
+#[test]
+fn parts_of_a_result_can_share_objects() {
+    for lines in [
+        "for (const own of list) own.count = 1; return { main }",
+        "main.forEach((own) => { own.count = 1 }); return { list }",
+        "list[0].count = 1; return { names: [...byName.values()] }",
+    ] {
+        let code = format!(
+            "const build = (items) => {{
+                const list = items.map((item) => ({{ ...item, count: 0 }}))
+                const byName = new Map(list.map((item) => [item.name, item]))
+                return {{ byName, list, main: list.filter((item) => item.isMain) }}
+            }}
+            const rule = ({{ data }}) => {{
+                const {{ byName, list, main }} = build(data.items)
+                {lines}
+            }}"
+        );
+        assert_eq!(
+            reason(&BEFORE_CHANGE, &code),
+            "changes a value that is also kept elsewhere"
+        );
+    }
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const build = (items) => {
+                const list = items.map((item) => ({ ...item, count: 0 }))
+                const names = items.map((item) => ({ name: item.name }))
+                return { list, names }
+            }
+            const rule = ({ data }) => {
+                const { list, names } = build(data.items)
+                for (const own of list) own.count = 1
+                return { list, names }
+            }"
+        ),
+        "fn build(items: Option<&Value>) -> Option<Value> {\n\
+         let list = items.list().map(|items| items.iter().map(|item| \
+         Some(Value::from(Document::new().with_all(item).with(\"count\", \
+         0)))).collect::<Value>());\n\
+         let names = items.list().map(|items| items.iter().map(|item| \
+         Some(Value::from(Document::new().with(\"name\", \
+         item.prop(\"name\"))))).collect::<Value>());\n\
+         Some(Value::from(Document::new().with(\"list\", &list).with(\"names\", &names)))\n\
+         }\n\
+         let source = build(args.data.prop(\"items\"));\n\
+         let mut list: Option<Value> = source.prop(\"list\").cloned();\n\
+         for own in objects_mut(list.as_mut()) {\n\
+         own.assign(\"count\", 1);\n\
+         }\n\
+         Some(Document::new().with(\"list\", &list).with(\"names\", source.prop(\"names\")))"
+    );
+}
+
+#[test]
+fn a_question_about_a_missing_value_has_no_answer() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => ({
+                has: data.tags?.includes('x'),
+                is: data.name?.startsWith('x') ?? 'unknown',
+                isNo: data.name?.startsWith('x') === false,
+                none: !data.tags?.some((own) => own === 'x'),
+            })"
+        ),
+        "Some(Document::new().with(\"has\", args.data.prop(\"tags\").if_present(|value| \
+         value.includes(\"x\"))).with(\"is\", args.data.prop(\"name\").if_present(|value| \
+         value.starts_with(\"x\")).defined_or(\"unknown\")).with(\"isNo\", \
+         args.data.prop(\"name\").if_present(|value| \
+         value.starts_with(\"x\")).is(false)).with(\"none\", \
+         !args.data.prop(\"tags\").list().is_some_and(|items| items.iter().any(|own| \
+         own.is(\"x\")))))"
+    );
+}
+
+#[test]
+fn options_are_chosen_before_a_search() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const titlesOf = async (payload, as, title) => {
+                const access = as === 'all' ? { overrideAccess: true } : { overrideAccess: false, user: as.user }
+                const where = title ? { title: { equals: title } } : {}
+                const { docs } = await payload.find({ collection: 'posts', where, ...access })
+                return docs.map((own) => own.title)
+            }
+            const rule = async (req) =>
+                Response.json({
+                    all: await titlesOf(req.payload, 'all'),
+                    own: await titlesOf(req.payload, { user: req.user }, req.query.title),
+                })"
+        ),
+        "async fn titles_of(cms: &Cms, as_: Option<&Value>, title: Option<&Value>) -> \
+         Result<Option<Value>> {\n\
+         let is_first = as_.is(\"all\");\n\
+         let access_override_access = is_first;\n\
+         let access_user = if is_first { None } else { as_.prop(\"user\").cloned() };\n\
+         let where_ = if title.is_truthy() { Some(Value::from(Document::new().with(\"title\", \
+         Document::new().with(\"equals\", title.or_null())))) } else { Some(json!({})) };\n\
+         let source = \
+         cms.find(Find::new(\"posts\").filter(Where::from(where_.to_object())).override_access(access_override_access).user(user_of(&access_user))).await?;\n\
+         Ok(Some(source.docs.iter().map(|own| \
+         own.prop(\"title\").cloned()).collect::<Value>()))\n\
+         }\n\
+         json_response(StatusCode::OK, &Document::new().with(\"all\", titles_of(&req.cms, \
+         Some(&Value::from(\"all\")), None).await?).with(\"own\", titles_of(&req.cms, \
+         Some(&Value::from(Document::new().with(\"user\", &req.user))), \
+         req.query.prop(\"title\")).await?))"
+    );
+}
+
+#[test]
+fn settings_and_permissions_are_read() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { getAccessResults } from 'payload'
+            const rule = async (req) => {
+                const { config } = req.payload
+                const localization = config.localization || null
+                const codes = localization ? localization.localeCodes : []
+                const blocks = (config.blocks ?? []).map((block) => block.slug)
+                const { canAccessAdmin, collections } = await getAccessResults({ req })
+                return Response.json({ blocks, canAccessAdmin, codes, posts: collections?.posts })
+            }"
+        ),
+        "let localization = listed_localization(&req.cms.config).truthy_or(Value::Null);\n\
+         let codes = if localization.is_truthy() { localization.prop(\"localeCodes\").cloned() \
+         } else { Some(json!([])) };\n\
+         let blocks = listed_blocks(&req.cms.config).defined_or(json!([])).list().map(|items| \
+         items.iter().map(|block| block.prop(\"slug\").cloned()).collect::<Value>());\n\
+         let source = access_results(&req).await?;\n\
+         json_response(StatusCode::OK, &Document::new().with(\"blocks\", \
+         &blocks).with(\"canAccessAdmin\", source.prop(\"canAccessAdmin\")).with(\"codes\", \
+         &codes).with(\"posts\", source.prop(\"collections\").prop(\"posts\")))"
+    );
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                const { permissions } = await req.payload.auth({ headers: req.headers })
+                return Response.json({ isAdmin: permissions.canAccessAdmin })
+            }"
+        ),
+        "let source = req.cms.auth(None, Authenticate { headers: req.headers.clone(), \
+         ..Authenticate::default() }).await?;\n\
+         json_response(StatusCode::OK, &Document::new().with(\"isAdmin\", \
+         part_of(&source.permissions).prop(\"canAccessAdmin\")))"
+    );
+}
+
+#[test]
+fn the_local_api_has_another_name() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                const local = req.payload as unknown as { delete: (options: unknown) => Promise<void> }
+                await local.delete({ collection: 'posts', id: 1 })
+                return Response.json({})
+            }"
+        ),
+        "req.cms.delete_by_id(DeleteById::new(\"posts\", 1_i64)).await?;\n\
+         json_response(StatusCode::OK, &json!({}))"
+    );
+}
+
+#[test]
+fn a_function_fills_the_list_it_is_given() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const collect = (node, path, found) => {
+                if (node.type) found.push({ path, type: node.type })
+                for (const child of node.children ?? []) collect(child, `${path}.${node.type}`, found)
+            }
+            const rule = ({ data }) => {
+                const found = []
+                collect(data.content, 'content', found)
+                return { found }
+            }"
+        ),
+        "fn collect(node: Option<&Value>, path: Option<&Value>, found: &mut Option<Value>) {\n\
+         if node.prop(\"type\").is_truthy() {\n\
+         found.append(Document::new().with(\"path\", path).with(\"type\", \
+         node.prop(\"type\")));\n\
+         }\n\
+         for child in node.prop(\"children\").defined_or(json!([])).each().iter() {\n\
+         collect(Some(child), Some(&Value::from(format!(\"{}.{}\", path.to_text(), \
+         node.prop(\"type\").to_text()))), found);\n\
+         }\n\
+         }\n\
+         let mut found: Option<Value> = Some(json!([]));\n\
+         collect(args.data.prop(\"content\"), Some(&Value::from(\"content\")), &mut found);\n\
+         Some(Document::new().with(\"found\", &found))"
+    );
+}
+
+#[test]
+fn a_function_counts_in_the_object_it_is_given() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const change = (value, own) => {
+                if (value !== own.from) return value
+                own.count++
+                return own.to
+            }
+            const changeAll = (node, own) => {
+                if (Array.isArray(node)) return node.map((child) => changeAll(child, own))
+                return change(node, own)
+            }
+            const rule = ({ data }) => {
+                const own = { count: 0, from: 'a', to: 'b' }
+                const next = changeAll(data.names, own)
+                return { count: own.count, next }
+            }"
+        ),
+        "fn change_all(node: Option<&Value>, own: &mut Document) -> Option<Value> {\n\
+         if node.is_array() {\n\
+         return node.list().map(|items| items.iter().map(|child| change_all(Some(child), \
+         own)).collect::<Value>());\n\
+         }\n\
+         if !node.is(own.prop(\"from\")) {\n\
+         return node.cloned();\n\
+         }\n\
+         let value = add(own.prop(\"count\"), 1);\n\
+         own.assign(\"count\", value);\n\
+         own.prop(\"to\").cloned()\n\
+         }\n\
+         let mut own = document! { \"count\": 0, \"from\": \"a\", \"to\": \"b\" };\n\
+         let next = change_all(args.data.prop(\"names\"), &mut own);\n\
+         Some(Document::new().with(\"count\", own.prop(\"count\")).with(\"next\", &next))"
+    );
+}
+
+#[test]
+fn a_function_gives_null_and_never_nothing() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const idOf = (value: unknown): null | number => {
+                if (typeof value === 'number') return value
+                if (value && typeof value === 'object' && 'id' in value) return Number(value.id)
+                return null
+            }
+            const rule = ({ data }) => ({ ids: data.items.map(idOf).filter((id) => id !== null) })"
+        ),
+        "fn id_of(value: Option<&Value>) -> Option<Value> {\n\
+         if value.type_of() == \"number\" {\n\
+         return value.cloned();\n\
+         }\n\
+         if value.is_truthy() && value.type_of() == \"object\" && value.has(\"id\") {\n\
+         return value.prop(\"id\").to_number().to_json();\n\
+         }\n\
+         Some(Value::Null)\n\
+         }\n\
+         Some(Document::new().with(\"ids\", args.data.prop(\"items\").list().map(|items| \
+         items.iter().map(|item| id_of(Some(item))).collect::<Value>()).list().map(|items| \
+         items.iter().filter(|id| !id.is_null()).cloned().collect::<Value>())))"
+    );
+}

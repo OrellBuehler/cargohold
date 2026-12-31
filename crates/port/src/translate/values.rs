@@ -599,9 +599,10 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn logical(&mut self, logical: &LogicalExpression<'a>) -> Result<Term> {
-        if self.is_boolean(&logical.left)
+        let is_or = logical.operator == LogicalOperator::Or;
+        if logical.operator != LogicalOperator::Coalesce
+            && self.gives_boolean(&logical.left, is_or)
             && self.is_boolean(&logical.right)
-            && logical.operator != LogicalOperator::Coalesce
         {
             let left = self.condition(&logical.left)?;
             let right = self.condition(&logical.right)?;
@@ -792,6 +793,10 @@ impl<'a> Translator<'_, 'a> {
         let test = test.into_code();
         let yes = self.value(&conditional.consequent)?;
         let no = self.value(&conditional.alternate)?;
+        self.choose(&test, yes, no)
+    }
+
+    pub fn choose(&mut self, test: &str, yes: Term, no: Term) -> Result<Term> {
         if yes.kind == Kind::Error && no.kind == Kind::Error {
             let [yes, no] = [yes, no].map(|own| match own.is_place {
                 true => format!("{}.rethrown()", own.code),
@@ -800,10 +805,10 @@ impl<'a> Translator<'_, 'a> {
             let code = format!("if {test} {{\n{yes}\n}} else {{\n{no}\n}}");
             return Ok(Term::new(code, Kind::Error));
         }
-        if let Some(choice) = self.either(&test, &yes, &no) {
+        if let Some(choice) = self.either(test, &yes, &no) {
             return Ok(choice);
         }
-        if let Some(session) = sql::session_of(&test, &yes, &no) {
+        if let Some(session) = sql::session_of(test, &yes, &no) {
             return Ok(session);
         }
         let is_text = |term: &Term| term.kind == Kind::Text || term.constant.is_string();
@@ -1142,7 +1147,16 @@ impl<'a> Translator<'_, 'a> {
     pub fn name_text(&mut self, term: &Term) -> Result<String> {
         match term.kind == Kind::Text && (term.is_place || self.copies.contains(&term.code)) {
             true => self.by_reference(term),
-            false => Ok(format!("&{}", self.text(term)?)),
+            false => {
+                let text = self.text(term)?;
+                let own = text.strip_prefix('(');
+                Ok(
+                    match own.and_then(|own| own.strip_suffix(").to_string()")) {
+                        Some(own) if own.ends_with("\" }") => own.into(),
+                        _ => format!("&{text}"),
+                    },
+                )
+            }
         }
     }
 
@@ -1173,6 +1187,7 @@ impl<'a> Translator<'_, 'a> {
             Kind::Answer | Kind::MaybeResponse | Kind::Response => {
                 stop("uses a response as a value")
             }
+            Kind::Bool if term.code.starts_with('!') => Ok(format!("({})", term.code)),
             Kind::Link => Ok(format!("{}.href()", term.code)),
             Kind::MaybeLink => stop("uses an address that can be missing as a value"),
             Kind::LinkParams | Kind::Params => stop("uses the parameters of an address as a value"),
@@ -1181,7 +1196,9 @@ impl<'a> Translator<'_, 'a> {
             Kind::Function(_) => stop("uses a function as a value"),
             Kind::Collator => stop("uses an order as a value"),
             Kind::Environment => stop("uses `process.env` as a value"),
-            Kind::DateFormat | Kind::NumberFormat => stop("uses a format as a value"),
+            Kind::DateFormat | Kind::NumberFormat | Kind::Set => {
+                Ok(format!("{}.kept()", term.code))
+            }
             Kind::Documents => Ok(match term.is_place {
                 true => format!("{}.iter().cloned().collect::<Value>()", term.code),
                 false => format!("{}.into_iter().collect::<Value>()", term.code),
@@ -1211,7 +1228,6 @@ impl<'a> Translator<'_, 'a> {
             | Kind::InlineTask
             | Kind::Jobs
             | Kind::KeyValues
-            | Kind::Localization
             | Kind::Logger
             | Kind::Map
             | Kind::Marks
@@ -1231,7 +1247,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Scheduler
             | Kind::Schema
             | Kind::Sessions
-            | Kind::Set
+            | Kind::Several
             | Kind::Sql
             | Kind::SqlParts
             | Kind::Stripe
@@ -1279,7 +1295,11 @@ impl<'a> Translator<'_, 'a> {
             Kind::Error | Kind::Failure | Kind::SchemaError => self.error_part(term)?,
             Kind::Constant => constant_json(&term.constant),
             Kind::Bool | Kind::Integer | Kind::Number | Kind::Text => term.code.clone(),
-            Kind::Documents | Kind::Fields(_) => self.reference(term)?,
+            Kind::DateFormat
+            | Kind::Documents
+            | Kind::Fields(_)
+            | Kind::NumberFormat
+            | Kind::Set => self.reference(term)?,
             Kind::Item if !term.is_place => term.code.clone(),
             _ => self.json_option(term, can_move)?,
         };
@@ -1336,7 +1356,11 @@ impl<'a> Translator<'_, 'a> {
             Kind::Bool | Kind::Integer | Kind::Text => {
                 format!("Some(Value::from({}))", bare(&term.code))
             }
-            Kind::Documents | Kind::Fields(_) => format!("Some({})", self.reference(term)?),
+            Kind::DateFormat
+            | Kind::Documents
+            | Kind::Fields(_)
+            | Kind::NumberFormat
+            | Kind::Set => format!("Some({})", self.reference(term)?),
             Kind::Item if !term.is_place => format!("Some({})", term.code),
             _ => format!("{}.to_json()", self.reference(term)?),
         })

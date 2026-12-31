@@ -230,7 +230,7 @@ impl<'a> Translator<'_, 'a> {
                 return own.condition(body);
             }
             if let Body::Statements(statements) = source.body
-                && let Some(condition) = own.guarded(statements)?
+                && let Some(condition) = own.guarded(statements, true)?
             {
                 return Ok(condition);
             }

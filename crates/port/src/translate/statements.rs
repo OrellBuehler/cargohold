@@ -295,6 +295,13 @@ impl<'a> Translator<'_, 'a> {
                             None => stop("declares a variable without a value"),
                         };
                         let start = lines.len();
+                        if let Ok(parts) = &term
+                            && parts.kind == Kind::Several
+                        {
+                            self.declare_several(&declarator.id, parts, &mut lines)?;
+                            self.check_copies(&declarator.id, &lines[start..])?;
+                            continue;
+                        }
                         let term = match term {
                             Ok(term) if self.acts(&term) && self.is_unused(&declarator.id) => {
                                 lines.push(term.into_line());

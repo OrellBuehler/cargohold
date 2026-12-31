@@ -1,7 +1,30 @@
 use cargohold_contracts::{Document, Value};
 use indexmap::{IndexMap, IndexSet};
+use serde_json::json;
 
 use crate::{Assign, Js, join_lists, prop::Prop};
+
+const KEPT_SET: &str = "[[Set]]";
+
+pub(crate) fn kept_items(object: &Document) -> Option<&Vec<Value>> {
+    object.get(KEPT_SET)?.as_array()
+}
+
+pub(crate) fn change_kept(
+    set: Option<&mut Value>,
+    change: impl FnOnce(&mut Vec<Value>) -> bool,
+) -> bool {
+    let Some(set) = set.and_then(Value::as_object_mut) else {
+        return false;
+    };
+    let Some(items) = set.get_mut(KEPT_SET).and_then(Value::as_array_mut) else {
+        return false;
+    };
+    let is_changed = change(items);
+    let size = items.len();
+    set.insert("size".into(), size.into());
+    is_changed
+}
 
 fn items(list: impl Js) -> impl Iterator<Item = Value> {
     let items = match join_lists([list.to_json()]) {
@@ -11,7 +34,7 @@ fn items(list: impl Js) -> impl Iterator<Item = Value> {
     items.into_iter()
 }
 
-fn key(value: impl Js) -> Value {
+pub(crate) fn key(value: impl Js) -> Value {
     value.to_json().unwrap_or_default()
 }
 
@@ -41,6 +64,10 @@ impl Set {
 
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+
+    pub fn kept(&self) -> Value {
+        json!({ KEPT_SET: self.values(), "size": self.len() })
     }
 
     pub fn len(&self) -> usize {

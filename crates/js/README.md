@@ -57,6 +57,7 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `{ slug: 'posts', ...(isOn && { versions: true }) }` | `Collection::new("posts").when(is_on, \|options\| options.versions(true))` |
 | `new Set(tags)`, `seen.has(tag)`, `[...seen]` | `Set::new(tags)`, `seen.contains(tag)`, `seen.values()` |
 | `new Map()`, `totals.set(id, 1)`, `Object.fromEntries(totals)` | `Map::default()`, `totals.set(id, 1)`, `from_entries(totals.entries())` |
+| `groups.set('a', new Set())`, `groups.get('a').add(1)`, `groups.get('a')?.has(1)` | `groups.set("a", Set::default().kept())`, `groups.get_mut("a").add_item(1)`, `groups.get("a").if_present(\|own\| own.has_item(1))` |
 | `const hits = new Map()` at the top of a file, `hits.set(id, 1)` in a function | `static HITS: Shared<Map> = Shared::new(Map::default)`, `HITS.lock().set(id, 1)` |
 | `const { password, ...rest } = user` | `without(&user, &["password"])` |
 | `items.at(-1)`, `lists.flat()`, `tags.concat(more)` | `items.at(-1)`, `lists.flat()`, `tags.concat(more)` |
@@ -67,6 +68,9 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `Math.imul(a, b)`, `Math.clz32(a)`, `Math.fround(a)` | `imul(a, b)`, `clz32(a)`, `fround(a)` |
 | `Math.hypot(a, b)`, `Math.sign(a)`, `text.charCodeAt(0)`, `String.fromCharCode(65)` | `hypot([a, b])`, `sign(a)`, `text.char_code_at(0)`, `letters_of([65.0])` |
 | `price.toLocaleString('de-CH', { style: 'currency', currency: 'CHF' })`, `new Intl.NumberFormat('fr', { maximumFractionDigits: 1 }).format(count)` | `NumberFormat::new("de-CH").currency("CHF").shown(price)`, `NumberFormat::new("fr").max_digits(1).format(count)` |
+| `new Intl.DateTimeFormat('en', { timeZone }).formatToParts(day)`, a format that is kept in a `Map` | `DateFormat::new("en").try_time_zone(time_zone)?.format_to_parts(day)?`, `KeptFormat::of(formats.get("en"))?.format(day)?` |
+| `payload.config.localization`, `payload.config.blocks` | `listed_localization(&cms.config)`, `listed_blocks(&cms.config)` |
+| `await getAccessResults({ req })` | `access_results(&req).await?` |
 | `date.toLocaleDateString('de', { month: 'long', timeZone: 'Europe/Zurich' })`, `date.toLocaleString()` | `DateFormat::new("de").month("long").time_zone("Europe/Zurich").format(date)`, `DateFormat::default().with_date().with_time().format(date)` |
 | `Buffer.from(text).toString('base64')`, `atob(text)` | `recode(text, "utf8", "base64")`, `recode(text, "base64", "latin1")` |
 | `bytes[0]`, `bytes.subarray(0, 16)`, `Buffer.concat([a, b])` | `byte_at(&bytes, 0)`, `byte_part(&bytes, 0, 16)`, `join_bytes([a, b])` |
@@ -147,7 +151,7 @@ They do not write names of time zones, shortened numbers such as `1.2M`, units, 
 - A pattern reads an emoji as one character. JavaScript reads two, unless the pattern has the flag `u`. So `.` without `+` finds one match in Rust and two in JavaScript.
 - Dates are numbers, the milliseconds since 1970. A date that is not valid is `NaN`. Days and hours are those of the server's time zone, as in Node.
 - Numbers and dates without a language are written like in `en-US`, whatever the language of the server is. So are those for a language that is not known.
-- A date in a time zone that is not known is written in the one of the server, and a date that is not valid gives `Invalid Date`. `Intl.DateTimeFormat` throws an error.
+- A date in a time zone that is not known is written in the one of the server, and a date that is not valid gives `Invalid Date`. `Intl.DateTimeFormat` throws a `RangeError`, and so do `try_time_zone` and `try_format`, which the port tool writes.
 - `is_same_secret` gives `false` for texts of different length. `timingSafeEqual` throws an error.
 - `sin`, `cos`, `exp`, `log` and their relatives can differ from Node in the last of 16 digits.
 - `iso_date` of a date that is not valid gives `undefined`. `toISOString` throws an error, and so does `valid_iso_date`, which the port tool writes in functions that can fail.

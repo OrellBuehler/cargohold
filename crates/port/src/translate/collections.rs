@@ -3,6 +3,7 @@ use oxc::ast::ast::{CallExpression, Expression};
 use super::{
     Kind, Part, Result, Term, Translator,
     callbacks::only_expressions,
+    changes::Target,
     conditions::Condition,
     part, stop,
     values::{Property, bare},
@@ -23,6 +24,14 @@ impl<'a> Translator<'_, 'a> {
                 return Term::new(code, Kind::Item);
             }
             Kind::Set => "values",
+            Kind::MaybeMap | Kind::MaybeSet => {
+                let method = match term.kind {
+                    Kind::MaybeMap => "entries",
+                    _ => "values",
+                };
+                let code = format!("{}.as_ref().map(|own| own.{method}())", term.code);
+                return Term::new(code, Kind::Owned);
+            }
             _ if has_pairs(term) => "entries",
             _ => return term.clone(),
         };
@@ -120,6 +129,7 @@ impl<'a> Translator<'_, 'a> {
                 "delete"
             }
             (Kind::Form | Kind::Map | Kind::Set, "has") => "contains",
+            (Kind::Json | Kind::Owned, "has") => "has_item",
             _ => return Ok(None),
         };
         let item = self.value(item)?;
@@ -209,6 +219,9 @@ impl<'a> Translator<'_, 'a> {
         }
         let object = match self.value(&callee.object) {
             Ok(term) if matches!(term.kind, Kind::Map | Kind::Set) && term.is_place => term,
+            Ok(term) if matches!(term.kind, Kind::Json | Kind::Owned) => {
+                return self.change_kept(&callee.object, method, &arguments);
+            }
             _ => return Ok(None),
         };
         let own = object.code.clone();
@@ -228,6 +241,36 @@ impl<'a> Translator<'_, 'a> {
             "{first}{own}.{method}({});",
             given.join(", ")
         )))
+    }
+
+    fn change_kept(
+        &mut self,
+        set: &Expression<'a>,
+        method: &str,
+        arguments: &[&Expression<'a>],
+    ) -> Result<Option<String>> {
+        let method = match (method, arguments) {
+            ("add", [_]) => "add_item",
+            ("clear", []) => "clear_items",
+            ("delete", [_]) => "delete_item",
+            _ => return Ok(None),
+        };
+        let target = self.target(set, Vec::new())?;
+        let item = match arguments.first() {
+            Some(item) => self.value(item)?,
+            None => Term::undefined(),
+        };
+        let (first, item) = match (&target, arguments.is_empty()) {
+            (_, true) => (String::new(), String::new()),
+            (Target::Entry(entry, _), _) => self.apart(&item, entry.map())?,
+            _ => (String::new(), self.by_reference(&item)?),
+        };
+        self.changed_target(&target)?;
+        self.forget_inside(&target);
+        match target.call(method, &item) {
+            Some(code) => Ok(Some(format!("{first}{code};"))),
+            None => stop("changes a set that cannot change in its place"),
+        }
     }
 
     pub fn object_function(
@@ -265,7 +308,9 @@ impl<'a> Translator<'_, 'a> {
                 };
                 let list = match list.kind {
                     Kind::Documents | Kind::Item => list,
-                    Kind::Map | Kind::Raw | Kind::Set => self.listed(&list),
+                    Kind::Map | Kind::MaybeMap | Kind::MaybeSet | Kind::Raw | Kind::Set => {
+                        self.listed(&list)
+                    }
                     _ => {
                         let list = self.json_option(&list, false)?;
                         Term::new(format!("join_lists([{list}])"), Kind::Item)

@@ -17,7 +17,7 @@ use oxc::{
 
 use super::{
     Body, Captures, Kind, LOOP, Local, Mode, Nothing, OWN, Output, Reason, Result, Source, Stop,
-    TAKEN, Term, Translation, Translator, attempts,
+    TAKEN, Target, Term, Translation, Translator, attempts,
     calls::{MAX_DEPTH, single},
     closures::{Uses, Work},
     dates::is_date,
@@ -27,8 +27,9 @@ use super::{
     lost::UNUSED,
     maybe::{LINK_OUTPUTS, SQL_OUTPUTS, optional},
     members::PARSED,
-    mentions, passed, replaced,
+    mentions, passed, places, replaced,
     responses::Answers,
+    several::{type_of_all, with_parts},
     source_of,
     states::SHARED,
     stop,
@@ -94,6 +95,8 @@ impl Function {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Given {
     BigInt,
+    Changed,
+    ChangedDocument,
     Cms,
     Date,
     Document,
@@ -123,6 +126,8 @@ impl Given {
     fn kind(self) -> Kind {
         match self {
             Self::BigInt => Kind::BigInt,
+            Self::Changed => Kind::Owned,
+            Self::ChangedDocument => Kind::Document,
             Self::Cms => Kind::Cms,
             Self::Date => Kind::Date,
             Self::Document => Kind::Document,
@@ -148,10 +153,28 @@ impl Given {
         }
     }
 
+    fn changed(self) -> Self {
+        match self {
+            Self::Document => Self::ChangedDocument,
+            Self::Json => Self::Changed,
+            own => own,
+        }
+    }
+
+    fn unchanged(self) -> Self {
+        match self {
+            Self::ChangedDocument => Self::Document,
+            Self::Changed => Self::Json,
+            own => own,
+        }
+    }
+
     fn rust(self, life: &str) -> String {
         match self {
             Self::Cms => format!("&{life}Cms"),
             Self::BigInt => "i128".into(),
+            Self::Changed => format!("&{life}mut Option<Value>"),
+            Self::ChangedDocument => format!("&{life}mut Document"),
             Self::Date => "f64".into(),
             Self::Map(true) => format!("&{life}mut Map"),
             Self::Map(false) => format!("&{life}Map"),
@@ -317,6 +340,18 @@ impl<'a> Translator<'_, 'a> {
         self.uses_of(file, nodes, function)
     }
 
+    fn changes_slot(&self, slot: &Slot<'a>) -> bool {
+        let scoping = self.project.files[self.file].semantic.scoping();
+        let name = slot
+            .pattern
+            .and_then(BindingPattern::get_binding_identifier);
+        slot.default.is_none()
+            && name.is_some_and(|name| {
+                let symbol = name.symbol_id();
+                !scoping.symbol_is_mutated(symbol) && self.is_changed(symbol)
+            })
+    }
+
     fn takes_parts(&self, file: FileId, source: &Source<'a>) -> bool {
         let mut parameters = source.parameters.items.iter();
         parameters.any(|own| self.project.parts_of(file, own).is_some())
@@ -416,9 +451,9 @@ impl<'a> Translator<'_, 'a> {
                 return known;
             }
             let is_condition = |_: &mut Self| match (single(source.body), source.body) {
-                (Some(body), _) => inner.is_boolean(body),
+                (Some(body), _) => inner.gives_boolean(body, true),
                 (None, Body::Statements(statements)) => {
-                    matches!(inner.guarded(statements), Ok(Some(_)))
+                    matches!(inner.guarded(statements, true), Ok(Some(_)))
                 }
                 _ => false,
             };
@@ -627,6 +662,7 @@ impl<'a> Translator<'_, 'a> {
             self.project.definitions.uses(key, function);
         } else {
             let is_shared = self.is_shared(file, &source);
+            let calls_itself = self.calls_itself(file, &source);
             let slots = slots(self.project, file, &source);
             let kinds = given
                 .iter()
@@ -671,7 +707,9 @@ impl<'a> Translator<'_, 'a> {
                     {
                         Given::Missing
                     }
-                    own if is_shared => own,
+                    Given::ChangedDocument => Given::Document,
+                    own @ (Given::Changed | Given::Document) if calls_itself => own.unchanged(),
+                    own if is_shared => own.unchanged(),
                     _ => Given::Json,
                 });
             match is_shared {
@@ -681,6 +719,7 @@ impl<'a> Translator<'_, 'a> {
         }
         let function = self.functions[&key].clone();
         let mut arguments = Vec::new();
+        let mut changed = Vec::new();
         for (at, (term, kind)) in given.iter().zip(&function.kinds).enumerate() {
             if *kind == Given::Missing && !term.is_nothing() {
                 return stop("calls a function with different values");
@@ -698,9 +737,23 @@ impl<'a> Translator<'_, 'a> {
                 Given::Map(true) | Given::Set(true) if term.kind == kind.kind() => {
                     self.lent_to_change(term)
                 }
+                Given::Changed | Given::ChangedDocument => {
+                    let code = self.lent_with_changes(term, *kind)?;
+                    changed.push((arguments.len(), term.code.clone()));
+                    code
+                }
+                Given::Document if self.given_as(term) == Given::ChangedDocument => {
+                    term.code.clone()
+                }
                 kind if self.given_as(term) == kind => self.lent_out(term),
                 _ => return stop("calls a function with different values"),
             });
+        }
+        for (at, name) in changed {
+            let mut others = arguments.iter().enumerate();
+            if others.any(|(other, code)| other != at && mentions(code, &name)) {
+                return stop("gives a function a value and a part of it to change");
+            }
         }
         let is_inside = function.code.is_empty();
         let is_in_circle = is_inside && function.is_shared && !self.names.contains(&function.name);
@@ -741,6 +794,7 @@ impl<'a> Translator<'_, 'a> {
             Output::MaybeDate(nothing) => Kind::MaybeDate(nothing),
             Output::Raw => Kind::Raw,
             Output::Set => Kind::Set,
+            Output::Several => Kind::Several,
             Output::Drizzle => Kind::Drizzle,
             Output::Fetched => Kind::Fetched,
             Output::Link => Kind::Link,
@@ -772,6 +826,7 @@ impl<'a> Translator<'_, 'a> {
                 constant: key.as_str().into(),
                 ..term
             },
+            _ if kind == Kind::Several => with_parts(term, &function.answers.parts),
             _ => term,
         })
     }
@@ -784,7 +839,11 @@ impl<'a> Translator<'_, 'a> {
                 Given::Json => true,
                 Given::Date => is_date(term),
                 Given::MaybeDate(_) => optional(term).is_some(),
-                Given::Map(true) | Given::Set(true) => term.kind == kind.kind(),
+                Given::ChangedDocument | Given::Map(true) | Given::Set(true) => {
+                    term.kind == kind.kind()
+                }
+                Given::Changed => term.kind != Kind::Document,
+                Given::Document if self.given_as(term) == Given::ChangedDocument => true,
                 Given::Missing => term.is_nothing(),
                 kind => self.given_as(term) == *kind,
             })
@@ -880,6 +939,30 @@ impl<'a> Translator<'_, 'a> {
             true => term.code.clone(),
             false => format!("&mut {}", bare(&term.code)),
         }
+    }
+
+    fn lent_with_changes(&mut self, term: &Term, kind: Given) -> Result<String> {
+        if !term.is_place {
+            let code = match kind {
+                Given::ChangedDocument => self.document(term)?,
+                _ => self.variable_code(term, true)?,
+            };
+            return Ok(format!("&mut {}", bare(&code)));
+        }
+        let is_given = self.given.get(&term.code) == Some(&kind);
+        let is_own = term.kind == kind.kind()
+            && (kind == Given::ChangedDocument || self.variables.contains(&term.code));
+        if !is_given && !is_own {
+            return stop(format!(
+                "changes `{}` in a function that calls itself",
+                term.code
+            ));
+        }
+        self.changed_target(&Target::Variable(term.code.clone()))?;
+        Ok(match is_given {
+            true => term.code.clone(),
+            false => format!("&mut {}", term.code),
+        })
     }
 
     fn lent_out(&self, term: &Term) -> String {
@@ -1027,7 +1110,11 @@ impl<'a> Translator<'_, 'a> {
             }
         }
         let mut last = Reason::from("calls a function");
-        for output in self.shared_outputs(key.0, source) {
+        let mut outputs = self.shared_outputs(key.0, source);
+        if self.makes_set(key.0, source) {
+            outputs.insert(0, Output::Set);
+        }
+        for output in outputs {
             match self.define_as(callee, key, source, function(output)) {
                 Ok(defined) => {
                     self.functions.insert(key, defined.into());
@@ -1100,6 +1187,10 @@ impl<'a> Translator<'_, 'a> {
                     function.kinds = defined.kinds;
                     continue;
                 }
+                if defined.answers.parts != function.answers.parts {
+                    function.answers = defined.answers;
+                    continue;
+                }
                 if defined.waits && !function.waits {
                     function.waits = true;
                     function.throws = true;
@@ -1134,6 +1225,11 @@ impl<'a> Translator<'_, 'a> {
         text.contains("Response")
     }
 
+    pub fn makes_set(&self, file: FileId, source: &Source<'a>) -> bool {
+        let text = source.span.source_text(self.project.files[file].source);
+        text.contains("new Set")
+    }
+
     pub fn own_outputs(&self, file: FileId, source: &Source<'a>) -> Vec<Output> {
         let text = source.span.source_text(self.project.files[file].source);
         let mut outputs = Vec::new();
@@ -1163,6 +1259,9 @@ impl<'a> Translator<'_, 'a> {
         }
         if self.project.uses_sql {
             outputs.extend(SQL_OUTPUTS);
+        }
+        if self.project.uses_sql || text.contains("Map") {
+            outputs.push(Output::Several);
         }
         outputs
     }
@@ -1260,7 +1359,10 @@ impl<'a> Translator<'_, 'a> {
         inner.lent.clear();
         inner.given.clear();
         inner.functions = self.functions.clone();
-        inner.answers = Answers::default();
+        inner.answers = Answers {
+            parts: function.answers.parts.clone(),
+            ..Answers::default()
+        };
         let reserved = inner.mode.reserved.iter().cloned();
         inner.names = reserved.chain([function.name.clone()]).collect();
         if function.is_shared {
@@ -1277,12 +1379,25 @@ impl<'a> Translator<'_, 'a> {
         if let Some(captures) = &mut inner.captures {
             captures.can_change = true;
         }
+        let slots = slots(self.project, key.0, source);
+        if self.calls_itself(key.0, source) {
+            let kinds = slots.iter().zip(&function.kinds);
+            let kinds = kinds.map(|(slot, kind)| match inner.changes_slot(slot) {
+                true => kind.changed(),
+                false if !function.is_shared && *kind == Given::Document => Given::Json,
+                false => *kind,
+            });
+            let kinds: Vec<Given> = kinds.collect();
+            if kinds != function.kinds {
+                return Ok(Function {
+                    kinds,
+                    ..function.clone()
+                });
+            }
+        }
         let mut parameters = Vec::new();
         let mut parts: BTreeMap<SymbolId, Vec<(String, Local)>> = BTreeMap::new();
-        for (slot, kind) in slots(self.project, key.0, source)
-            .iter()
-            .zip(&function.kinds)
-        {
+        for (slot, kind) in slots.iter().zip(&function.kinds) {
             let binding = slot
                 .pattern
                 .and_then(BindingPattern::get_binding_identifier);
@@ -1317,6 +1432,9 @@ impl<'a> Translator<'_, 'a> {
             if *kind == Given::Request {
                 inner.request = Some(name.clone());
             }
+            if *kind == Given::Changed {
+                inner.variables.insert(name.clone());
+            }
             let mut term = match kind {
                 Given::Missing => Term::undefined(),
                 Given::Promise => Term::new(format!("{name}.await?"), Kind::Owned),
@@ -1331,7 +1449,10 @@ impl<'a> Translator<'_, 'a> {
                     term = inner.with_default(term, default, pattern)?;
                 }
                 let mut term = Ok(term);
-                if !matches!(kind, Given::Missing | Given::Promise) {
+                if !matches!(
+                    kind,
+                    Given::Changed | Given::ChangedDocument | Given::Missing | Given::Promise
+                ) {
                     let mut first = std::mem::take(&mut inner.first);
                     term = inner.declare(pattern, term, &mut first);
                     inner.first = first;
@@ -1378,7 +1499,11 @@ impl<'a> Translator<'_, 'a> {
                         Given::Request if inner.changed.contains(name) => {
                             !self.project.leaves_request(key.0, source.span)
                         }
-                        Given::Map(true) | Given::Response | Given::Set(true) => false,
+                        Given::Changed
+                        | Given::ChangedDocument
+                        | Given::Map(true)
+                        | Given::Response
+                        | Given::Set(true) => false,
                         _ => inner.changed.contains(name),
                     })
                 || mentions(&code, inner.root))
@@ -1517,7 +1642,12 @@ impl<'a> Translator<'_, 'a> {
             if !own.contains(name)
                 && !matches!(
                     kind,
-                    Given::BigInt | Given::Function(_) | Given::Json | Given::Transaction
+                    Given::BigInt
+                        | Given::Changed
+                        | Given::ChangedDocument
+                        | Given::Function(_)
+                        | Given::Json
+                        | Given::Transaction
                 )
             {
                 shared.push(name);
@@ -1527,6 +1657,17 @@ impl<'a> Translator<'_, 'a> {
         let mut code = code.replace(MARK, &given);
         for name in shared {
             code = passed(&code, name);
+        }
+        for (name, kind) in parameters.iter().zip(&function.kinds) {
+            if matches!(kind, Given::Changed | Given::ChangedDocument) {
+                let ends = |own: &usize| {
+                    code[..*own].ends_with('&') && !code[own + name.len()..].starts_with('.')
+                };
+                let all: Vec<usize> = places(&code, name).filter(ends).collect();
+                for at in all.into_iter().rev() {
+                    code.insert(at, '*');
+                }
+            }
         }
         let mut code = without_taken(code.replace([CIRCLE, OWN], ""));
         for own in outer.iter().filter(|own| own.is_changed && !own.is_state) {
@@ -1544,10 +1685,13 @@ impl<'a> Translator<'_, 'a> {
         });
         let nested: String = nested.map(|own| format!("{}\n", own.code)).collect();
         let code = nested + &code;
-        let output = function.output.rust();
+        let output = match function.output {
+            Output::Several => type_of_all(&inner.answers.parts),
+            output => output.rust().into(),
+        };
         let output = match function.throws || is_waiting {
             true => format!("Result<{output}>"),
-            false => output.into(),
+            false => output,
         };
         let types = types.join(", ");
         let lives = match (is_boxed || types.contains("'f"), types.contains("'w")) {

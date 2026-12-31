@@ -203,11 +203,12 @@ impl<'a> Translator<'_, 'a> {
         for option in &values {
             let (key, value) = match option {
                 Options::One(key, value) => (key, value),
-                Options::Sometimes(test, is_met, given) => {
-                    if given.iter().any(|(key, _)| method.takes.contains(&&**key)) {
+                Options::Sometimes(test, given) => {
+                    let mut keys = given.iter().flatten().map(|(key, _)| key.as_str());
+                    if keys.any(|key| method.takes.contains(&key)) {
                         return stop(format!("spreads the options of `{name}`"));
                     }
-                    code.push_str(&self.option_sometimes((test, *is_met), given, has_request)?);
+                    code.push_str(&self.option_sometimes(test, given, has_request)?);
                     continue;
                 }
             };
@@ -341,6 +342,9 @@ impl<'a> Translator<'_, 'a> {
             "flattenLocales" | "overrideLock" | "pagination" if may_be_missing => {
                 format!("{}.defined_or(true).is_truthy()", self.reference(&term)?)
             }
+            "overrideAccess" if may_be_missing => {
+                format!("{}.given_or(true).is_truthy()", self.reference(&term)?)
+            }
             "req" => match term.kind {
                 Kind::Request => format!("&{}", term.code),
                 _ => return stop("computes the request"),
@@ -400,6 +404,7 @@ impl<'a> Translator<'_, 'a> {
                 false => format!("{}.as_str()", self.text(&term)?),
             },
             "user" if term.code.ends_with("req.user") => format!("{}.clone()", term.code),
+            "user" => format!("user_of({})", self.by_reference(&term)?),
             "context" if term.kind == Kind::Context => format!("{}.to_document()", term.code),
             "context" => self.document(&term)?,
             "select" if term.constant.is_object() => selected(&term.constant),

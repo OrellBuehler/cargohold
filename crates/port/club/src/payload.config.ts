@@ -9,6 +9,7 @@ import { Goods, Numbers, Orders } from './collections/shop'
 import { feed } from './endpoints/feeds'
 import { fault, health } from './endpoints/health'
 import { search } from './endpoints/members'
+import { rights, settings, titles, totals } from './endpoints/stats'
 import { Notice } from './globals/notice'
 import { cleanUp, noteGood, remindMembers, report } from './jobs'
 import { rememberError } from './lib/faults'
@@ -18,11 +19,15 @@ const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export default buildConfig({
   admin: { user: Users.slug, importMap: { baseDir: path.resolve(dirname) } },
+  blocks: [
+    { slug: 'quote', fields: [{ name: 'text', type: 'text' }] },
+    { slug: 'map', fields: [{ name: 'place', type: 'text' }] },
+  ],
   collections: [Users, Teams, Events, News, AuditLog, Goods, Numbers, Orders],
   cookiePrefix: 'club',
   db: postgresAdapter({ pool: { connectionString: process.env.DATABASE_URL || '' } }),
   editor: lexicalEditor(),
-  endpoints: [{ handler: feed, method: 'get', path: '/feed.xml' }, search, health, fault],
+  endpoints: [{ handler: feed, method: 'get', path: '/feed.xml' }, search, health, fault, rights, settings, titles, totals],
   globals: [Notice],
   hooks: { afterError: [rememberError] },
   jobs: {

@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use cargohold_auth::NewSession;
-use cargohold_contracts::{Cms, Document, Error, Req, Result, SanitizedCollection, Value, json};
+use cargohold_contracts::{
+    Cms, Document, Error, Permission, Req, Result, SanitizedCollection, Value, json,
+};
 
 use crate::{Js, Prop, hmac_sha256, now_ms, sha256_hex, stringify};
 
@@ -27,6 +29,12 @@ pub fn payload_cookie(cms: &Cms, collection: Collection<'_>, token: impl Js) -> 
 pub fn expired_payload_cookie(cms: &Cms, collection: Collection<'_>) -> Result<String> {
     let cookie = cargohold_auth::expired_cookie(&cms.config, known(collection)?)?;
     Ok(cookie.to_str()?.into())
+}
+
+pub async fn access_results(req: &Req) -> Result<Value> {
+    let auth = &req.cms.operations.auth;
+    let permissions = auth.permissions(req.clone(), Permission::new()).await?;
+    Ok(json!(permissions))
 }
 
 pub fn extract_jwt(req: &Req) -> Option<String> {

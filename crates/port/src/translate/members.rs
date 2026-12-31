@@ -56,7 +56,6 @@ pub enum Kind {
     Link,
     LinkParams,
     Marks,
-    Localization,
     Logger,
     Map,
     Method,
@@ -89,6 +88,7 @@ pub enum Kind {
     Schema,
     SchemaError,
     Sessions,
+    Several,
     Set,
     Sql,
     SqlParts,
@@ -245,7 +245,6 @@ pub const DATABASE: &[Member] = &[
 
 pub const CONFIG: &[Member] = &[
     ("cookiePrefix", ".cookie_prefix", Text),
-    ("localization", ".localization", Kind::Localization),
     ("routes", ".routes", Fields(ROUTES)),
     ("serverURL", ".server_url", Text),
 ];
@@ -289,7 +288,6 @@ pub const DISTINCT: &[Member] = &[
 pub const COUNT: &[Member] = &[("totalDocs", ".total_docs", Integer)];
 
 pub const AUTHENTICATED: &[Member] = &[
-    ("permissions", ".permissions", Kind::Unknown("permissions")),
     ("responseHeaders", ".response_headers", Headers),
     ("user", ".user", Optional),
 ];

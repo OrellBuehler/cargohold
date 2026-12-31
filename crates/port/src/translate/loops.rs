@@ -39,9 +39,12 @@ const UNUSUAL_COUNT: &str = "counts in an unusual way";
 pub const NOTHING: &str = "\u{5}nothing";
 pub const CONTINUE_EACH: &str = "continue '\0;";
 const CHANGES: &[&str] = &[
+    "add_item",
     "append",
     "as_mut",
     "assign",
+    "clear_items",
+    "delete_item",
     "place_at",
     "rearrange",
     "shift_remove",

@@ -19,6 +19,7 @@ use super::{
     lost::NOTHING,
     part,
     responses::Answers,
+    several::{Several, with_parts},
     statements::branch,
     stop,
     values::{Property, bare, constant_code, constant_text},
@@ -38,7 +39,7 @@ pub const VALIDATORS: [&str; 10] = [
 ];
 const SPECIAL_CASES: [&str; 4] = ["az", "el", "lt", "tr"];
 
-fn is_optional(callee: &Expression<'_>) -> bool {
+pub fn is_optional(callee: &Expression<'_>) -> bool {
     match part(callee) {
         Some(Part::Static(member)) => member.optional || is_optional(&member.object),
         _ => false,
@@ -123,7 +124,11 @@ pub fn is_plain(callee: &Expression) -> bool {
 }
 
 impl<'a> Translator<'_, 'a> {
-    pub fn call_condition(&mut self, call: &CallExpression<'a>) -> Result<Option<Condition>> {
+    pub fn call_condition(
+        &mut self,
+        call: &CallExpression<'a>,
+        is_test: bool,
+    ) -> Result<Option<Condition>> {
         if let Some(condition) = self.package_condition(call)? {
             return Ok(Some(condition));
         }
@@ -147,8 +152,9 @@ impl<'a> Translator<'_, 'a> {
             }
             _ if is_plain(&call.callee) || self.is_own_member(&call.callee) => {
                 let names = self.names.clone();
-                return match self.inline(call)? {
-                    Some(Inlined::Condition(condition)) => Ok(Some(condition)),
+                return match self.inline(call, is_test) {
+                    Ok(Some(Inlined::Condition(condition))) => Ok(Some(condition)),
+                    Err(own) if !self.may_give_several(call) => Err(own),
                     _ => {
                         self.names = names;
                         Ok(None)
@@ -369,10 +375,18 @@ impl<'a> Translator<'_, 'a> {
         let Some(Part::Static(callee)) = part(&call.callee) else {
             return Ok(term);
         };
-        if !callee.optional || !matches!(term.kind, Kind::Integer | Kind::Number | Kind::Text) {
+        let is_known = !matches!(
+            term.kind,
+            Kind::Bool | Kind::Integer | Kind::Number | Kind::Text
+        );
+        if is_known || !is_optional(&call.callee) {
             return Ok(term);
         }
         let object = self.try_out(|own| own.value(&callee.object))?;
+        if matches!(object.kind, Kind::MaybeMap | Kind::MaybeSet) {
+            let code = term.code.replace(".is_some_and(", ".map(");
+            return Ok(Term::new(code, Kind::Scalar));
+        }
         let can_be_missing = matches!(
             object.kind,
             Kind::Entry
@@ -458,7 +472,7 @@ impl<'a> Translator<'_, 'a> {
         if let Some(term) = self.call_choice(call)? {
             return Ok(term);
         }
-        if let Some(condition) = self.call_condition(call)? {
+        if let Some(condition) = self.call_condition(call, false)? {
             return Ok(super::values::boolean(condition.into_code()));
         }
         if let Some(term) = self.inline_schema(call.span)? {
@@ -834,16 +848,36 @@ impl<'a> Translator<'_, 'a> {
         if let Some(term) = self.call_own(call)? {
             return Ok(term);
         }
-        match self.inline(call)? {
-            Some(Inlined::Value(term)) => Ok(term),
-            Some(Inlined::Condition(condition)) => {
+        match self.inline(call, false) {
+            Ok(Some(Inlined::Value(term))) => Ok(term),
+            Ok(Some(Inlined::Condition(condition))) => {
                 Ok(super::values::boolean(condition.into_code()))
             }
-            None => self.own_value(call),
+            Ok(None) => self.own_value(call),
+            Err(Stop::Reason(reason)) if self.may_give_several(call) => {
+                match self.own_steps(call, Output::Several) {
+                    Err(Stop::Reason(_)) => stop(reason),
+                    term => term,
+                }
+            }
+            Err(stop) => Err(stop),
         }
     }
 
-    fn inline(&mut self, call: &CallExpression<'a>) -> Result<Option<Inlined>> {
+    fn may_give_several(&mut self, call: &CallExpression<'a>) -> bool {
+        self.try_out(|own| match own.helper(call) {
+            Ok((inner, source)) => {
+                matches!(single(source.body), Some(body)
+                    if matches!(body.get_inner_expression(), Expression::ObjectExpression(_)))
+                    && own
+                        .own_outputs(inner.file, &source)
+                        .contains(&Output::Several)
+            }
+            Err(_) => false,
+        })
+    }
+
+    fn inline(&mut self, call: &CallExpression<'a>, is_test: bool) -> Result<Option<Inlined>> {
         let is_made = self.is_made(&call.callee);
         if !is_plain(&call.callee) && !self.is_own_member(&call.callee) && !is_made {
             return Ok(None);
@@ -869,7 +903,7 @@ impl<'a> Translator<'_, 'a> {
         if !inner.first.is_empty() {
             return Ok(None);
         }
-        let place = inner.place(source.span, self.snippet(&call.callee));
+        let place = inner.place(source.span, (self.snippet(&call.callee), is_test));
         match self.recalled(place) {
             Some(Err(known)) => return Err(known),
             Some(Ok(_)) => return Ok(None),
@@ -877,7 +911,7 @@ impl<'a> Translator<'_, 'a> {
         }
         self.remembered(
             place,
-            |own| own.inlined(call, (inner, source)),
+            |own| own.inlined(call, (inner, source), is_test),
             |result| match result {
                 Err(stop) => Some(Err(stop.clone())),
                 Ok(None) => Some(Ok(false)),
@@ -890,13 +924,14 @@ impl<'a> Translator<'_, 'a> {
         &mut self,
         call: &CallExpression<'a>,
         (mut inner, source): (Self, Source<'a>),
+        is_test: bool,
     ) -> Result<Option<Inlined>> {
         let result = match (single(source.body), source.body) {
-            (Some(body), _) if inner.is_boolean(body) => {
+            (Some(body), _) if inner.gives_boolean(body, is_test) => {
                 inner.condition(body).map(Inlined::Condition)
             }
             (Some(body), _) => inner.any_value(body).map(Inlined::Value),
-            (None, Body::Statements(statements)) => match inner.guarded(statements)? {
+            (None, Body::Statements(statements)) => match inner.guarded(statements, is_test)? {
                 Some(condition) => Ok(Inlined::Condition(condition)),
                 None => return Ok(None),
             },
@@ -914,7 +949,9 @@ impl<'a> Translator<'_, 'a> {
     pub fn has_steps(&mut self, call: &CallExpression<'a>, output: Output) -> bool {
         (is_plain(&call.callee) || self.is_own_member(&call.callee) || self.is_made(&call.callee))
             && (!self.is_own_call(call) || !output.is_plain() && self.is_shared_call(call))
-            && self.try_out(|own| matches!(own.inline(call), Ok(None)) && own.helper(call).is_ok())
+            && self.try_out(|own| {
+                matches!(own.inline(call, false), Ok(None)) && own.helper(call).is_ok()
+            })
     }
 
     pub fn body(&mut self, body: Body<'a>, output: Output) -> Result<String> {
@@ -957,6 +994,15 @@ impl<'a> Translator<'_, 'a> {
                 },
                 answer => answer,
             };
+        }
+        let makes_set = self.try_out(|own| {
+            matches!(own.helper(call), Ok((inner, source)) if own.makes_set(inner.file, &source))
+        });
+        if makes_set {
+            match self.own_steps(call, Output::Set) {
+                Err(Stop::Reason(_)) => {}
+                term => return term,
+            }
         }
         match self.own_json(call) {
             Err(Stop::Reason(reason)) => {
@@ -1088,6 +1134,15 @@ impl<'a> Translator<'_, 'a> {
     ) -> Result<Term> {
         let throws = std::mem::replace(&mut inner.mode.throws, false);
         inner.mode.fills_output = false;
+        let mut parts = Several::new();
+        if output == Output::Several {
+            let (mut first, _) = self.helper(call)?;
+            first.mode.throws = true;
+            first.mode.fills_output = false;
+            first.body(source.body, output)?;
+            parts = first.answers.parts;
+        }
+        inner.answers.parts.clone_from(&parts);
         let mut code = inner.body(source.body, output);
         if let Err(Stop::Fills(place)) = code {
             return stop(format!("sets a property of `{place}` and returns a value"));
@@ -1103,6 +1158,7 @@ impl<'a> Translator<'_, 'a> {
             }
             (inner, _) = self.helper(call)?;
             inner.mode.fills_output = false;
+            inner.answers.parts.clone_from(&parts);
             code = inner.body(source.body, output);
         }
         let code = code.map_err(|stop| self.inside_of(call, stop))?;
@@ -1134,9 +1190,12 @@ impl<'a> Translator<'_, 'a> {
             (Output::Sql, ..) => Kind::Sql,
             _ => Kind::Owned,
         };
-        let with_key = |term: Term| Term {
-            constant: answers.key.map_or(Value::Null, Value::from),
-            ..term
+        let with_key = |term: Term| match output {
+            Output::Several => with_parts(term, &parts),
+            _ => Term {
+                constant: answers.key.map_or(Value::Null, Value::from),
+                ..term
+            },
         };
         if waits || super::waits(&code) {
             if output == Output::String {
@@ -1375,22 +1434,28 @@ impl<'a> Translator<'_, 'a> {
 }
 
 impl<'a> Translator<'_, 'a> {
-    pub fn guarded(&mut self, statements: &'a [Statement<'a>]) -> Result<Option<Condition>> {
+    pub fn guarded(
+        &mut self,
+        statements: &'a [Statement<'a>],
+        is_test: bool,
+    ) -> Result<Option<Condition>> {
         let (Some(first), rest) = (statements.first(), statements.get(1..).unwrap_or_default())
         else {
             return Ok(None);
         };
         match first {
             Statement::ReturnStatement(statement) => match &statement.argument {
-                Some(value) if self.is_boolean(value) => self.condition(value).map(Some),
+                Some(value) if self.gives_boolean(value, is_test) => {
+                    self.condition(value).map(Some)
+                }
                 _ => Ok(None),
             },
             Statement::IfStatement(statement) => {
                 let test = self.condition(&statement.test)?;
-                let yes = self.guarded(branch(&statement.consequent))?;
+                let yes = self.guarded(branch(&statement.consequent), is_test)?;
                 let no = match &statement.alternate {
-                    Some(alternate) => self.guarded(branch(alternate))?,
-                    None => self.guarded(rest)?,
+                    Some(alternate) => self.guarded(branch(alternate), is_test)?,
+                    None => self.guarded(rest, is_test)?,
                 };
                 Ok(yes.zip(no).map(|(yes, no)| test.choose(yes, no)))
             }

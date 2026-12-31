@@ -43,6 +43,7 @@ mod responses;
 mod rich_texts;
 mod schedules;
 mod schemas;
+mod several;
 mod shares;
 mod sql;
 mod statements;
@@ -102,9 +103,9 @@ pub use functions::{HELPER, Helper};
 pub use lost::{Deed, deeds};
 use made::Made;
 use members::{
-    ADDRESS, CMS, COLLECTION_CONFIG, COLLECTION_IN, COLLECTION_PARTS, CONFIG, DATABASE, FETCHED,
-    GLOBAL_PARTS, Kind, LINK, Member, Nothing, PARSED, Parameters, REQUEST, TOOL_RESPONSE, UPLOAD,
-    parameters,
+    ADDRESS, AUTHENTICATED, CMS, COLLECTION_CONFIG, COLLECTION_IN, COLLECTION_PARTS, CONFIG,
+    DATABASE, FETCHED, GLOBAL_PARTS, Kind, LINK, Member, Nothing, PARSED, Parameters, REQUEST,
+    TOOL_RESPONSE, UPLOAD, parameters,
 };
 use operations::FILE_PART;
 pub use outputs::Output;
@@ -1080,7 +1081,7 @@ fn without_changes(code: &str, name: &str) -> String {
     for at in 0..rest.len() {
         let after = rest[at..].concat();
         let after = &scope_of(&after[statement_end(&after)..], name);
-        if !loops::is_changed_in(after, name) && !after.contains(&format!("&mut {name}")) {
+        if !locks::is_changed_in(after, name) && !after.contains(&format!("&mut {name}")) {
             let kept = code.len() - declaration.len();
             code.replace_range(kept.., &format!("let {name} = "));
         }
@@ -1993,6 +1994,9 @@ impl<'t, 'a> Translator<'t, 'a> {
         if term.kind == Kind::Parts {
             return self.part_of(term, key);
         }
+        if term.kind == Kind::Several {
+            return Ok(self.part_of_several(term, key));
+        }
         if self.is_filled(&term.code, key) {
             return stop(format!("reads `{key}` after it changed"));
         }
@@ -2070,14 +2074,22 @@ impl<'t, 'a> Translator<'t, 'a> {
                 _ => stop(format!("reads `{key}` of a response")),
             },
             Kind::Collections => self.computed(term, &Term::constant(key.into())),
+            Kind::Fields(AUTHENTICATED) if key == "permissions" => Ok(Term::new(
+                format!("part_of(&{}.permissions)", term.code),
+                Kind::Owned,
+            )),
             Kind::Fields(COLLECTION_IN) if key == "config" => Ok(Term {
                 kind: Kind::Fields(COLLECTION_CONFIG),
                 ..term.clone()
             }),
-            Kind::Fields(CONFIG) if matches!(key, "collections" | "globals") => Ok(Term::new(
-                format!("listed_{key}(&{})", term.code),
-                Kind::Json,
-            )),
+            Kind::Fields(CONFIG)
+                if matches!(key, "blocks" | "collections" | "globals" | "localization") =>
+            {
+                Ok(Term::new(
+                    format!("listed_{key}(&{})", term.code),
+                    Kind::Json,
+                ))
+            }
             Kind::Fields(CONFIG) if matches!(key, "admin" | "cors" | "csrf" | "custom") => {
                 let code = format!("part_of(&{}.{key})", term.code);
                 Ok(Term::new(code, Kind::Owned))
@@ -2205,16 +2217,6 @@ impl<'t, 'a> Translator<'t, 'a> {
                 format!("{}.get({})", term.code, quote(key)),
                 Kind::Owned,
             )),
-            Kind::Localization => {
-                let part = match key {
-                    "defaultLocale" => "&localization.default_locale",
-                    _ => return stop(format!("reads `{key}` of the localization")),
-                };
-                Ok(Term::new(
-                    format!("{}.as_ref().map(|localization| {part})", term.code),
-                    Kind::Scalar,
-                ))
-            }
             Kind::I18n if key == "language" => {
                 Ok(Term::place(format!("{}.language", term.code), Kind::Scalar))
             }

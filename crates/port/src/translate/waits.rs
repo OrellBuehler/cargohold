@@ -20,6 +20,7 @@ use super::{
     mentions,
     outputs::{Output, as_result},
     part, stop,
+    tasks::STARTS_CHANGE,
     values::Property,
     waits,
 };
@@ -890,6 +891,7 @@ impl<'a> Translator<'_, 'a> {
             Ok(own.awaited_effect(expression)?.unwrap_or_default())
         });
         if let Err(Stop::Reason(reason)) = &code
+            && !reason.is(STARTS_CHANGE)
             && is_plain(&call.callee)
             && self.helper(call).is_ok()
         {

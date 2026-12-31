@@ -22,6 +22,22 @@ fn without_nulls(value: Value) -> Value {
     }
 }
 
+fn localization_of(config: &SanitizedConfig) -> Value {
+    let Some(own) = &config.localization else {
+        return false.into();
+    };
+    let mut localization = json!(own);
+    let locales = localization["locales"].as_array_mut();
+    for locale in locales.into_iter().flatten() {
+        if locale["code"] == locale["label"] && locale.get("rtl").is_none() {
+            locale["rtl"] = false.into();
+        }
+    }
+    let codes = own.locales.iter().map(|locale| locale.code.as_str());
+    localization["localeCodes"] = codes.collect();
+    localization
+}
+
 fn listed(config: &Arc<SanitizedConfig>) -> &'static Listed {
     let known = KNOWN.read().unwrap_or_else(PoisonError::into_inner);
     let is_own = |own: &Weak<SanitizedConfig>| own.as_ptr() == Arc::as_ptr(config);
@@ -30,8 +46,10 @@ fn listed(config: &Arc<SanitizedConfig>) -> &'static Listed {
     }
     drop(known);
     let config_value = json!({
+        "blocks": config.blocks,
         "collections": config.collections,
         "globals": config.globals,
+        "localization": localization_of(config),
     });
     let listed = Box::leak(Box::new(Listed {
         config: without_nulls(config_value),
@@ -47,12 +65,20 @@ pub fn part_of(part: &impl Serialize) -> Option<Value> {
     (!value.is_null()).then(|| without_nulls(value))
 }
 
+pub fn listed_blocks(config: &Arc<SanitizedConfig>) -> Option<&'static Value> {
+    listed(config).config.get("blocks")
+}
+
 pub fn listed_collections(config: &Arc<SanitizedConfig>) -> Option<&'static Value> {
     listed(config).config.get("collections")
 }
 
 pub fn listed_globals(config: &Arc<SanitizedConfig>) -> Option<&'static Value> {
     listed(config).config.get("globals")
+}
+
+pub fn listed_localization(config: &Arc<SanitizedConfig>) -> Option<&'static Value> {
+    listed(config).config.get("localization")
 }
 
 pub fn collections_by_slug(config: &Arc<SanitizedConfig>) -> Option<&'static Value> {

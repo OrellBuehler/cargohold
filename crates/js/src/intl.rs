@@ -1,18 +1,23 @@
 use std::{collections::HashMap, sync::LazyLock};
 
-use cargohold_contracts::js_number_to_string;
+use cargohold_contracts::{Error, Result, Value, js_number_to_string};
 use jiff::tz::TimeZone;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use crate::{
     Js,
     date::{fields, get_utc_day, offset_in},
     pattern,
+    view::View,
 };
 
 const USUAL_LOCALE: &str = "en-US";
 const DATE_COUNT: usize = 135;
 const WEEKDAY_TIMES: usize = 14;
+const THAI_ERA: &str = "พ.ศ.";
+const KEPT_DATES: &str = "[[DateTimeFormat]]";
+const KEPT_NUMBERS: &str = "[[NumberFormat]]";
 
 #[derive(Deserialize)]
 struct Data {
@@ -120,21 +125,21 @@ impl Locale {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 enum Display {
     Code,
     Narrow,
     Symbol,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 enum Unit {
     Currency,
     Decimal,
     Percent,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct NumberFormat {
     locale: String,
     unit: Unit,
@@ -226,6 +231,10 @@ impl NumberFormat {
     pub fn ungrouped(mut self) -> Self {
         self.is_grouped = false;
         self
+    }
+
+    pub fn kept(&self) -> Value {
+        json!({ KEPT_NUMBERS: self })
     }
 
     pub fn shown(&self, value: impl Js) -> String {
@@ -408,10 +417,10 @@ impl Number {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct DateFormat {
     locale: Option<String>,
-    zone: Option<TimeZone>,
+    zone: Option<String>,
     date_style: usize,
     time_style: usize,
     weekday: usize,
@@ -504,18 +513,59 @@ impl DateFormat {
     }
 
     pub fn time_zone(mut self, name: impl Js) -> Self {
-        self.zone = TimeZone::get(&name.to_text()).ok();
+        self.zone = Some(name.to_text());
         self
     }
 
+    pub fn try_time_zone(self, name: impl Js) -> Result<Self> {
+        if name.is_undefined() {
+            return Ok(self);
+        }
+        let zone = name.to_text();
+        match is_known_time_zone(&zone) {
+            true => Ok(self.time_zone(zone)),
+            false => {
+                let message = format!("Invalid time zone specified: {zone}");
+                Err(Error::internal(message).with_name("RangeError"))
+            }
+        }
+    }
+
+    pub fn kept(&self) -> Value {
+        json!({ KEPT_DATES: self })
+    }
+
     pub fn format(&self, time: f64) -> String {
+        let parts = self.parts(time);
+        parts.map_or("Invalid Date".into(), |parts| {
+            let text: String = parts.into_iter().map(|(_, text)| text).collect();
+            text.replace('\u{202f}', " ")
+        })
+    }
+
+    pub fn try_format(&self, time: f64) -> Result<String> {
+        self.parts(time)
+            .map(|_| self.format(time))
+            .ok_or_else(invalid_time)
+    }
+
+    pub fn format_to_parts(&self, time: f64) -> Result<Value> {
+        let parts = self.parts(time).ok_or_else(invalid_time)?;
+        let parts = parts.into_iter();
+        Ok(parts
+            .map(|(kind, text)| json!({ "type": kind, "value": text }))
+            .collect())
+    }
+
+    fn parts(&self, time: f64) -> Option<Vec<(&'static str, String)>> {
         let locale = Locale::named(&self.locale.as_deref().unwrap_or(USUAL_LOCALE));
         let dates = locale.dates.or(DATA.locales["en"].dates).unwrap_or(0);
         let dates = &DATA.dates[dates];
-        let zone = self.zone.clone().unwrap_or_else(TimeZone::system);
-        let clock = time + offset_in(time, &zone);
+        let zone = self.zone.as_ref();
+        let zone = zone.and_then(|zone| TimeZone::get(zone).ok());
+        let clock = time + offset_in(time, &zone.unwrap_or_else(TimeZone::system));
         if clock.is_nan() {
-            return "Invalid Date".into();
+            return None;
         }
         let date = self.date_place().map(|place| pattern(dates.dates, place));
         let hours = self.time_place().map(|place| pattern(dates.times, place));
@@ -540,7 +590,7 @@ impl DateFormat {
             }
             (date, hours) => date.or(hours).unwrap_or_default().into(),
         };
-        locale.dated(dates, &pattern, clock, self.cycle)
+        Some(locale.dated(dates, &pattern, clock, self.cycle))
     }
 
     fn has_only_weekday(&self) -> bool {
@@ -572,7 +622,13 @@ impl DateFormat {
 }
 
 impl Locale {
-    fn dated(&self, dates: &Dates, pattern: &str, clock: f64, cycle: usize) -> String {
+    fn dated(
+        &self,
+        dates: &Dates,
+        pattern: &str,
+        clock: f64,
+        cycle: usize,
+    ) -> Vec<(&'static str, String)> {
         let [year, month, day, hour, minute, second, _] = fields(clock).map(|field| field as i64);
         let name = |lists: &[usize], place: char, at: i64| {
             let list = place
@@ -587,40 +643,89 @@ impl Locale {
             0 => first.parse().unwrap_or(0),
             hour => hour,
         };
-        let mut text = String::new();
+        let mut parts = Vec::new();
         let mut rest = pattern;
         while let Some((start, end)) = rest.split_once('{') {
-            text.push_str(start);
             let (token, next) = end.split_once('}').unwrap_or((end, ""));
             rest = next;
             let mut letters = token.chars();
             let (kind, length) = (letters.next(), letters.next().unwrap_or('0'));
-            let number = match kind {
-                Some('y') if length == '2' => (year + dates.years).rem_euclid(100),
-                Some('y') => year + dates.years,
-                Some('M') => month + 1,
-                Some('d') => day,
-                Some('h') => hour_shown,
-                Some('m') => minute,
-                Some('s') => second,
-                Some('L') => {
-                    text.push_str(&name(&dates.months, length, month));
-                    continue;
-                }
-                Some('E') => {
-                    text.push_str(&name(&dates.weekdays, length, get_utc_day(clock) as i64));
-                    continue;
-                }
-                _ => {
-                    text.push_str(&name(&dates.periods, length, hour));
-                    continue;
-                }
+            let written = |number: i64| {
+                self.written(match length {
+                    '2' => format!("{number:02}"),
+                    _ => number.to_string(),
+                })
             };
-            text.push_str(&self.written(match length {
-                '2' => format!("{number:02}"),
-                _ => number.to_string(),
-            }));
+            let year = year + dates.years;
+            let (kind, text) = match kind {
+                Some('y') if length == '2' => ("year", written(year.rem_euclid(100))),
+                Some('y') => ("year", written(year)),
+                Some('M') => ("month", written(month + 1)),
+                Some('d') => ("day", written(day)),
+                Some('h') => ("hour", written(hour_shown)),
+                Some('m') => ("minute", written(minute)),
+                Some('s') => ("second", written(second)),
+                Some('L') => ("month", name(&dates.months, length, month)),
+                Some('E') => {
+                    let day = get_utc_day(clock) as i64;
+                    ("weekday", name(&dates.weekdays, length, day))
+                }
+                _ => ("dayPeriod", name(&dates.periods, length, hour)),
+            };
+            match start.split_once(THAI_ERA) {
+                Some((before, after)) => parts.extend([
+                    ("literal", before.to_string()),
+                    ("era", THAI_ERA.to_string()),
+                    ("literal", after.to_string()),
+                ]),
+                None => parts.push(("literal", start.to_string())),
+            }
+            parts.push((kind, text));
         }
-        text + rest
+        parts.push(("literal", rest.to_string()));
+        parts.retain(|(_, text)| !text.is_empty());
+        parts
+    }
+}
+
+fn invalid_time() -> Error {
+    Error::internal("Invalid time value").with_name("RangeError")
+}
+
+fn no_format() -> Error {
+    Error::internal("format is not a function").with_name("TypeError")
+}
+
+pub enum KeptFormat {
+    Date(DateFormat),
+    Number(NumberFormat),
+}
+
+impl KeptFormat {
+    pub fn of(value: impl Js) -> Result<Self> {
+        let View::Object(value) = value.view() else {
+            return Err(no_format());
+        };
+        let dates = value.get(KEPT_DATES).map(DateFormat::deserialize);
+        let numbers = value.get(KEPT_NUMBERS).map(NumberFormat::deserialize);
+        match (dates, numbers) {
+            (Some(Ok(own)), _) => Ok(Self::Date(own)),
+            (_, Some(Ok(own))) => Ok(Self::Number(own)),
+            _ => Err(no_format()),
+        }
+    }
+
+    pub fn format(&self, value: f64) -> Result<String> {
+        match self {
+            Self::Date(own) => own.try_format(value),
+            Self::Number(own) => Ok(own.format(value)),
+        }
+    }
+
+    pub fn format_to_parts(&self, value: f64) -> Result<Value> {
+        match self {
+            Self::Date(own) => own.format_to_parts(value),
+            Self::Number(_) => Err(Error::internal("the parts of numbers are not written yet")),
+        }
     }
 }

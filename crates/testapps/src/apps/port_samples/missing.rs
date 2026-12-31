@@ -1,5 +1,5 @@
 use cargohold::{
-    BeforeChangeArgs, Document, Value,
+    BeforeChangeArgs, Document, Value, document,
     js::{Assign, Js, Map, Prop, add, from_entries, join_lists, pair, run},
     json,
 };
@@ -290,5 +290,202 @@ pub fn missing_before_change_9(args: BeforeChangeArgs) -> Option<Document> {
             .with("rest", &rest)
             .with("name", source_2.prop(0))
             .with("isFine", source_2.prop(1).is_null()),
+    )
+}
+
+pub fn missing_before_change_10(args: BeforeChangeArgs) -> Option<Document> {
+    Some(
+        Document::new()
+            .with(
+                "none",
+                args.data
+                    .prop("missing")
+                    .if_present(|value| value.includes("x")),
+            )
+            .with(
+                "some",
+                args.data
+                    .prop("tags")
+                    .if_present(|value| value.includes("x")),
+            )
+            .with(
+                "certain",
+                args.data
+                    .prop("missing")
+                    .if_present(|value| value.starts_with("x"))
+                    .defined_or("unknown"),
+            )
+            .with(
+                "isNo",
+                args.data
+                    .prop("missing")
+                    .if_present(|value| value.starts_with("x"))
+                    .is(false),
+            )
+            .with(
+                "any",
+                args.data
+                    .prop("missing")
+                    .if_present(|value| {
+                        value
+                            .list()
+                            .is_some_and(|items| items.iter().any(|own| own.is("x")))
+                    })
+                    .defined_or("unknown"),
+            )
+            .with(
+                "or",
+                args.data
+                    .prop("missing")
+                    .if_present(|value| value.includes("x"))
+                    .truthy_or(Value::Null),
+            )
+            .with(
+                "deep",
+                args.data
+                    .prop("missing")
+                    .prop("tags")
+                    .if_present(|value| value.includes("x")),
+            )
+            .with(
+                "last",
+                args.data
+                    .prop("items")
+                    .prop(99)
+                    .prop("name")
+                    .if_present(|value| value.starts_with("a")),
+            ),
+    )
+}
+
+pub fn missing_before_change_11(args: BeforeChangeArgs) -> Option<Document> {
+    let is_every = args.data.prop("missing").if_present(|value| {
+        value
+            .list()
+            .is_some_and(|items| items.iter().all(|own| own.is("x")))
+    });
+    if args.data.prop("missing").includes("x") {
+        return Some(document! { "a": 1 });
+    }
+    Some(
+        Document::new()
+            .with("isEvery", is_every.defined_or("unknown"))
+            .with("isMissing", is_every.is_undefined())
+            .with("isNot", !is_every.is_truthy()),
+    )
+}
+
+pub fn missing_before_change_12(args: BeforeChangeArgs) -> Option<Document> {
+    let is_either = args
+        .data
+        .prop("tags")
+        .if_present(|value| value.includes("zz"))
+        .truthy_or(
+            args.data
+                .prop("missing")
+                .if_present(|value| value.includes("x")),
+        );
+    let is_both = args
+        .data
+        .prop("missing")
+        .if_present(|value| value.includes("x"))
+        .truthy_and(
+            args.data
+                .prop("tags")
+                .if_present(|value| value.includes("x")),
+        );
+    Some(
+        Document::new()
+            .with("isEither", is_either.defined_or("unknown"))
+            .with("isBoth", is_both.defined_or("unknown"))
+            .with(
+                "isNamed",
+                args.data.prop("missing").includes("x") || args.data.prop("name").is("x"),
+            )
+            .with(
+                "isOther",
+                (!args.data.prop("missing").includes("x")).truthy_and(
+                    args.data
+                        .prop("tags")
+                        .if_present(|value| value.includes("x")),
+                ),
+            )
+            .with_all((!args.data.prop("missing").includes("x")).truthy_and(json!({ "more": 1 })))
+            .with_all(
+                args.data
+                    .prop("missing")
+                    .if_present(|value| value.includes("x"))
+                    .truthy_and(json!({ "less": 1 })),
+            ),
+    )
+}
+
+pub fn missing_before_change_13(args: BeforeChangeArgs) -> Option<Document> {
+    Some(
+        Document::new()
+            .with(
+                "none",
+                args.data
+                    .prop("missing")
+                    .if_present(|value| value.includes("x"))
+                    .defined_or("unknown"),
+            )
+            .with(
+                "isSame",
+                args.data
+                    .prop("missing")
+                    .if_present(|value| value.includes("x"))
+                    .is(args
+                        .data
+                        .prop("tags")
+                        .if_present(|value| value.includes("zz"))),
+            )
+            .with(
+                "chosen",
+                if args.data.prop("missing").includes("x") {
+                    Some(json!(1))
+                } else {
+                    Some(json!(2))
+                },
+            )
+            .with("all", run(|| Some(Value::from(true))))
+            .with(
+                "open",
+                run(|| {
+                    args.data
+                        .prop("missing")
+                        .if_present(|value| value.includes("x"))
+                        .to_json()
+                })
+                .defined_or("unknown"),
+            )
+            .with(
+                "kept",
+                args.data
+                    .prop("items")
+                    .list()
+                    .map(|items| {
+                        items
+                            .iter()
+                            .filter(|item| args.data.prop("missing").includes(item.prop("name")))
+                            .cloned()
+                            .collect::<Value>()
+                    })
+                    .length(),
+            )
+            .with(
+                "flags",
+                args.data.prop("items").list().map(|items| {
+                    items
+                        .iter()
+                        .map(|item| {
+                            args.data
+                                .prop("missing")
+                                .if_present(|value| value.includes(item.prop("name")))
+                                .defined_or("unknown")
+                        })
+                        .collect::<Value>()
+                }),
+            ),
     )
 }

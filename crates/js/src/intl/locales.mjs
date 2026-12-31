@@ -71,14 +71,14 @@ const dates = (locale) => {
         return `{${COUNTED[type]}${[...value].length}}`
       }
       const [letter, times] = NAMED[type]
-      const text = (time) => shown.formatToParts(time).find((part) => part.type === type)?.value.replaceAll('\u202f', ' ')
+      const text = (time) => shown.formatToParts(time).find((part) => part.type === type)?.value
       const list = names.place(times.map(text))
       if (!own[letter].includes(list)) {
         own[letter].push(list)
       }
       return `{${letter}${own[letter].indexOf(list)}}`
     })
-    return texts.join('').replaceAll('\u202f', ' ')
+    return texts.join('')
   }
   const between = (date, time) => {
     const parts = pattern({ ...date, ...time }).split(pattern(date))

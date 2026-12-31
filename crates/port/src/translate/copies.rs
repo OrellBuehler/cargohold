@@ -55,7 +55,7 @@ pub const VISITING: &[&str] = &[
 ];
 const MAX_COUNT_STEPS: usize = 500;
 const MAX_STEPS: usize = 12;
-const PAIRS: &str = "[pairs]";
+pub const PAIRS: &str = "[pairs]";
 
 pub type Given = (usize, Vec<Step>);
 pub type Losses = HashMap<(FileId, u32), Rc<Vec<Given>>>;
@@ -136,6 +136,7 @@ pub struct Search {
     pub finds_gaps: bool,
     pub open: RefCell<HashSet<(Name, Vec<Step>)>>,
     steps: Cell<usize>,
+    changed: Option<(Name, Vec<Step>)>,
     target: Option<(Name, Vec<Step>)>,
     through: Vec<Name>,
     seen: RefCell<HashSet<(Name, Vec<Step>)>>,
@@ -197,7 +198,7 @@ fn is_wrapper(kind: AstKind<'_>) -> bool {
     )
 }
 
-fn is_function(kind: AstKind<'_>) -> bool {
+pub fn is_function(kind: AstKind<'_>) -> bool {
     matches!(
         kind,
         AstKind::ArrowFunctionExpression(_) | AstKind::Function(_)
@@ -1044,18 +1045,77 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
             return Missed::No;
         }
         let references = self.semantic().symbol_references(symbol);
-        let holders = references.filter_map(|own| self.holder(own.node_id()));
-        let holders = holders.filter(|(holder, _)| *holder != symbol);
-        Missed::any(holders, |(holder, chain)| {
+        let holders = references.filter_map(|own| {
+            let (holder, chain) = self.holder(own.node_id())?;
+            (holder != symbol).then_some((own.node_id(), holder, chain))
+        });
+        let holders: Vec<_> = holders.collect();
+        Missed::any(&holders, |(node, holder, chain)| {
+            let is_twice = || {
+                self.is_put_again(symbol, *node)
+                    || holders.iter().any(|(other, own, other_chain)| {
+                        other != node
+                            && (own, other_chain) == (holder, chain)
+                            && !self.is_other_branch(*other, *node)
+                    })
+            };
             let path = [chain.as_slice(), path].concat();
-            match self.search.through.contains(&(self.file, holder)) {
+            let name = (self.file, *holder);
+            let is_other_place = match &self.search.changed {
+                Some((own, changed)) if *own == name => {
+                    chain.contains(&Step::Any) && is_twice()
+                        || changed.len() != path.len()
+                        || !starts_like(changed, &path)
+                }
+                _ => false,
+            };
+            match self.search.through.contains(&name) && !is_other_place {
                 true => Missed::No,
-                false => match self.read_later(holder, &path, at) {
+                false => match self.read_later(*holder, &path, at) {
                     Reading::Part => Missed::Yes,
                     _ => Missed::No,
                 },
             }
         })
+    }
+
+    fn is_put_again(&self, symbol: SymbolId, node: NodeId) -> bool {
+        let semantic = self.semantic();
+        let nodes = semantic.nodes();
+        let declared = semantic.symbol_declaration(symbol).kind().span();
+        let around = nodes.ancestor_ids(node).filter(|id| self.is_repeated(*id));
+        let around = around.map(|id| nodes.kind(id).span());
+        let mut around = around.take_while(|own| !own.contains_inclusive(declared));
+        around.any(|own| {
+            let mut references = semantic.symbol_references(symbol);
+            !references.any(|other| {
+                other.is_write() && own.contains_inclusive(semantic.reference_span(other))
+            })
+        })
+    }
+
+    fn is_other_branch(&self, one: NodeId, two: NodeId) -> bool {
+        let nodes = self.semantic().nodes();
+        let two = nodes.kind(two).span();
+        let mut last = nodes.kind(one).span();
+        for id in nodes.ancestor_ids(one) {
+            let kind = nodes.kind(id);
+            if kind.span().contains_inclusive(two) {
+                let branches = match kind {
+                    AstKind::IfStatement(own) => match &own.alternate {
+                        Some(alternate) => [own.consequent.span(), alternate.span()],
+                        None => return false,
+                    },
+                    AstKind::ConditionalExpression(own) => {
+                        [own.consequent.span(), own.alternate.span()]
+                    }
+                    _ => return false,
+                };
+                return branches.contains(&last) && !last.contains_inclusive(two);
+            }
+            last = kind.span();
+        }
+        false
     }
 
     fn holder(&self, node: NodeId) -> Option<(SymbolId, Vec<Step>)> {
@@ -1071,6 +1131,13 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
                     path.insert(0, step(json::key(&property.key)));
                 }
                 AstKind::ArrayExpression(_) => path.insert(0, Step::Any),
+                AstKind::NewExpression(new) => match self.text(new.callee.span()).as_str() {
+                    "Map" if path.len() > 1 => {
+                        path.remove(0);
+                    }
+                    "Set" => {}
+                    _ => return None,
+                },
                 AstKind::ObjectExpression(_)
                 | AstKind::ConditionalExpression(_)
                 | AstKind::LogicalExpression(_) => {}
@@ -1236,7 +1303,10 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
                 };
                 let outer = nodes.parent_kind(nodes.parent_id(declared));
                 match (outer, &declarator.init) {
-                    (_, Some(init)) => self.missed(init, &path, at, steps),
+                    (_, Some(init)) => {
+                        let missed = self.missed(init, &path, at, steps);
+                        missed.or(|| self.missed_beside((&declarator.id, init), &path, at))
+                    }
                     (AstKind::ForOfStatement(statement), _) => {
                         self.missed(&statement.right, &after(Step::Any, &path), at, steps)
                     }
@@ -1248,6 +1318,104 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
                 None => Missed::No,
             },
             _ => Missed::No,
+        }
+    }
+
+    fn returned_keys(&self, source: &Source<'a>) -> Vec<Step> {
+        let mut keys = Vec::new();
+        for value in self.returned(source).iter() {
+            let declared = self.symbol(value).and_then(|symbol| {
+                match self.semantic().symbol_declaration(symbol).kind() {
+                    AstKind::VariableDeclarator(own) => own.init.as_ref(),
+                    _ => None,
+                }
+            });
+            let value = declared.unwrap_or(value);
+            if let Expression::ObjectExpression(object) = value.get_inner_expression() {
+                keys.extend(object.properties.iter().filter_map(|own| match own {
+                    ObjectPropertyKind::ObjectProperty(own) => Some(step(json::key(&own.key))),
+                    _ => None,
+                }));
+            }
+        }
+        keys
+    }
+
+    fn missed_beside(
+        &self,
+        (pattern, init): (&BindingPattern<'a>, &Expression<'a>),
+        path: &[Step],
+        at: At,
+    ) -> Missed {
+        let init = match init.get_inner_expression() {
+            Expression::AwaitExpression(own) => &own.argument,
+            _ => init,
+        };
+        let Some(Part::Call(call)) = part(init) else {
+            return Missed::No;
+        };
+        if self.search.target.is_some() || path.len() < 2 {
+            return Missed::No;
+        }
+        let Some((other, source)) = self.called(&call.callee) else {
+            return Missed::No;
+        };
+        let mut others = HashSet::new();
+        for name in pattern.get_binding_identifiers() {
+            let symbol = name.symbol_id();
+            let Some((own, _)) = path_in(pattern, symbol) else {
+                continue;
+            };
+            let keys: HashSet<_> = match own.first() {
+                Some(key) => HashSet::from([key.clone()]),
+                None => {
+                    let uses = self.uses(symbol);
+                    let keys = uses.reads.iter().filter_map(|own| own.first().cloned());
+                    keys.chain(other.returned_keys(&source)).collect()
+                }
+            };
+            for key in keys.iter().filter(|key| !is_like(key, &path[0])) {
+                for (from, outer) in
+                    (1..path.len()).flat_map(|from| (0..3).map(move |own| (from, own)))
+                {
+                    let beside = [
+                        vec![key.clone()],
+                        vec![Step::Any; outer],
+                        path[from..].to_vec(),
+                    ]
+                    .concat();
+                    if beside.len() > own.len()
+                        && self.read_later(symbol, &beside[own.len()..], at) == Reading::Part
+                    {
+                        others.insert(beside);
+                    }
+                }
+            }
+        }
+        if others.is_empty() {
+            return Missed::No;
+        }
+        let nowhere = (usize::MAX, SymbolId::from_usize(0));
+        let within = |target: (Name, Vec<Step>), path: &[Step]| {
+            let search = Search {
+                target: Some(target),
+                ..Search::default()
+            };
+            let copies = Copies {
+                search: &search,
+                ..other
+            };
+            let missed = copies.missed_in_returns(&source, path, 0);
+            (missed, search.seen.into_inner())
+        };
+        let (_, origins) = within((nowhere, Vec::new()), path);
+        let is_shared = origins.into_iter().any(|origin| {
+            let mut others = others.iter();
+            others.any(|own| matches!(within(origin.clone(), own).0, Missed::Yes))
+        });
+        match is_shared {
+            true => Missed::Yes,
+            false => Missed::No,
         }
     }
 
@@ -1684,6 +1852,7 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
 
 fn lost_by<'a>(project: &Project<'a>, file: FileId, symbol: SymbolId, change: &Change) -> Missed {
     let search = Search {
+        changed: Some(((file, symbol), change.path.clone())),
         through: change.through.clone(),
         ..Search::default()
     };

@@ -39,6 +39,8 @@ fn copied(copies: &[Copy]) -> String {
     copies.iter().filter(is_needed).map(line).collect()
 }
 
+pub const STARTS_CHANGE: &str = "starts work that changes a value which is read later";
+
 impl<'a> Translator<'_, 'a> {
     pub fn run_task(
         &mut self,
@@ -389,7 +391,7 @@ impl<'a> Translator<'_, 'a> {
             .keys()
             .any(|symbol| self.is_changed_for_later(*symbol, span))
         {
-            return stop("starts work that changes a value which is read later");
+            return stop(STARTS_CHANGE);
         }
         let mut inner = self.separate(Mode {
             throws: true,
@@ -403,7 +405,7 @@ impl<'a> Translator<'_, 'a> {
         let again = inner.again;
         let code = inner.with_first(code);
         if self.is_shared_in(&code) {
-            return stop("starts work that changes a value which is read later");
+            return stop(STARTS_CHANGE);
         }
         let taken = inner.captures.map(|captures| captures.taken);
         let taken = taken.unwrap_or_default();

@@ -265,12 +265,24 @@ impl<'a> Translator<'_, 'a> {
                     }
                     format!(".time_zone({})", quote(&zone))
                 }
-                ("timeZone", _) => format!(".time_zone({})", self.by_reference(term)?),
+                ("timeZone", _) => {
+                    self.must_throw()?;
+                    format!(".try_time_zone({})?", self.by_reference(term)?)
+                }
                 _ => return stop(format!("writes a date with `{key}`")),
             };
             code.push_str(&call);
         }
         Ok(code)
+    }
+
+    fn shown_date(&mut self, date: &Expression<'a>) -> Result<String> {
+        let date = self.value(date)?;
+        if !matches!(date.kind, Kind::Date | Kind::Integer | Kind::Number) {
+            return stop("writes a value that may not be a date");
+        }
+        self.must_throw()?;
+        Ok(bare(&self.number(&date)?).to_string())
     }
 
     pub fn intl_method(
@@ -284,15 +296,25 @@ impl<'a> Translator<'_, 'a> {
                 let number = self.value(number)?;
                 format!("{}.format({})", object.code, self.by_reference(&number)?)
             }
-            (Kind::DateFormat, "format", dates @ ([] | [_])) => {
-                let date = match dates.first() {
-                    Some(date) => self.value(date)?,
-                    None => Term::new(NOW, Kind::Date),
+            (Kind::DateFormat, "format", []) => format!("{}.format({NOW})", object.code),
+            (Kind::DateFormat, "format", [date]) => {
+                let date = self.shown_date(date)?;
+                format!("{}.try_format({date})?", object.code)
+            }
+            (Kind::DateFormat, "formatToParts", [date]) => {
+                let date = self.shown_date(date)?;
+                let code = format!("{}.format_to_parts({date})?", object.code);
+                return Ok(Some(Term::new(code, Kind::Owned)));
+            }
+            (Kind::Json | Kind::Owned, "format" | "formatToParts", [date]) => {
+                let date = self.shown_date(date)?;
+                let format = format!("KeptFormat::of({})?", self.by_reference(object)?);
+                let (name, kind) = match method {
+                    "format" => ("format", Kind::Text),
+                    _ => ("format_to_parts", Kind::Owned),
                 };
-                if !matches!(date.kind, Kind::Date | Kind::Number) {
-                    return stop("writes a value that may not be a date");
-                }
-                format!("{}.format({})", object.code, bare(&date.code))
+                let code = format!("{format}.{name}({date})?");
+                return Ok(Some(Term::new(code, kind)));
             }
             (Kind::Date, _, _) => {
                 let shown = match method {

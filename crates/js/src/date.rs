@@ -45,7 +45,7 @@ pub fn iso_date(time: f64) -> Option<String> {
 }
 
 pub fn valid_iso_date(time: f64) -> Result<String> {
-    iso_date(time).ok_or_else(|| Error::internal("Invalid time value"))
+    iso_date(time).ok_or_else(|| Error::internal("Invalid time value").with_name("RangeError"))
 }
 
 const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

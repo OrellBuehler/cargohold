@@ -10,6 +10,7 @@ use unicode_normalization::UnicodeNormalization;
 use crate::{
     Collator, cases,
     pattern::{self, Found, Pattern, Search},
+    set::{kept_items, key},
     sort::{sort, try_sort},
 };
 
@@ -617,13 +618,22 @@ pub trait Js {
     fn list(&self) -> Option<&Vec<Value>> {
         match self.view() {
             View::Array(items) => Some(items),
+            View::Object(object) => kept_items(object),
             _ => None,
+        }
+    }
+
+    fn has_item(&self, item: impl Js) -> bool {
+        match self.view() {
+            View::Object(set) => kept_items(set).is_some_and(|items| items.contains(&key(item))),
+            _ => false,
         }
     }
 
     fn each(&self) -> Cow<'_, [Value]> {
         match self.view() {
             View::Array(items) => Cow::Borrowed(items),
+            View::Object(set) => Cow::Borrowed(kept_items(set).map_or(&[], Vec::as_slice)),
             View::Text(text) => text
                 .chars()
                 .map(|letter| letter.to_string().into())
