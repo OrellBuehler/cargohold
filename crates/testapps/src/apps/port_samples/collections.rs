@@ -307,6 +307,9 @@ fn everyday() -> Collection {
         .before_change(everyday::everyday_before_change_61)
         .before_change(everyday::everyday_before_change_62)
         .before_change(everyday::everyday_before_change_63)
+        .before_change(everyday::everyday_before_change_64)
+        .before_change(everyday::everyday_before_change_65)
+        .before_change(everyday::everyday_before_change_66)
 }
 
 fn failures() -> Collection {

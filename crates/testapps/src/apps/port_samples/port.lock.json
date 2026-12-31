@@ -85,7 +85,7 @@
     "copies": "401d4a25",
     "counters": "9708d1dc",
     "country": "7a26b656",
-    "everyday": "e68b3979",
+    "everyday": "2d58ddb9",
     "failures": "4410e79a",
     "given": "30821293",
     "growing": "564fe500",
@@ -245,9 +245,14 @@
     "everyday_before_change_61": "65e0ebbb",
     "everyday_before_change_62": "9ea2b040",
     "everyday_before_change_63": "eba8a27a",
+    "everyday_before_change_64": "2599dba2",
+    "everyday_before_change_65": "f4ebdc07",
+    "everyday_before_change_66": "6df3063f",
     "everyday_before_change_7": "8721569d",
     "everyday_before_change_8": "809619b7",
-    "everyday_before_change_9": "cf80f20a"
+    "everyday_before_change_9": "cf80f20a",
+    "rounded": "a0701322",
+    "unique_by": "632fa662"
   },
   "failures.rs": {
     "failures_before_change": "5b63c834",

@@ -640,7 +640,7 @@ impl<'a> Translator<'_, 'a> {
                 let code = format!("{text}.found_at({})", pattern.code);
                 Ok(Some(Term::new(code, Kind::Number)))
             }
-            ("split", [separator]) => {
+            ("split", [separator, limit @ ..]) if limit.len() < 2 => {
                 let separator = self.value(separator)?;
                 let separator = self.search(&separator)?;
                 let code = match object.kind {
@@ -648,6 +648,16 @@ impl<'a> Translator<'_, 'a> {
                         format!("Js::split(&{text}, {separator})")
                     }
                     _ => format!("{text}.split({separator})"),
+                };
+                let code = match limit {
+                    [limit] => {
+                        let limit = self.value(limit)?;
+                        if !limit.constant.is_u64() {
+                            return Ok(None);
+                        }
+                        format!("{code}.slice(0, {})", self.by_reference(&limit)?)
+                    }
+                    _ => code,
                 };
                 Ok(Some(Term::new(code, Kind::Owned)))
             }

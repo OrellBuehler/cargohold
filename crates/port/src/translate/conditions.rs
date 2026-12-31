@@ -227,6 +227,13 @@ impl<'a> Translator<'_, 'a> {
                 if let Some(condition) = self.known_condition(inner)? {
                     return Ok(condition);
                 }
+                if let Some(Part::Call(call)) = part(inner)
+                    && let Some(Part::Static(callee)) = part(&call.callee)
+                    && callee.property.name == "add"
+                    && let Some(code) = self.collection_change(call)?
+                {
+                    return Ok(Condition::new(format!("{{\n{code}\ntrue\n}}")));
+                }
                 let term = self.value(expression)?;
                 self.truthy(&term)
             }

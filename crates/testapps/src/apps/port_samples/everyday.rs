@@ -3,10 +3,33 @@ use cargohold::{
     js::{
         Append, Assign, Js, Map, Prop, Set, Take, add, empty_list, entries, from_entries, iso_date,
         join_lists, keys, largest, numbers, objects_mut, parse_int, parse_json, pattern, run,
-        smallest, stringify, time_of, to_fixed, values, without,
+        smallest, stringify, sum_of, time_of, to_fixed, values, without,
     },
     json,
 };
+
+fn rounded(value: Option<&Value>, places: Option<&Value>) -> Option<Value> {
+    let places = places.given_or(2);
+    (((sum_of(value, f64::EPSILON) * f64::powf(10.0, places.to_number())) + 0.5).floor()
+        / f64::powf(10.0, places.to_number()))
+    .to_json()
+}
+
+fn unique_by(list: Option<&Value>, key: Option<&Value>) -> Option<Value> {
+    let mut seen = Set::default();
+    list.list().map(|items| {
+        items
+            .iter()
+            .filter(|item| {
+                !seen.contains(item.prop(&key.to_text())) && {
+                    seen.add(item.prop(&key.to_text()));
+                    true
+                }
+            })
+            .cloned()
+            .collect::<Value>()
+    })
+}
 
 pub fn everyday_before_change(mut args: BeforeChangeArgs) -> Option<Document> {
     let mut current: Option<Value> = args.data.prop("items").cloned();
@@ -1003,4 +1026,54 @@ pub fn everyday_before_change_63(mut args: BeforeChangeArgs) -> Option<Document>
     }
     args.data.assign("stack", &stack);
     Some(args.data)
+}
+
+pub fn everyday_before_change_64(_: BeforeChangeArgs) -> Option<Document> {
+    Some(
+        Document::new()
+            .with(
+                "prices",
+                json!([1.005, 2.345, -1.5, (0.1 + 0.2), 12345.6789])
+                    .list()
+                    .map(|items| {
+                        items
+                            .iter()
+                            .map(|price| rounded(Some(price), None))
+                            .collect::<Value>()
+                    }),
+            )
+            .with("exact", rounded(Some(&json!(2.55555)), Some(&json!(3)))),
+    )
+}
+
+pub fn everyday_before_change_65(args: BeforeChangeArgs) -> Option<Document> {
+    let source = args.data.prop("name").split(" ").slice(0, 2);
+    Some(
+        Document::new()
+            .with("first", source.prop(0))
+            .with("second", source.prop(1))
+            .with("all", Js::split(&"a b c", " ").slice(0, 2))
+            .with("one", Js::split(&"a-b", "-").slice(0, 1).prop(0)),
+    )
+}
+
+pub fn everyday_before_change_66(args: BeforeChangeArgs) -> Option<Document> {
+    Some(
+        Document::new()
+            .with(
+                "names",
+                unique_by(args.data.prop("items"), Some(&Value::from("name")))
+                    .list()
+                    .map(|items| {
+                        items
+                            .iter()
+                            .map(|item| item.prop("id").cloned())
+                            .collect::<Value>()
+                    }),
+            )
+            .with(
+                "count",
+                unique_by(args.data.prop("items"), Some(&Value::from("id"))).length(),
+            ),
+    )
 }
