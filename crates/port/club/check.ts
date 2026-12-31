@@ -264,6 +264,9 @@ await step('note goods and give up', { body: { fail: true, names: ['Kiwi'] }, me
 await Bun.sleep(1500)
 await step('notes after giving up', { path: '/goods/notes?clear=1' })
 await step('no notes', { path: '/goods/notes' })
+for (const body of [{}, { kind: null }, { kind: null, step: 3 }, { kind: null }, { from: '2026-12-31', name: 'Kiwi' }]) {
+  await step(`counts ${JSON.stringify(body)}`, { body, method: 'POST', path: '/goods/counts' })
+}
 await step('raw query', { path: '/goods/raw?ids=2,1&page=3' })
 await table('moved goods', 'select id, name, stock from goods order by id')
 await step('types of a query', { path: '/orders/types' })

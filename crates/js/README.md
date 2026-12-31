@@ -14,6 +14,7 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `typeof value === 'string'` | `value.type_of() == "string"` |
 | `` `${value}` ``, `Number(value)` | `value.to_text()`, `value.to_number()` |
 | `a \|\| b`, `a && b`, `a ?? b` as a value | `a.truthy_or(b)`, `a.truthy_and(b)`, `a.defined_or(b)` |
+| `const { a = 1 } = data`, `(a = 1) => …`, where `null` stays `null` | `data.prop("a").given_or(1)` |
 | `roles.includes('admin')`, `title.startsWith('a')` | `roles.includes("admin")`, `title.starts_with("a")` |
 | `{ ...doc, title: 'a' }` | `doc.with("title", "a")` |
 | `context.count = 1`, `data.meta.title = 'a'` | `context.assign("count", 1)`, `data.assign_at(&["meta", "title"], "a")` |

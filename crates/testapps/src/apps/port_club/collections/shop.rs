@@ -25,6 +25,7 @@ pub fn numbers_collection() -> Collection {
 pub fn goods() -> Collection {
     Collection::new("goods")
         .read_access(|_| true)
+        .endpoint(notes::counts())
         .endpoint(shelves::free_goods())
         .endpoint(stock::keys_endpoint())
         .endpoint(stock::move_endpoint())

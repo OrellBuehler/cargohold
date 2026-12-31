@@ -1,10 +1,10 @@
 use cargohold::{
     AfterErrorArgs, AfterErrorResult, Document, Result, Value,
-    js::{Assign, ErrorPart, Js, Prop, join_lists, run},
+    js::{Assign, ErrorPart, Js, Prop, join_lists},
     json,
 };
 
-fn fault_of(error: Option<&Value>) -> Option<Value> {
+pub fn fault_of(error: Option<&Value>) -> Option<Value> {
     let mut current: Option<Value> = error.cloned();
     let mut left: Option<Value> = Some(json!(4));
     while left.to_number() > 0.0 && !current.is_null() && current.type_of() == "object" {
@@ -28,19 +28,20 @@ pub fn messages_of(error: Option<&Value>) -> Option<Value> {
     ]))
 }
 
+fn worth_knowing(error: Option<&Value>) -> Option<Value> {
+    let source = error.defined_or(json!({}));
+    if source.prop("status").type_of() == "number" && source.prop("status").to_number() < 500.0 {
+        return None;
+    }
+    if source.prop("name").is("LockedError") && source.prop("cause").is_truthy() {
+        source.prop("cause").cloned()
+    } else {
+        error.cloned()
+    }
+}
+
 pub async fn remember_error(args: AfterErrorArgs) -> Result<Option<AfterErrorResult>> {
-    let found = run(|| {
-        let source = args.error.error_value().defined_or(json!({}));
-        if source.prop("status").type_of() == "number" && source.prop("status").to_number() < 500.0
-        {
-            return None;
-        }
-        if source.prop("name").is("LockedError") && source.prop("cause").is_truthy() {
-            source.prop("cause").cloned()
-        } else {
-            args.error.error_value()
-        }
-    });
+    let found = worth_knowing(args.error.error_value().as_ref());
     if found.is_undefined() {
         return Ok(None);
     }

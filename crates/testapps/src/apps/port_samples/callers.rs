@@ -29,7 +29,10 @@ fn picked(
 async fn in_batches<'f>(
     items: Option<&Value>,
     size: Option<&Value>,
-    work: impl Fn(Option<Value>, Option<Value>) -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync,
+    work: impl Fn(Option<Value>, Option<Value>) -> BoxFuture<'f, Result<Option<Value>>>
+    + Send
+    + Sync
+    + 'f,
 ) -> Result<()> {
     let mut start: Option<Value> = Some(json!(0));
     while start.is_below(items.length()) {
@@ -48,7 +51,7 @@ async fn in_batches<'f>(
 }
 
 async fn later<'f>(
-    work: impl Fn() -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync,
+    work: impl Fn() -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync + 'f,
 ) -> Result<Option<Value>> {
     work().await
 }

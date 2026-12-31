@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, iter};
 
 use oxc::{
     ast::{
@@ -19,18 +19,20 @@ use serde_json::Value;
 use super::{
     CONSTANT, Capture, Kind, Local, OUTER_JOB, Part, Result, Stop, Term, Translator,
     callbacks::{FAILS_IN_CALLBACK, only_expressions},
+    calls::ONE_NAME,
     copies::KEPT,
     maybe::{self, optional},
     mentions,
     operations::{changeable, owner},
     part,
     parts::is_part,
+    reads::{is_around, is_inside},
     shares::is_loop,
     states::is_state,
     stop,
     stores::{STORED, has_place},
     texts::date_value,
-    values::{Property, bare, constant_value, is_only_for_need},
+    values::{Property, bare, constant_value},
     waits,
 };
 use crate::{json, rust::quote};
@@ -1136,6 +1138,10 @@ impl<'a> Translator<'_, 'a> {
             Kind::BigInt | Kind::Bool | Kind::Date | Kind::Integer | Kind::Json | Kind::Number
         ) && root.len() == term.code.len();
         let name = root.rsplit('.').next().unwrap_or(root).to_string();
+        let name = match self.given.contains_key(root) {
+            true => name,
+            false => self.name_of_capture(root, name),
+        };
         let code = format!("{name}{}", &term.code[root.len()..]);
         if is_variable {
             self.variables.insert(name.clone());
@@ -1143,11 +1149,11 @@ impl<'a> Translator<'_, 'a> {
         let taken = &mut self.captures.get_or_insert_default().taken;
         match taken.get_mut(&name) {
             Some(capture) if capture.code != root => {
-                return stop("uses two values with one name of the function around it");
+                return stop(ONE_NAME);
             }
             Some(capture) => capture.kind = capture.kind.or(kind),
             None if self.names.contains(&name) => {
-                return stop("uses two values with one name of the function around it");
+                return stop(ONE_NAME);
             }
             None => {
                 let code = root.to_string();
@@ -1164,6 +1170,23 @@ impl<'a> Translator<'_, 'a> {
             }
         }
         Ok(Term { code, ..term })
+    }
+
+    fn name_of_capture(&self, root: &str, name: String) -> String {
+        let taken = self.captures.as_ref().map(|own| &own.taken);
+        let is_free = |own: &String| match taken.and_then(|taken| taken.get(own)) {
+            Some(capture) => capture.code == root,
+            None => !self.names.contains(own),
+        };
+        let base = match name.rsplit_once('_') {
+            Some((base, end)) if end.parse::<u32>().is_ok() => base,
+            _ => &name,
+        };
+        let others = (2..).map(|number| format!("{base}_{number}"));
+        iter::once(name.clone())
+            .chain(others)
+            .find(is_free)
+            .unwrap_or(name)
     }
 
     pub fn target(&mut self, expression: &Expression<'a>, path: Vec<String>) -> Result<Target> {
@@ -1269,7 +1292,7 @@ impl<'a> Translator<'_, 'a> {
         }
         let key = self.value(key)?;
         let key = self.by_reference(&key)?;
-        self.changed.insert(map.code.clone());
+        self.change_collection(&map.code);
         Ok(Some(Entry { map: map.code, key }))
     }
 
@@ -1314,9 +1337,10 @@ impl<'a> Translator<'_, 'a> {
     fn changed_target(&mut self, target: &Target) -> Result<()> {
         let place = self.place_of(target);
         self.forget_copies(&format!("{place}."));
+        self.forget_computed(&place);
         match target {
             Target::Entry(entry, _) => {
-                self.changed.insert(entry.map.clone());
+                self.change_collection(&entry.map);
             }
             Target::Property(object, _) if object.kind != Kind::Context => {
                 self.change(&object.code)?;
@@ -1948,7 +1972,7 @@ impl<'a> Translator<'_, 'a> {
                     Kind::Number,
                 ))
             }
-            LogicalOr | LogicalAnd | LogicalNullish if is_only_for_need(&value.code) => {
+            LogicalOr | LogicalAnd | LogicalNullish if self.acts_on_need(&value.code) => {
                 let operator = match operator {
                     LogicalOr => LogicalOperator::Or,
                     LogicalAnd => LogicalOperator::And,
@@ -1987,8 +2011,7 @@ impl<'a> Translator<'_, 'a> {
                 for local in self.locals.values_mut() {
                     if matches!(local, Local::Term(term) if term.code != name && mentions(&term.code, &name))
                     {
-                        *local =
-                            Local::Unavailable(format!("reads `{name}` after it changed").into());
+                        *local = Local::Outdated(format!("reads `{name}` after it changed").into());
                     }
                 }
                 let code = bare(&code);
@@ -2016,6 +2039,10 @@ impl<'a> Translator<'_, 'a> {
         }
         self.forget(&place, path.last().map_or("a value", String::as_str));
         self.forget_copies(&place);
+        self.forget_computed(&place);
+        if let Some(list) = place.strip_suffix(".prop(\"length\")") {
+            self.forget(&format!("{list}.prop("), "an item of a list");
+        }
         if let Kind::Fields(_) = object.kind {
             self.must_throw()?;
             let (first, value) = self.apart(&value, &root)?;
@@ -2215,10 +2242,26 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
+    pub fn change_collection(&mut self, code: &str) {
+        self.changed.insert(code.into());
+        self.forget_computed(code);
+    }
+
+    fn forget_computed(&mut self, place: &str) {
+        for local in self.locals.values_mut() {
+            if matches!(local, Local::Term(term) if !term.is_place && is_around(&term.code, place))
+            {
+                *local =
+                    Local::Outdated("reads a result after its list, map or object changed".into());
+            }
+        }
+    }
+
     pub fn forget(&mut self, code: &str, key: &str) {
         for local in self.locals.values_mut() {
-            if matches!(local, Local::Term(term) if term.code.contains(code)) {
-                *local = Local::Unavailable(format!("reads {key} after it changed").into());
+            if matches!(local, Local::Term(term) if term.code.contains(code) || is_inside(&term.code, code))
+            {
+                *local = Local::Outdated(format!("reads {key} after it changed").into());
             }
         }
     }

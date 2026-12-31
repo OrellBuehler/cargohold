@@ -43,7 +43,7 @@ pub fn slots_of(
     close: Option<&Value>,
     length: Option<&Value>,
 ) -> Option<Value> {
-    let length = length.defined_or(30);
+    let length = length.given_or(30);
     let mut slots: Option<Value> = Some(json!([]));
     let source = parse_time(open);
     let source_2 = parse_time(close);

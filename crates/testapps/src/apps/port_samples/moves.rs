@@ -50,7 +50,7 @@ fn embedded(value: Option<&Value>) -> Option<Value> {
 }
 
 async fn each<'f>(
-    work: impl Fn(Option<Value>) -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync,
+    work: impl Fn(Option<Value>) -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync + 'f,
 ) -> Result<()> {
     for at in json!([1, 2]).each().iter() {
         work(at.to_json()).await?;

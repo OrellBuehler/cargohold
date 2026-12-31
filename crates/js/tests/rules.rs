@@ -124,6 +124,8 @@ fn logical_operators_give_a_value() {
     assert!(document.prop("empty").defined_or("b").is(""));
     assert!(document.prop("nothing").defined_or("b").is("b"));
     assert!(document.prop("missing").defined_or("b").is("b"));
+    assert!(document.prop("nothing").given_or("b").is_null());
+    assert!(document.prop("missing").given_or("b").is("b"));
     assert!(document.prop("zero").truthy_and("b").is(0));
     assert!(document.prop("missing").truthy_and("b").is_undefined());
 }

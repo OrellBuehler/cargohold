@@ -524,7 +524,7 @@ impl<'a> Translator<'_, 'a> {
                 if !map.is_place || map.code.starts_with(CONSTANT) {
                     return stop("changes the values of a map in an unusual way");
                 }
-                self.changed.insert(map.code.clone());
+                self.change_collection(&map.code);
                 Target::Variable(map.code)
             }
             false => self.target(parts.list, Vec::new())?,
@@ -715,6 +715,9 @@ impl<'a> Translator<'_, 'a> {
         if is_growing(&statement.right) {
             return self.each_grown(&statement.right, &declarator.id, None, steps);
         }
+        if self.changes_while_visited(&statement.right, &[&declarator.id], body) {
+            return stop(GROWN);
+        }
         let changed = self.each_or_changed(&statement.right, &[&declarator.id], ways, steps)?;
         let code = match changed {
             Some(code) => code,
@@ -729,6 +732,46 @@ impl<'a> Translator<'_, 'a> {
             return stop(GROWN);
         }
         Ok(code)
+    }
+
+    fn changes_while_visited(
+        &mut self,
+        list: &Expression<'a>,
+        parameters: &[&BindingPattern<'a>],
+        body: &str,
+    ) -> bool {
+        let (place, view) = match part(list) {
+            Some(Part::Call(call)) if call.arguments.is_empty() => match part(&call.callee) {
+                Some(Part::Static(callee)) => (&callee.object, callee.property.name.as_str()),
+                _ => return false,
+            },
+            _ => (list, ""),
+        };
+        let kind = self.try_out(|own| own.value(place)).map(|term| term.kind);
+        let first = parameters.first().copied();
+        let key = match (kind, first, parameters.get(1).copied()) {
+            (Ok(Kind::Map), _, Some(key)) if view.is_empty() => Some(key),
+            (Ok(Kind::Map), Some(BindingPattern::ArrayPattern(pair)), _) if view != "values" => {
+                let key = pair.elements.first();
+                key.and_then(|key| key.as_binding_pattern())
+            }
+            (Ok(Kind::Map), first, _) if view == "keys" => first,
+            (Ok(Kind::Set), first, _) if view != "entries" => first,
+            (Ok(Kind::Map | Kind::Set), ..) => None,
+            _ => return false,
+        };
+        let key = key.and_then(BindingPattern::get_identifier_name);
+        let text = place
+            .span()
+            .source_text(self.project.files[self.file].source);
+        ["add", "clear", "delete", "set"].iter().any(|method| {
+            let change = format!("{text}.{method}(");
+            body.match_indices(&change).any(|(at, _)| {
+                let given = body[at + change.len()..].trim_start();
+                let rest = key.and_then(|key| given.strip_prefix(key.as_str()));
+                !rest.is_some_and(|rest| rest.trim_start().starts_with([',', ')']))
+            })
+        })
     }
 
     fn each_grown(
@@ -838,6 +881,12 @@ impl<'a> Translator<'_, 'a> {
         let steps = |own: &mut Self| own.visit(source.body, None);
         let parameters = source.patterns();
         let ways = (true, false);
+        let body = source
+            .span
+            .source_text(self.project.files[self.file].source);
+        if self.changes_while_visited(&callee.object, &parameters, body) {
+            return stop(GROWN);
+        }
         if let Some(code) = self.each_or_changed(&callee.object, &parameters, ways, steps)? {
             return Ok(Some(code));
         }

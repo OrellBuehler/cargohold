@@ -1,6 +1,6 @@
 import type { Endpoint } from 'payload'
 import { commitTransaction, initTransaction, killTransaction } from 'payload'
-import { afterCommit, entries, holdAll, noteLater, placesOf } from '../lib/later'
+import { afterCommit, countOf, countOnce, entries, holdAll, noteLater, placesOf } from '../lib/later'
 
 export const noteAll: Endpoint = {
   handler: async (req) => {
@@ -34,6 +34,24 @@ export const notes: Endpoint = {
   },
   method: 'get',
   path: '/notes',
+}
+
+const dayOf = (from = new Date(0)) => from.toISOString()
+
+export const counts: Endpoint = {
+  handler: async (req) => {
+    const { from, kind = 'plain', name = 'none', step } = (await req.json?.()) as {
+      from?: string
+      kind?: null | string
+      name?: string
+      step?: number
+    }
+    const started = [1, 2].map(() => countOnce(req.payload, `${kind}/${name}`, step))
+    const value = await countOf(req.payload, `${kind}/${name}`)
+    return Response.json({ day: dayOf(from ? new Date(from) : undefined), kind, started, value })
+  },
+  method: 'post',
+  path: '/counts',
 }
 
 export const raw: Endpoint = {

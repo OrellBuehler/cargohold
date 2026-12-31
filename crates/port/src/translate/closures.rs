@@ -38,6 +38,7 @@ pub struct Work {
     pub is_async: bool,
     pub is_later: bool,
     is_kept: bool,
+    pub is_lent: bool,
     can_fail: bool,
     gives: Gives,
     pub gets_request: bool,
@@ -70,6 +71,10 @@ fn known_key(key: &str) -> Option<&'static str> {
 }
 
 impl Work {
+    pub fn lent(self, is_lent: bool) -> Self {
+        Self { is_lent, ..self }
+    }
+
     fn takes_request(self, at: usize) -> bool {
         self.requests & 1 << at != 0
     }
@@ -98,17 +103,26 @@ impl Work {
             Gives::Response => "Response",
             Gives::Value => "Option<Value>",
         };
+        let life = match self.is_lent && is_boxed {
+            true => "'w",
+            false => "'f",
+        };
         let output = match (self.is_async, self.can_fail) {
-            (true, _) => format!("BoxFuture<'f, Result<{output}>>"),
+            (true, _) => format!("BoxFuture<{life}, Result<{output}>>"),
             (_, true) => format!("Result<{output}>"),
             _ => output.into(),
         };
-        let limits = match (self.is_async, is_boxed) {
-            (true, true) => " + Send + Sync + 'f",
-            (true, false) => " + Send + Sync",
-            _ => "",
+        let limits = match self.is_async || is_boxed {
+            true => format!(" + Send + Sync + {life}"),
+            false => String::new(),
         };
-        format!("impl Fn({given}) -> {output}{limits}")
+        let own = format!("Fn({given}) -> {output}{limits}");
+        match (self.is_lent, limits.is_empty()) {
+            (false, _) => format!("impl {own}"),
+            (true, true) => format!("&dyn {own}"),
+            (true, false) if is_boxed => format!("&'f (dyn {own})"),
+            (true, false) => format!("&(dyn {own})"),
+        }
     }
 }
 
@@ -233,6 +247,7 @@ impl<'a> Translator<'_, 'a> {
             is_async: is_async || uses.later > 0,
             is_later: uses.later > 0,
             is_kept: uses.is_kept,
+            is_lent: false,
             can_fail: false,
             gives: Gives::Value,
             gets_request: renews && uses.requests == 0,

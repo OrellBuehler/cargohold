@@ -1,14 +1,16 @@
 use oxc::{
     ast::{
         AstKind,
-        ast::{AssignmentTarget, BindingPattern, Expression, PropertyKey},
+        ast::{AssignmentTarget, BindingPattern, CallExpression, Expression, PropertyKey},
     },
     semantic::{NodeId, SymbolId},
-    span::GetSpan,
+    span::{GetSpan, Span},
     syntax::operator::{BinaryOperator, LogicalOperator, UnaryOperator},
 };
 
-use super::{Kind, Part, Term, Translator, functions::function_of, part};
+use super::{
+    Kind, Part, Result, Sink, Term, Translator, calls::MAX_DEPTH, functions::function_of, part,
+};
 use crate::project::{FileId, Project, Resolved};
 
 const UNREAD: &[&str] = &["constructor", "stack", "toString", "valueOf"];
@@ -19,6 +21,14 @@ fn is_nothing(expression: &Expression<'_>) -> bool {
     match expression.get_inner_expression() {
         Expression::Identifier(name) => name.name == "undefined",
         Expression::NullLiteral(_) => true,
+        _ => false,
+    }
+}
+
+fn is_logger(expression: &Expression<'_>) -> bool {
+    match (expression.get_inner_expression(), part(expression)) {
+        (Expression::Identifier(name), _) => name.name == "console",
+        (_, Some(Part::Static(member))) => member.property.name == "logger",
         _ => false,
     }
 }
@@ -99,34 +109,80 @@ impl<'a> Project<'a> {
                     && symbol.is_some_and(|own| self.are_uses_read_by_parts(file, own, seen))
             }
             AstKind::CallExpression(call) => {
-                let mut arguments = call.arguments.iter();
-                let Some(at) = arguments.position(|argument| argument.span() == own) else {
-                    return false;
-                };
+                let is_first = call
+                    .arguments
+                    .first()
+                    .is_some_and(|first| first.span() == own);
                 if matches!(part(&call.callee), Some(Part::Static(callee))
                     if callee.property.name == "captureException")
                 {
-                    return at == 0;
+                    return is_first;
                 }
-                let Expression::Identifier(callee) = call.callee.get_inner_expression() else {
-                    return false;
-                };
-                let scoping = self.files[file].semantic.scoping();
-                let symbol = scoping.get_reference(callee.reference_id()).symbol_id();
-                if symbol.is_none() && callee.name == "Boolean" {
-                    return true;
+                if let Expression::Identifier(callee) = call.callee.get_inner_expression() {
+                    let scoping = self.files[file].semantic.scoping();
+                    let symbol = scoping.get_reference(callee.reference_id()).symbol_id();
+                    if symbol.is_none() && callee.name == "Boolean" {
+                        return is_first;
+                    }
                 }
-                let Some(Resolved::Local(from, symbol)) = symbol.map(|own| self.resolve(file, own))
-                else {
-                    return false;
+                self.parameter_given(file, call, own)
+                    .is_some_and(|(from, own)| self.are_uses_read_by_parts(from, own, seen))
+            }
+            _ => false,
+        }
+    }
+
+    fn parameter_given(
+        &self,
+        file: FileId,
+        call: &CallExpression<'a>,
+        given: Span,
+    ) -> Option<(FileId, SymbolId)> {
+        let mut arguments = call.arguments.iter();
+        let at = arguments.position(|argument| argument.span() == given)?;
+        let Expression::Identifier(callee) = call.callee.get_inner_expression() else {
+            return None;
+        };
+        let scoping = self.files[file].semantic.scoping();
+        let symbol = scoping.get_reference(callee.reference_id()).symbol_id()?;
+        let Resolved::Local(from, symbol) = self.resolve(file, symbol) else {
+            return None;
+        };
+        let source = function_of(self, from, symbol)?;
+        let parameter = source.parameters.items.get(at)?;
+        let name = parameter.pattern.get_binding_identifier()?;
+        Some((from, name.symbol_id()))
+    }
+
+    pub fn is_only_logged(&self, file: FileId, symbol: SymbolId, depth: usize) -> bool {
+        let references = self.files[file].semantic.symbol_references(symbol);
+        let mut references = references.filter(|own| !own.is_type()).peekable();
+        depth < MAX_DEPTH
+            && references.peek().is_some()
+            && references.all(|own| own.is_read() && self.is_logged(file, own.node_id(), depth))
+    }
+
+    fn is_logged(&self, file: FileId, node: NodeId, depth: usize) -> bool {
+        let nodes = self.files[file].semantic.nodes();
+        let (node, outer) = self.around(file, node);
+        let own = nodes.kind(node).span();
+        match nodes.kind(outer) {
+            AstKind::ObjectExpression(_) | AstKind::SpreadElement(_) => {
+                self.is_logged(file, outer, depth)
+            }
+            AstKind::ObjectProperty(property) => {
+                property.value.span() == own && self.is_logged(file, outer, depth)
+            }
+            AstKind::CallExpression(call) if call.callee.span() != own => {
+                let logger = match part(&call.callee) {
+                    Some(Part::Static(callee)) => Some(&callee.object),
+                    Some(Part::Computed(callee)) => Some(&callee.object),
+                    _ => None,
                 };
-                let Some(source) = function_of(self, from, symbol) else {
-                    return false;
-                };
-                let parameter = source.parameters.items.get(at);
-                parameter
-                    .and_then(|own| own.pattern.get_binding_identifier())
-                    .is_some_and(|own| self.are_uses_read_by_parts(from, own.symbol_id(), seen))
+                logger.is_some_and(is_logger)
+                    || self
+                        .parameter_given(file, call, own)
+                        .is_some_and(|(file, own)| self.is_only_logged(file, own, depth + 1))
             }
             _ => false,
         }
@@ -200,6 +256,24 @@ impl<'a> Project<'a> {
 }
 
 impl<'a> Translator<'_, 'a> {
+    pub fn value_for(
+        &mut self,
+        (file, pattern): (FileId, Option<&BindingPattern<'a>>),
+        argument: &Expression<'a>,
+    ) -> Result<Term> {
+        let is_object = matches!(
+            argument.get_inner_expression(),
+            Expression::ObjectExpression(_)
+        );
+        let name = pattern.and_then(BindingPattern::get_binding_identifier);
+        let is_logged = is_object
+            && name.is_some_and(|own| self.project.is_only_logged(file, own.symbol_id(), 0));
+        match is_logged {
+            true => self.poured(Some(Sink::Log), |own| own.value(argument)),
+            false => self.value(argument),
+        }
+    }
+
     pub fn viewed(&self, mut term: Term, expression: &Expression<'a>) -> Term {
         if !matches!(term.kind, Kind::Error | Kind::Failure) {
             return term;

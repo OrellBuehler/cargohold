@@ -39,7 +39,7 @@ async fn claim(req: &Req, id: Option<TransactionId>, names: Option<&Value>) -> R
 pub async fn claiming<'f>(
     req: &Req,
     names: Option<&Value>,
-    work: impl Fn(Req) -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync,
+    work: impl Fn(Req) -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync + 'f,
 ) -> Result<Option<Value>> {
     let mut req = req.clone();
     let outer = req.transaction.clone();
@@ -71,7 +71,7 @@ pub async fn claiming<'f>(
 
 pub async fn together<'f>(
     req: &Req,
-    work: impl Fn(Req) -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync,
+    work: impl Fn(Req) -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync + 'f,
 ) -> Result<Option<Value>> {
     let mut req = req.clone();
     let is_own = init_transaction(&mut req).await?;

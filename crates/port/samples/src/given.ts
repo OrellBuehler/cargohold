@@ -61,6 +61,9 @@ const check = async (count: number) => {
   return `ok ${count}`
 }
 
+const label = (text = 'none', size: null | number = 2) => `${text}:${size}`
+const dayOf = (from = new Date(0)) => from.toISOString().slice(0, 10)
+
 export const given: CollectionBeforeChangeHook[] = [
   ({ data }) => {
     data.byName = groupBy(data.items, (item) => item.name)
@@ -137,5 +140,42 @@ export const given: CollectionBeforeChangeHook[] = [
     delete data.link
     delete data.token
     return data
+  },
+  async ({ data }) => {
+    const own = { ...data, vat: data.vat || null }
+    const { missing = 2, password = data.name, tags = [], vat = 5, zip = await check(1) } = own
+    return { label: label(own.password, own.vat), missing, password, tags: tags.length, vat, zip }
+  },
+  ({ data }) => {
+    data.day = dayOf(data.vat ? new Date(data.start) : undefined)
+    data.labels = data.items.map(({ isMain = false, quantity = null }) => label(String(isMain), quantity))
+    return data
+  },
+  async ({ data }) => {
+    const { count = data.items.length, half = count / 2, last = data.items.at(-1).name } = data
+    const { left = await check(count > 2 ? 1 : count) } = data
+    data.items.pop()
+    data.name = 'new'
+    return { count, half, last, left, now: data.items.length, twice: [left, left] }
+  },
+  ({ data }) => {
+    const seen = new Map()
+    const mark = (size: number, name: string) => {
+      seen.set(name, size)
+      return size
+    }
+    const grow = (count: number, names: string) => {
+      data.items.push({ name: 'new' })
+      return `${names}:${count}`
+    }
+    const rename = (own, keys: string[]) => {
+      data.items[0].isNew = true
+      return [...keys, Object.keys(own).length]
+    }
+    return {
+      grown: grow(data.items.length, data.items.map((item) => item.name).join()),
+      keys: rename(data.items[0], Object.keys(data.items[0])),
+      sizes: data.items.map((item) => mark(seen.size, item.name)),
+    }
   },
 ]

@@ -9,12 +9,13 @@ use cargohold::{
 };
 
 async fn attempts<'f>(
-    given_run: impl Fn(Option<Value>) -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync,
+    given_run: impl Fn(Option<Value>) -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync + 'f,
     times: Option<&Value>,
     on_fail: impl Fn(Option<&Value>) -> Result<Option<Value>>,
 ) -> Result<Option<Value>> {
+    let times_2 = times.given_or(2);
     let mut last: Option<Error> = None;
-    for attempt in 1..=times.defined_or(2).to_number().floor() as i64 {
+    for attempt in 1..=times_2.to_number().floor() as i64 {
         match run_async(async { given_run(Some(Value::from(attempt))).await }).await {
             Ok(value) => return Ok(value),
             Err(error) => {
@@ -32,7 +33,7 @@ async fn attempts<'f>(
 
 async fn each_of<'f>(
     items: Option<&Value>,
-    on_item: impl Fn(Option<Value>) -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync,
+    on_item: impl Fn(Option<Value>) -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync + 'f,
     skip: Option<&Value>,
 ) -> Result<Option<Value>> {
     let mut done: Option<Value> = Some(json!(0));

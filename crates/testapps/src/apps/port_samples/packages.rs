@@ -197,7 +197,7 @@ pub fn packages_before_change_8(mut args: BeforeChangeArgs) -> Option<Document> 
 }
 
 pub fn packages_before_change_9(mut args: BeforeChangeArgs) -> Option<Document> {
-    let value = lodash::get(&args.data, "items[0].names[0]").defined_or("none");
+    let value = lodash::get(&args.data, "items[0].names[0]").given_or("none");
     args.data.assign("first", value);
     let value = args
         .data
@@ -206,9 +206,9 @@ pub fn packages_before_change_9(mut args: BeforeChangeArgs) -> Option<Document> 
         .prop("children")
         .prop(0)
         .prop("text")
-        .defined_or("none");
+        .given_or("none");
     args.data.assign("text", value);
-    let value = lodash::get(&args.data, json!(["a", "b"])).defined_or(Value::Null);
+    let value = lodash::get(&args.data, json!(["a", "b"])).given_or(Value::Null);
     args.data.assign("missing", value);
     let value =
         lodash::is_empty(args.data.prop("tags")) || lodash::is_empty(args.data.prop("lines"));

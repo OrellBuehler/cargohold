@@ -113,7 +113,7 @@ impl<'a> Translator<'_, 'a> {
         }
         let method = match (collection.kind, method) {
             (Kind::Map | Kind::Set, "delete") if collection.is_place => {
-                self.changed.insert(collection.code.clone());
+                self.change_collection(&collection.code);
                 "delete"
             }
             (Kind::Form | Kind::Map | Kind::Set, "has") => "contains",
@@ -220,7 +220,7 @@ impl<'a> Translator<'_, 'a> {
             first.push_str(&line);
             given.push(code);
         }
-        self.changed.insert(own.clone());
+        self.change_collection(&own);
         Ok(Some(format!(
             "{first}{own}.{method}({});",
             given.join(", ")

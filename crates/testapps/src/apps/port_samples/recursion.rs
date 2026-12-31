@@ -1,6 +1,8 @@
 use cargohold::{
     BeforeChangeArgs, BoxFuture, Document, Error, Result, Value,
-    js::{Append, Assign, Js, Prop, add, entries, join_lists, pattern, run, run_async, sleep},
+    js::{
+        Append, Assign, Common, Js, Prop, add, entries, join_lists, pattern, run, run_async, sleep,
+    },
     json,
 };
 
@@ -28,7 +30,7 @@ fn extract_text(node: Option<&Value>) -> Option<Value> {
 }
 
 fn flatten(nodes: Option<&Value>, level: Option<&Value>) -> Option<Value> {
-    let level = level.defined_or(0);
+    let level = level.given_or(0);
     nodes
         .list()
         .map(|items| {
@@ -163,6 +165,122 @@ async fn weigh_all(nodes: Option<&Value>, allowed: Option<&Value>) -> Result<Opt
         sum = Some(add(&sum, weigh(Some(node), allowed).await?));
     }
     Ok(sum)
+}
+
+fn visit_all(
+    node: Option<&Value>,
+    visit: &dyn Fn(Option<&Value>) -> Result<Option<Value>>,
+) -> Result<()> {
+    visit(node)?;
+    for child in node.prop("children").defined_or(json!([])).each().iter() {
+        visit_all(Some(child), visit)?;
+    }
+    Ok(())
+}
+
+fn visit_each<'f, 'w: 'f>(
+    node: Option<&'f Value>,
+    visit: &'f (dyn Fn(Option<Value>) -> BoxFuture<'w, Result<Option<Value>>> + Send + Sync + 'w),
+) -> BoxFuture<'f, Result<()>> {
+    Box::pin(async move {
+        visit(node.cloned()).await?;
+        for child in node.prop("children").defined_or(json!([])).each().iter() {
+            visit_each(Some(child), visit).await?;
+        }
+        Ok(())
+    })
+}
+
+fn visit_late<'f, 'w: 'f>(
+    node: Option<&'f Value>,
+    visit: &'f (dyn Fn(Option<&Value>) -> Option<Value> + Send + Sync + 'w),
+) -> BoxFuture<'f, Result<()>> {
+    Box::pin(async move {
+        sleep(1).await;
+        visit(node);
+        for child in node.prop("children").defined_or(json!([])).each().iter() {
+            visit_late(Some(child), visit).await?;
+        }
+        Ok(())
+    })
+}
+
+async fn visit_twice<'f>(
+    node: Option<&Value>,
+    visit: impl Fn(Option<Value>) -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync + 'f,
+) -> Result<()> {
+    visit_each(node, &visit).await?;
+    visit(Some(json!({ "type": "end" }))).await?;
+    Ok(())
+}
+
+fn visit_named(
+    node: Option<&Value>,
+    path: Option<&Value>,
+    visit: &dyn Fn(Option<&Value>) -> Result<Option<Value>>,
+) -> Result<Option<Value>> {
+    if !node.prop("children").is_truthy() {
+        return visit(Some(&Value::from(format!(
+            "{}/{}",
+            path.to_text(),
+            node.prop("text").to_text()
+        ))));
+    }
+    for child in node.prop("children").each().iter() {
+        visit_named(Some(child), node.prop("type"), &|own| {
+            visit(Some(&Value::from(format!(
+                "{}/{}",
+                path.to_text(),
+                own.to_text()
+            ))))
+        })?;
+    }
+    Ok(None)
+}
+
+fn visit_even(
+    node: Option<&Value>,
+    visit: &dyn Fn(Option<&Value>) -> Result<Option<Value>>,
+) -> Result<()> {
+    visit(node)?;
+    for child in node.prop("children").defined_or(json!([])).each().iter() {
+        visit_odd(Some(child), visit)?;
+    }
+    Ok(())
+}
+
+fn visit_odd(
+    node: Option<&Value>,
+    visit: &dyn Fn(Option<&Value>) -> Result<Option<Value>>,
+) -> Result<()> {
+    visit(Some(&Value::from(Document::new().with(
+        "type",
+        format!("odd {}", node.prop("type").to_text()),
+    ))))?;
+    for child in node.prop("children").defined_or(json!([])).each().iter() {
+        visit_even(Some(child), visit)?;
+    }
+    Ok(())
+}
+
+fn change_all(
+    node: Option<&Value>,
+    change: &dyn Fn(Option<&Value>) -> Option<Value>,
+) -> Option<Value> {
+    Some(Value::from(
+        Document::new().with_all(change(node)).with(
+            "children",
+            node.prop("children")
+                .defined_or(json!([]))
+                .list()
+                .map(|items| {
+                    items
+                        .iter()
+                        .map(|child| change_all(Some(child), change))
+                        .collect::<Value>()
+                }),
+        ),
+    ))
 }
 
 pub fn recursion_before_change(mut args: BeforeChangeArgs) -> Option<Document> {
@@ -366,4 +484,107 @@ pub async fn recursion_before_change_12(mut args: BeforeChangeArgs) -> Result<Op
         args.data.assign("others", &error.message);
     }
     Ok(Some(args.data))
+}
+
+pub fn recursion_before_change_13(args: BeforeChangeArgs) -> Result<Option<Document>> {
+    let types_lock: Common<Option<Value>> = Common::new(Some(json!([])));
+    let names_lock: Common<Option<Value>> = Common::new(Some(json!([])));
+    let paths_lock: Common<Option<Value>> = Common::new(Some(json!([])));
+    visit_all(args.data.prop("content").prop("root"), &|node| {
+        let mut types = types_lock.lock();
+        types.append(node.prop("type"));
+        Ok(None)
+    })?;
+    visit_even(args.data.prop("content").prop("root"), &|node| {
+        let mut names = names_lock.lock();
+        names.append(node.prop("type"));
+        Ok(None)
+    })?;
+    visit_named(
+        args.data.prop("content").prop("root"),
+        Some(&Value::from("")),
+        &|path| {
+            let mut paths = paths_lock.lock();
+            paths.append(path);
+            Ok(None)
+        },
+    )?;
+    let types_2 = types_lock.lock();
+    let names_2 = names_lock.lock();
+    let paths_2 = paths_lock.lock();
+    Ok(Some(
+        Document::new()
+            .with("types", &*types_2)
+            .with("names", &*names_2)
+            .with("paths", &*paths_2),
+    ))
+}
+
+pub async fn recursion_before_change_14(args: BeforeChangeArgs) -> Result<Option<Document>> {
+    let types_lock: Common<Option<Value>> = Common::new(Some(json!([])));
+    let count_lock: Common<Option<Value>> = Common::new(Some(json!(0)));
+    visit_twice(args.data.prop("content").prop("root"), |node| {
+        let types_lock = &types_lock;
+        Box::pin(async move {
+            sleep(1).await;
+            let mut types = types_lock.lock();
+            types.append(node.prop("type"));
+            Ok(None)
+        })
+    })
+    .await?;
+    visit_late(args.data.prop("content").prop("root"), &|_| {
+        let mut count = count_lock.lock();
+        *count = Some(add(&*count, 1));
+        None
+    })
+    .await?;
+    let types = types_lock.lock();
+    let count_2 = count_lock.lock();
+    Ok(Some(
+        Document::new()
+            .with("types", &*types)
+            .with("count", &*count_2),
+    ))
+}
+
+pub fn recursion_before_change_15(args: BeforeChangeArgs) -> Option<Document> {
+    fn local(
+        nodes: Option<&Value>,
+        test: &dyn Fn(Option<&Value>) -> Option<Value>,
+    ) -> Option<Value> {
+        Some(Value::from(nodes.list().is_some_and(|items| {
+            items.iter().any(|node| {
+                test(Some(node)).is_truthy()
+                    || local(node.prop("children").defined_or(json!([])).as_ref(), test).is_truthy()
+            })
+        })))
+    }
+    Some(
+        Document::new()
+            .with(
+                "tree",
+                change_all(args.data.prop("content").prop("root"), &|node| {
+                    Some(Value::from(
+                        Document::new()
+                            .with("kind", node.prop("type"))
+                            .with("size", node.prop("text").length()),
+                    ))
+                }),
+            )
+            .with(
+                "hasList",
+                local(
+                    args.data.prop("content").prop("root").prop("children"),
+                    &|node| Some(Value::from(node.prop("type").is("list"))),
+                ),
+            )
+            .with(
+                "hasNone",
+                local(
+                    args.data.prop("content").prop("root").prop("children"),
+                    &|node| Some(Value::from(node.prop("type").is("none"))),
+                ),
+            ),
+    )
 }

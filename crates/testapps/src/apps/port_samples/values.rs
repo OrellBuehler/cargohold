@@ -77,11 +77,12 @@ pub fn values_before_change_2(mut args: BeforeChangeArgs) -> Option<Document> {
 }
 
 pub fn values_before_change_3(args: BeforeChangeArgs) -> Option<Document> {
+    let vat = args.data.prop("vat").given_or(0.5);
     Some(
         Document::new()
             .with("name", args.data.prop("name"))
             .with("first", args.data.prop("items").prop(0))
-            .with("vat", args.data.prop("vat").defined_or(0.5)),
+            .with("vat", &vat),
     )
 }
 
@@ -645,8 +646,9 @@ pub fn values_before_change_34(mut args: BeforeChangeArgs) -> Option<Document> {
 
 pub fn values_before_change_35(mut args: BeforeChangeArgs) -> Option<Document> {
     let source = args.data.prop("name").split(" ");
+    let b = source.prop(1).given_or("none");
     args.data.assign("first", source.prop(0));
-    args.data.assign("last", source.prop(1).defined_or("none"));
+    args.data.assign("last", &b);
     Some(args.data)
 }
 

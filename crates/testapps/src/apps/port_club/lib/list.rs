@@ -34,12 +34,12 @@ pub fn chunk(items: Option<&Value>, size: Option<&Value>) -> Option<Value> {
 }
 
 pub async fn retry<'f>(
-    work: impl Fn() -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync,
+    work: impl Fn() -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync + 'f,
     attempts: Option<&Value>,
     delay: Option<&Value>,
 ) -> Result<Option<Value>> {
-    let attempts = attempts.defined_or(3);
-    let delay = delay.defined_or(200);
+    let attempts = attempts.given_or(3);
+    let delay = delay.given_or(200);
     let mut last_error: Option<Error> = None;
     for attempt in 1..=attempts.to_number().floor() as i64 {
         match run_async(async { work().await }).await {

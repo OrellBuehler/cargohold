@@ -102,7 +102,7 @@ pub fn later_before_change_4(args: BeforeChangeArgs) -> Result<Option<Document>>
                 args.data
                     .prop("name")
                     .truthy_or(None::<Value>)
-                    .defined_or("nobody")
+                    .given_or("nobody")
                     .to_text()
             ),
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -113,7 +113,7 @@ pub fn later_before_change_4(args: BeforeChangeArgs) -> Result<Option<Document>>
                 args.data
                     .prop("name")
                     .truthy_or(None::<Value>)
-                    .defined_or("nobody"),
+                    .given_or("nobody"),
             ),
         ));
     }

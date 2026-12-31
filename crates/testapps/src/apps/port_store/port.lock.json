@@ -65,16 +65,16 @@
   },
   "utilities/limit.rs": {
     "lock_store": "eb04c6f8",
-    "rate_limit": "68b30eb0",
+    "rate_limit": "eb596b6a",
     "timer": "2e8b03ed"
   },
   "utilities/mod.rs": {},
   "utilities/price.rs": {
-    "calculate_totals": "61de1b41",
+    "calculate_totals": "59912f23",
     "tax_rates": "a185ebd7"
   },
   "utilities/roles.rs": {
-    "check_role": "aeec69d2"
+    "check_role": "55c147a9"
   },
   "utilities/slug.rs": {
     "replacements": "a364a38c",

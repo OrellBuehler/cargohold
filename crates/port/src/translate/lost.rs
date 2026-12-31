@@ -12,9 +12,19 @@ use oxc::{
     span::{GetSpan, Span},
 };
 
-use super::{HELPER, Kind, Result, Source, Stop, Term, Translator, stop, values::bare, waits};
+use super::{
+    HELPER, Kind, Part, Result, Source, Stop, Term, Translator, changes::is_storing, part, stop,
+    values::bare, waits,
+};
 use crate::{json, project::FileId};
 
+const LATER: &[&str] = &[
+    "after",
+    "queueMicrotask",
+    "setImmediate",
+    "setInterval",
+    "setTimeout",
+];
 pub const NOTHING: &str = "None::<Value>";
 pub const UNUSED: &str = "gives a function a value that it does not use";
 
@@ -49,6 +59,28 @@ impl<'a> Translator<'_, 'a> {
             && (waits(code)
                 || STEPS.iter().any(|step| code.contains(step))
                 || self.functions.values().any(|own| calls(&own.name)))
+    }
+
+    fn has_changes(&self, is_inside: impl Fn(Span) -> bool) -> bool {
+        let nodes = self.project.files[self.file].semantic.nodes();
+        nodes.iter().any(|node| {
+            let changes = match node.kind() {
+                AstKind::AssignmentExpression(_)
+                | AstKind::AwaitExpression(_)
+                | AstKind::UpdateExpression(_) => true,
+                AstKind::CallExpression(call) => match part(&call.callee) {
+                    Some(Part::Static(callee)) => {
+                        let method = callee.property.name.as_str();
+                        is_storing(method) || ["assign", "clear", "delete"].contains(&method)
+                    }
+                    _ => matches!(call.callee.get_inner_expression(), Expression::Identifier(own)
+                        if self.symbol(own).is_some()),
+                },
+                AstKind::UnaryExpression(unary) => unary.operator == UnaryOperator::Delete,
+                _ => false,
+            };
+            changes && is_inside(node.kind().span())
+        })
     }
 
     pub fn may_act(&self, expression: &Expression<'a>) -> bool {
@@ -170,9 +202,10 @@ impl<'a> Translator<'_, 'a> {
                 self.first.push(term.into_line());
                 return Ok(Term::undefined());
             }
-            true if term.kind == Kind::Link && !waits(&term.code) => false,
             true => !self.is_used_at_once(pattern),
-            false => happens_once(&term) && self.references(pattern) != Some(1),
+            false if happens_once(&term) && self.references(pattern) != Some(1) => true,
+            false if is_computed(&term) && self.is_used_later(pattern) => true,
+            false => is_result(&term) && self.is_used_after_steps(pattern),
         };
         if !is_declared {
             return Ok(term);
@@ -189,7 +222,60 @@ impl<'a> Translator<'_, 'a> {
         Some(semantic.symbol_references(own.symbol_id()).count())
     }
 
-    fn is_used_at_once(&self, pattern: &BindingPattern<'a>) -> bool {
+    fn is_used_later(&self, pattern: &BindingPattern<'a>) -> bool {
+        let Some(own) = pattern.get_binding_identifier() else {
+            return false;
+        };
+        let semantic = &self.project.files[self.file].semantic;
+        let nodes = semantic.nodes();
+        let mut references = semantic.symbol_references(own.symbol_id());
+        references.any(|reference| {
+            let mut around = nodes.ancestor_ids(reference.node_id());
+            let around = around.by_ref().take_while(|id| match nodes.kind(*id) {
+                AstKind::ArrowFunctionExpression(own) => {
+                    !own.params.span.contains_inclusive(pattern.span())
+                }
+                AstKind::Function(own) => !own.params.span.contains_inclusive(pattern.span()),
+                _ => true,
+            });
+            let mut functions = around.filter(|id| {
+                matches!(
+                    nodes.kind(*id),
+                    AstKind::ArrowFunctionExpression(_) | AstKind::Function(_)
+                )
+            });
+            functions.any(|id| {
+                let AstKind::CallExpression(call) = nodes.parent_kind(id) else {
+                    return false;
+                };
+                match part(&call.callee) {
+                    Some(Part::Static(callee)) => {
+                        ["catch", "finally", "then"].contains(&&*callee.property.name)
+                    }
+                    _ => matches!(call.callee.get_inner_expression(), Expression::Identifier(own)
+                        if LATER.contains(&&*own.name)),
+                }
+            })
+        })
+    }
+
+    fn is_used_after_steps(&self, pattern: &BindingPattern<'a>) -> bool {
+        let semantic = &self.project.files[self.file].semantic;
+        let nodes = semantic.nodes();
+        let Some(own) = pattern.get_binding_identifier() else {
+            return false;
+        };
+        let around = nodes.ancestor_kinds(semantic.scoping().symbol_declaration(own.symbol_id()));
+        let body = around.into_iter().find_map(|kind| match kind {
+            AstKind::ArrowFunctionExpression(own) => Some(own.body.span()),
+            AstKind::Function(own) => own.body.as_ref().map(|body| body.span),
+            _ => None,
+        });
+        body.is_some_and(|body| self.has_changes(|span| body.contains_inclusive(span)))
+            && !self.is_used_at_once(pattern)
+    }
+
+    pub fn is_used_at_once(&self, pattern: &BindingPattern<'a>) -> bool {
         let Some(own) = pattern.get_binding_identifier() else {
             return false;
         };
@@ -201,6 +287,9 @@ impl<'a> Translator<'_, 'a> {
         let nodes = semantic.nodes();
         let used = nodes.get_node(reference.node_id()).kind().span();
         let has = |span: Span| span.contains_inclusive(used);
+        let is_after_steps = |own: Span| {
+            self.has_changes(|span| own.contains_inclusive(span) && span.end <= used.start)
+        };
         for kind in nodes.ancestor_kinds(reference.node_id()) {
             let is_first = match kind {
                 AstKind::ArrowFunctionExpression(own) => {
@@ -211,12 +300,15 @@ impl<'a> Translator<'_, 'a> {
                         }
                         _ => true,
                     };
-                    return is_first && own.params.span.contains_inclusive(pattern.span());
+                    return is_first
+                        && own.params.span.contains_inclusive(pattern.span())
+                        && !is_after_steps(own.body.span());
                 }
                 AstKind::Function(own) => {
                     let first = own.body.as_ref().and_then(|body| body.statements.first());
                     return own.params.span.contains_inclusive(pattern.span())
-                        && first.is_some_and(|first| has(first.span()));
+                        && first.is_some_and(|first| has(first.span()))
+                        && !is_after_steps(own.span);
                 }
                 AstKind::ChainExpression(own) => own.span.start == used.start,
                 AstKind::ConditionalExpression(own) => has(own.test.span()),
@@ -237,6 +329,24 @@ impl<'a> Translator<'_, 'a> {
         }
         false
     }
+}
+
+fn is_result(term: &Term) -> bool {
+    !term.is_place
+        && !matches!(
+            term.kind,
+            Kind::Constant | Kind::Data | Kind::Function(_) | Kind::Undefined
+        )
+}
+
+fn is_computed(term: &Term) -> bool {
+    let (start, is_called) = match term.code.split_once('(') {
+        Some((start, _)) => (start, true),
+        None => (term.code.as_str(), false),
+    };
+    let is_path = |letter: char| letter.is_alphanumeric() || matches!(letter, '_' | '.');
+    let starts_with_place = start.chars().all(is_path) && (start.contains('.') || !is_called);
+    is_result(term) && !starts_with_place
 }
 
 pub fn happens_once(term: &Term) -> bool {

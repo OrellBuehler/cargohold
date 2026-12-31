@@ -5,7 +5,7 @@ use super::{
     Kind, Result, Term, Translator,
     members::{AUTHENTICATED, BULK, COUNT, DISTINCT, LOGIN, PAGE},
     options::{Given, Options},
-    stop,
+    stop, texts,
     transactions::{is_transaction, lent},
     values::Property,
 };
@@ -464,7 +464,10 @@ impl<'a> Translator<'_, 'a> {
                         ));
                         continue;
                     }
-                    let term = self.value(value)?;
+                    let term = match self.value(value)? {
+                        term if matches!(term.kind, Kind::MaybeDate(_)) => texts::date_value(&term),
+                        term => term,
+                    };
                     match term.kind {
                         Kind::Undefined => continue,
                         Kind::Constant if term.constant.is_null() => continue,
