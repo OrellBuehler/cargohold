@@ -10,8 +10,8 @@ use cargohold_contracts::{
     DocumentExt, Endpoint, Error, Field, FieldAdmin, Find, Global, GraphqlField, IdType, KvAdapter,
     LocaleConfig, Localization, Memory, Operation, Operations, Outcome, Req, RequestOptions,
     Response, Result, SanitizedCollection, SanitizedConfig, SanitizedGlobal, TransactionId, User,
-    ValidateArgs, Validity, array, blocks, db, document, field, group, json, json_response,
-    relationship, select, tabs, text, unlabeled_collapsible, unnamed_tab,
+    ValidateArgs, Validity, WITHOUT_HEADERS, array, blocks, db, document, field, group, json,
+    json_response, relationship, select, tabs, text, unlabeled_collapsible, unnamed_tab,
 };
 use http::StatusCode;
 
@@ -260,6 +260,18 @@ fn marks_stay_with_a_request() {
     assert_eq!(req.context.get("a"), None);
     let other = cms.request(RequestOptions::default());
     assert_eq!(other.marks.get("a"), None);
+}
+
+#[test]
+fn an_operation_gives_headers_to_a_request_without() {
+    let cms = cms();
+    let req = cms.request(RequestOptions::default());
+    req.marks.set(WITHOUT_HEADERS, true);
+    cms.request(RequestOptions {
+        req: Some(req.clone()),
+        ..RequestOptions::default()
+    });
+    assert_eq!(req.marks.get(WITHOUT_HEADERS), None);
 }
 
 #[test]

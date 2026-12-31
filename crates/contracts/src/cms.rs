@@ -6,6 +6,7 @@ use crate::{
     Api, Context, Database, Email, EmailMessage, Error, FallbackLocale, FollowUps, KvStore, Locale,
     Localization, Operations, Outcome, Req, ReqParts, RequestBody, RequestOptions, ResponseHeaders,
     Result, SanitizedCollection, SanitizedConfig, SanitizedGlobal, TransactionId, User, Value,
+    WITHOUT_HEADERS,
 };
 
 #[derive(Clone)]
@@ -87,6 +88,7 @@ impl Cms {
             Some(req) => ReqParts::clone(req),
             None => self.local_request(),
         };
+        parts.marks.remove(WITHOUT_HEADERS);
         if let Some(localization) = &self.config.localization {
             let locale = options
                 .locale
