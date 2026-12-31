@@ -13,7 +13,7 @@
     "users": "f00ef970"
   },
   "collections/shop.rs": {
-    "goods": "aedb123b",
+    "goods": "d610466d",
     "name_validate": "7aac5eeb",
     "numbers_collection": "37927099",
     "orders": "fc452435",
@@ -38,6 +38,18 @@
     "fault_handler": "2a40aff2",
     "health": "f83e78eb",
     "health_handler": "82d583ef"
+  },
+  "endpoints/kinds.rs": {
+    "check_link": "125f93f1",
+    "clean_later": "a850d911",
+    "kinds": "d0e795d8",
+    "look": "f203569c",
+    "look_around": "12659095",
+    "look_around_handler": "aeaa8fe8",
+    "look_at_all": "ceb0365a",
+    "of_no_kind": "77172faa",
+    "of_no_kind_handler": "ff66c383",
+    "valid_link": "6e250579"
   },
   "endpoints/login.rs": {
     "finish_o_auth": "77f831e4",
@@ -121,8 +133,8 @@
   "globals/notice.rs": {
     "count_reads": "3ec0a639",
     "notice": "ecf13c5f",
-    "notice_before_operation": "e935445f",
-    "notice_read_access": "28f4cfe1"
+    "notice_before_operation": "e84849c8",
+    "notice_read_access": "c8eb30a3"
   },
   "hooks/audit.rs": {
     "audit": "47aebf69",
@@ -171,6 +183,9 @@
     "messages_of": "ee5d960f",
     "remember_error": "6183593b",
     "worth_knowing": "2b661409"
+  },
+  "lib/kinds.rs": {
+    "kinds": "83d0d2b8"
   },
   "lib/later.rs": {
     "after_commit": "50ca3f2f",

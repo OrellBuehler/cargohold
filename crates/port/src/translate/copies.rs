@@ -777,8 +777,11 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
             };
         }
         let first = argument(call, 0);
-        if matches!(method, "find" | "findLast")
-            && first.is_none_or(|own| self.function_in(own).is_none())
+        let is_stored =
+            matches!(part(object), Some(Part::Static(own)) if own.property.name == "kv");
+        if is_stored
+            || matches!(method, "find" | "findLast")
+                && first.is_none_or(|own| self.function_in(own).is_none())
         {
             return Missed::No;
         }

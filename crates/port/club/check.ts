@@ -350,6 +350,13 @@ await step('goods on shelves', {
   method: 'POST',
   path: '/goods/on-shelves',
 })
+await step('goods of no kind', { path: '/goods/of-no-kind' })
+for (const least of [3, 100, 100]) {
+  await step(`look around for ${least}`, { as: 'admin', method: 'POST', path: `/goods/look-around?least=${least}` })
+}
+for (const link of ['//', 5, ' /a b ', ' /a ', null]) {
+  await step(`link ${link}`, { as: 'admin', body: { link }, method: 'PATCH', path: '/goods/1?depth=0' })
+}
 const redirect = { from: '/old', to: { type: 'reference', reference: { relationTo: 'news', value: 1 } } }
 await step('redirect', { as: 'admin', body: redirect, method: 'POST', path: '/redirects?depth=0' })
 await step('same redirect', { as: 'admin', body: redirect, method: 'POST', path: '/redirects' })

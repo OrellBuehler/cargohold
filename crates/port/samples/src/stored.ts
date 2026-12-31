@@ -83,4 +83,38 @@ export const stored: CollectionBeforeChangeHook[] = [
     data.sorted = rows
     return data
   },
+  ({ data }) => {
+    const report: { missing: string[]; most?: string; names: string[] } = { missing: [], names: [] }
+    const { missing, names: known } = report
+    for (const { name, price } of data.items) {
+      if (price === undefined) missing.push(name)
+      else known.push(name)
+      if (price > 2) report.most = name
+    }
+    const last = missing
+    last.push('end')
+    data.report = report
+    data.all = [...missing, ...known]
+    return data
+  },
+  ({ data }) => {
+    const own = { more: { names: [] as string[] }, count: 0 }
+    const {
+      more: { names },
+    } = own
+    const seen: Record<string, number> = {}
+    const options = { least: 1, seen }
+    let changed = false
+    const isKnown = (name: string, { least, seen }: { least: number; seen: Record<string, number> }) =>
+      (seen[name] ?? 0) >= least
+    for (const { name } of data.items) {
+      if (isKnown(name, options)) continue
+      seen[name] = (seen[name] ?? 0) + 1
+      changed = true
+      names.push(name)
+      own.count++
+    }
+    if (changed) data.seen = [own, seen]
+    return data
+  },
 ]

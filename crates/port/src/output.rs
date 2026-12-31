@@ -12,7 +12,7 @@ use crate::{
     closure::NODE_ENV,
     components::Components,
     emit::{Edited, Emitted, Left, group_left},
-    merge::{Hashes, REMOVED, hash, merge, read},
+    merge::{Hashes, REMOVED, hash, merge, read, with_whole_items},
     migrations::write_migrations,
     module::publish,
     packages::advice,
@@ -226,10 +226,16 @@ fn write_all(
 }
 
 fn read_lock(target: &Target) -> Result<BTreeMap<String, Hashes>> {
-    Ok(match fs::read(target.folder.join(LOCK)) {
+    let mut lock: BTreeMap<String, Hashes> = match fs::read(target.folder.join(LOCK)) {
         Ok(text) => serde_json::from_slice(&text)?,
         Err(_) => BTreeMap::new(),
-    })
+    };
+    for (file, hashes) in &mut lock {
+        if let Ok(text) = fs::read_to_string(target.folder.join(file)) {
+            *hashes = with_whole_items(std::mem::take(hashes), &text);
+        }
+    }
+    Ok(lock)
 }
 
 pub fn edited(target: &Target) -> Result<Edited> {

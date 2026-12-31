@@ -1,5 +1,6 @@
 pub mod feeds;
 pub mod health;
+pub mod kinds;
 pub mod login;
 pub mod members;
 pub mod notes;

@@ -310,7 +310,7 @@ impl<'a> Translator<'_, 'a> {
                         if let (BindingPattern::ObjectPattern(_), Some(value)) =
                             (&declarator.id, &declarator.init)
                         {
-                            self.follow_parts(&declarator.id, value, &[]);
+                            self.follow_parts(&declarator.id, value, &[])?;
                         }
                         if let Some(moved) = self.moved.remove(&declaration.span.start) {
                             self.declared_store(&declarator.id, moved)?;
@@ -665,7 +665,7 @@ impl<'a> Translator<'_, 'a> {
                 }
                 Some(Part::Static(_)) => {
                     let term = self.value(expression)?;
-                    Ok(is_effect(&term).then(|| format!("{};", term.code)))
+                    Ok(self.is_effect(&term).then(|| format!("{};", term.code)))
                 }
                 _ => stop(format!("uses {}", self.snippet(expression))),
             },
@@ -675,7 +675,7 @@ impl<'a> Translator<'_, 'a> {
     pub fn awaited_effect(&mut self, expression: &Expression<'a>) -> Result<Option<String>> {
         let Some(Part::Call(call)) = part(expression) else {
             let term = self.awaited(expression)?;
-            return Ok(is_effect(&term).then(|| format!("{};", term.code)));
+            return Ok(self.is_effect(&term).then(|| format!("{};", term.code)));
         };
         self.check_given(call)?;
         if self.snippet(&call.callee) == "`Promise.all`"
@@ -715,7 +715,13 @@ impl<'a> Translator<'_, 'a> {
         let term = self.awaited(expression)?;
         let code = term.code.strip_prefix("json!(");
         let code = code.and_then(|code| code.strip_suffix(')'));
-        Ok(is_effect(&term).then(|| format!("{};", code.unwrap_or(&term.code))))
+        Ok(self
+            .is_effect(&term)
+            .then(|| format!("{};", code.unwrap_or(&term.code))))
+    }
+
+    fn is_effect(&self, term: &Term) -> bool {
+        term.code.contains(".await") || self.acts(term)
     }
 
     fn all_effects(&mut self, list: &Expression<'a>) -> Result<String> {
@@ -754,7 +760,7 @@ impl<'a> Translator<'_, 'a> {
             });
         }
         let term = self.all_of(list)?;
-        Ok(match is_effect(&term) {
+        Ok(match self.is_effect(&term) {
             true => format!("{};", term.code),
             false => String::new(),
         })
@@ -1111,8 +1117,4 @@ pub fn all_elements<'e, 'a>(expression: &'e Expression<'a>) -> Option<&'e ArrayE
         }
         _ => None,
     }
-}
-
-fn is_effect(term: &Term) -> bool {
-    term.code.contains(".await")
 }

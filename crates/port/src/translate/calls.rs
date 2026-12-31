@@ -1252,6 +1252,12 @@ impl<'a> Translator<'_, 'a> {
             {
                 continue;
             }
+            if let BindingPattern::ObjectPattern(pattern) = &parameter.pattern
+                && let Some(argument) = argument
+                && self.bind_known_parts(&mut inner, pattern, argument)?
+            {
+                continue;
+            }
             if let Some(name) = parameter.pattern.get_binding_identifier()
                 && let Some(argument) = argument
                 && let Some(keys) = self.project.parts_of(inner.file, parameter)

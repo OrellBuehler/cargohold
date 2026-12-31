@@ -4631,7 +4631,6 @@ fn a_list_that_shrinks_in_a_loop_stays_by_hand() {
 #[test]
 fn a_change_of_a_copy_does_not_get_lost() {
     for lines in [
-        "let { meta } = data; meta = meta ?? {}; meta.x = 1; return data",
         "let own = {}; if (data.meta) own = data.meta; own.x = 1; return data",
         "const own = { ...data }; own.meta.x = 1; return data",
         "const own = Object.assign({}, data); own.meta.x = 1; return data",
@@ -4647,6 +4646,13 @@ fn a_change_of_a_copy_does_not_get_lost() {
         let rule = format!("const rule = ({{ data }}) => {{ {lines} }}");
         assert_eq!(reason(&BEFORE_CHANGE, &rule), KEPT, "{lines}");
     }
+    assert_eq!(
+        reason(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => { let { meta } = data; meta = meta ?? {}; meta.x = 1; return data }"
+        ),
+        "changes a value after it was stored"
+    );
     for (helper, lines) in [
         (
             "(list, x) => { list = list ?? []; list.push(x) }",
@@ -5195,16 +5201,20 @@ fn work_in_the_background_is_given_an_object() {
                 return Response.json({})
             }"
         ),
-        "{\n\
-         let cms = req.cms.clone();\n\
+        "fn run_later(cms: &Cms, args: Option<&Value>) {\n\
+         {\n\
+         let args = args.cloned();\n\
+         let cms = cms.clone();\n\
          in_background(async move {\n\
          if let Err(error) = cms.run(RunJobs::new().limit(1)).await {\n\
          log::warn(format!(\"{} failed\", log::text(Document::new().with(\"error\", \
-         error.error_text()).with(\"key\", \"a\"))));\n\
+         error.error_text()).with(\"key\", args.prop(\"key\")))));\n\
          }\n\
          Ok(())\n\
          });\n\
          }\n\
+         }\n\
+         run_later(&req.cms, Some(&json!({ \"key\": \"a\", \"task\": \"send\" })));\n\
          json_response(StatusCode::OK, &json!({}))"
     );
 }
@@ -5875,5 +5885,189 @@ fn a_copied_request_can_be_without_headers() {
          has_headers(&own)).with(\"c\", true).with(\"d\", if has_headers(&own) { \
          own.headers.header(\"a\").to_json() } else { None }).with(\"e\", \
          method_of(&own).is(\"POST\"))))"
+    );
+}
+
+#[test]
+fn work_nobody_waits_for_takes_the_values_of_its_helper() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const clean = async (payload: BasePayload, args: { by: string }) => {
+                const { by } = args
+                void payload.kv.delete('unused').catch((error: unknown) => {
+                    payload.logger.warn({ by, error }, 'could not clean')
+                })
+            }
+            const rule = async (req) => {
+                await clean(req.payload, { by: `look:${req.user?.id}` })
+                return Response.json({})
+            }"
+        ),
+        "fn clean(cms: &Cms, args: Option<&Value>) {\n\
+         {\n\
+         let args = args.cloned();\n\
+         let cms = cms.clone();\n\
+         in_background(async move {\n\
+         if let Err(error) = cms.kv.delete(\"unused\").await {\n\
+         log::warn(format!(\"{} could not clean\", log::text(Document::new().with(\"by\", \
+         args.prop(\"by\")).with(\"error\", error.error_text()))));\n\
+         }\n\
+         Ok(())\n\
+         });\n\
+         }\n\
+         }\n\
+         clean(&req.cms, Some(&Value::from(Document::new().with(\"by\", format!(\"look:{}\", \
+         req.user.prop(\"id\").to_text())))));\n\
+         json_response(StatusCode::OK, &json!({}))"
+    );
+}
+
+#[test]
+fn a_rule_can_give_all_its_arguments_to_other_rules() {
+    assert_eq!(
+        body(
+            &ACCESS,
+            "const isAdmin = ({ req: { user } }) => Boolean(user && user.rank === 'admin')
+            const mayUse = (name: string) => ({ req: { user } }) => Boolean(user?.rights?.includes(name))
+            const canEdit = (args) => isAdmin(args) || mayUse('pages')(args)
+            const rule = async ({ req, slug }) => (await canEdit({ req, slug })) === true"
+        ),
+        "(args.req.user.is_some() && args.req.user.prop(\"rank\").is(\"admin\") || \
+         args.req.user.prop(\"rights\").includes(\"pages\"))"
+    );
+}
+
+#[test]
+fn a_part_of_an_object_is_followed_by_its_own_name() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const result: { errors: string[]; link?: string } = { errors: [] }
+                const { errors } = result
+                if (typeof data.link === 'string') result.link = data.link.trim()
+                else errors.push('Not a text')
+                data.result = result
+                return data
+            }"
+        ),
+        "let mut result = document! { \"errors\": [] };\n\
+         if args.data.prop(\"link\").type_of() == \"string\" {\n\
+         result.assign(\"link\", args.data.prop(\"link\").trimmed());\n\
+         } else {\n\
+         result.append_at(&[\"errors\"], \"Not a text\");\n\
+         }\n\
+         args.data.assign(\"result\", &result);\n\
+         Some(args.data)"
+    );
+    assert_eq!(
+        reason(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const own: { errors: string[]; last?: string[] } = { errors: [] }
+                const errors = own.errors
+                own.last = errors
+                errors.push('x')
+                data.own = own
+                return data
+            }"
+        ),
+        "changes a value after it was stored"
+    );
+}
+
+#[test]
+fn a_loop_goes_on_from_inside_of_a_try() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = async ({ data, req }) => {
+                for (const item of data.items) {
+                    try {
+                        if (!item.term) continue
+                        await req.payload.delete({ collection: 'terms', id: item.id, req })
+                        data.count++
+                    } catch (error) {
+                        req.payload.logger.error({ error }, 'failed')
+                    }
+                }
+                return data
+            }"
+        ),
+        "for item in args.data.prop(\"items\").each().into_owned() {\n\
+         if let Err(error) = run_async(async {\n\
+         if !item.prop(\"term\").is_truthy() {\n\
+         return Ok(());\n\
+         }\n\
+         args.req.cms.delete_by_id(DeleteById::new(\"terms\", \
+         item.prop(\"id\").to_id()).req(&args.req)).await?;\n\
+         let value = add(args.data.prop(\"count\"), 1);\n\
+         args.data.assign(\"count\", value);\n\
+         Ok(())\n\
+         }).await {\n\
+         log::error(format!(\"{} failed\", log::text(Document::new().with(\"error\", \
+         error.error_text()))));\n\
+         }\n\
+         }\n\
+         Ok(Some(args.data))"
+    );
+}
+
+#[test]
+fn a_stored_object_can_be_kept_next_to_the_object_it_goes_into() {
+    assert_eq!(
+        body(
+            &TASK,
+            "const rule = async ({ req }) => {
+                const seen = (await req.payload.kv.get<Record<string, string>>('seen')) ?? {}
+                const own = { least: 1, seen }
+                const { docs } = await req.payload.find({ collection: 'goods', req })
+                for (const { id } of docs) {
+                    if (own.seen[id]) continue
+                    seen[id] = 'new'
+                }
+                await req.payload.kv.set('seen', seen)
+                return { output: {} }
+            }"
+        ),
+        "let seen: Option<Value> = \
+         args.req.cms.kv.get(\"seen\").await?.defined_or(Value::Null).defined_or(json!({}));\n\
+         let mut own = Document::new().with(\"least\", 1).with(\"seen\", &seen);\n\
+         let source = args.req.cms.find(Find::new(\"goods\").req(&args.req)).await?;\n\
+         for item in &source.docs {\n\
+         if own.prop(\"seen\").prop(&item.prop(\"id\").to_text()).is_truthy() {\n\
+         continue;\n\
+         }\n\
+         own.assign_at(&[\"seen\", &item.prop(\"id\").to_text()], \"new\");\n\
+         }\n\
+         args.req.cms.kv.set(\"seen\", \
+         own.prop(\"seen\").cloned().unwrap_or_default()).await?;\n\
+         Ok(Document::new())"
+    );
+}
+
+#[test]
+fn work_inside_of_a_finished_promise_is_done() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const check = (name: string) => {
+                if (name === 'x') throw new Error('No')
+                return name
+            }
+            const rule = async ({ data }) => {
+                await Promise.resolve(check(data.name))
+                return data
+            }"
+        ),
+        "fn check(name: Option<&Value>) -> Result<Option<Value>> {\n\
+         if name.is(\"x\") {\n\
+         return Err(Error::internal(\"No\").with_name(\"Error\"));\n\
+         }\n\
+         Ok(name.cloned())\n\
+         }\n\
+         check(args.data.prop(\"name\"))?;\n\
+         Ok(Some(args.data))"
     );
 }

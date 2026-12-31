@@ -329,7 +329,15 @@ impl<'a> Translator<'_, 'a> {
         semantic.symbol_references(symbol).any(|reference| {
             semantic.reference_span(reference).start < change
                 && self.store_of(reference.node_id()).is_some()
+                && !self.is_taken_apart(reference.node_id())
         })
+    }
+
+    fn is_taken_apart(&self, node: NodeId) -> bool {
+        let nodes = self.project.files[self.file].semantic.nodes();
+        let (_, outer) = self.project.around(self.file, node);
+        matches!(nodes.kind(outer), AstKind::VariableDeclarator(own)
+            if matches!(&own.id, BindingPattern::ObjectPattern(own) if own.rest.is_none()))
     }
 
     pub fn items_shared_with<'e>(&self, value: &'e Expression<'a>) -> Option<&'e Expression<'a>> {
@@ -564,6 +572,7 @@ impl<'a> Translator<'_, 'a> {
             if !is_reassigned
                 && let Some((target, place)) = self.followed_place(identifier, init, lines)?
             {
+                self.check_kept(symbol)?;
                 self.locals.insert(symbol, Local::Term(place));
                 self.aliases.insert(symbol, target);
                 return Ok(());
@@ -723,22 +732,43 @@ impl<'a> Translator<'_, 'a> {
         pattern: &BindingPattern<'a>,
         value: &Expression<'a>,
         path: &[String],
-    ) {
+    ) -> Result<()> {
         match pattern {
             BindingPattern::ObjectPattern(pattern) => {
                 for property in &pattern.properties {
                     if let Some(key) = json::key(&property.key) {
                         let path = [path, &[quote(&key)]].concat();
-                        self.follow_parts(&property.value, value, &path);
+                        self.follow_parts(&property.value, value, &path)?;
                     }
                 }
             }
             BindingPattern::BindingIdentifier(name) if self.is_changed(name.symbol_id()) => {
+                self.check_kept(name.symbol_id())?;
                 if let Ok(target) = self.target_of(value, path.to_vec()) {
+                    if matches!(&target, Target::Property(own, _) if self.reassigned.contains(&own.code))
+                    {
+                        return stop(KEPT);
+                    }
                     self.follow(name.symbol_id(), target);
                 }
             }
             _ => {}
+        }
+        Ok(())
+    }
+
+    fn check_kept(&self, symbol: SymbolId) -> Result<()> {
+        let semantic = &self.project.files[self.file].semantic;
+        let last = self.changes_of(symbol).into_iter().max();
+        let is_kept = semantic.symbol_references(symbol).any(|reference| {
+            last.is_some_and(|last| semantic.reference_span(reference).start < last)
+                && self.store_of(reference.node_id()).is_some_and(|store| {
+                    !matches!(semantic.nodes().kind(store), AstKind::VariableDeclarator(_))
+                })
+        });
+        match is_kept {
+            true => stop(STORED),
+            false => Ok(()),
         }
     }
 
@@ -1103,7 +1133,13 @@ impl<'a> Translator<'_, 'a> {
             None => Some(&term.code[..]),
         };
         let root = request.as_deref().or(root);
-        let Some(root) = root.filter(|root| !matches!(*root, "args" | "")) else {
+        let is_value = |own: &Local| matches!(own, Local::Term(own) if own.code == "args" && matches!(own.kind, Kind::Document | Kind::Json));
+        let is_own = |root: &str| match root {
+            "" => false,
+            "args" => self.locals.values().any(is_value),
+            _ => true,
+        };
+        let Some(root) = root.filter(|root| is_own(root)) else {
             return stop("uses a value of the function around it");
         };
         let can_change = self.captures.as_ref().is_some_and(|own| own.can_change);

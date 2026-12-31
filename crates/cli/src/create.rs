@@ -182,11 +182,28 @@ pub(crate) fn write_app(folder: &Path, mut files: Files) -> Result<()> {
         .args(["init", "--quiet"])
         .current_dir(folder)
         .status();
-    let _ = Command::new("cargo")
+    if let Err(reason) = complete_lock(folder) {
+        eprintln!(
+            "Cargo.lock misses packages, so a build with --locked fails. Run `cargo update \
+             --workspace` in {} with a connection to the network.\n{reason}",
+            folder.display()
+        );
+    }
+    Ok(())
+}
+
+fn complete_lock(folder: &Path) -> std::result::Result<(), String> {
+    let output = Command::new("cargo")
         .args(["update", "--workspace"])
         .current_dir(folder)
-        .output();
-    Ok(())
+        .output()
+        .map_err(|error| format!("cargo does not start: {error}"))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let text = String::from_utf8_lossy(&output.stderr);
+    let start = text.find("error").unwrap_or_default();
+    Err(text[start..].trim().to_string())
 }
 
 pub(crate) fn create(folder: &Path, checkout: Option<&Path>) -> Result<String> {

@@ -115,4 +115,50 @@ export const failures: CollectionBeforeChangeHook[] = [
     last.message = `Last: ${last.message}`
     throw Object.assign(new Failed(last.message), { status: 409, code: 'LAST' })
   },
+  async ({ data }) => {
+    const done: string[] = []
+    let count = 0
+    for (const { name, price } of data.items) {
+      try {
+        if (!price) continue
+        if (name === 'b') await Promise.resolve(refuse(name))
+        done.push(name)
+        count++
+      } catch (error) {
+        done.push(textOf(error))
+      }
+      done.push('next')
+    }
+    data.done = { count, done }
+    return data
+  },
+  ({ data }) => {
+    const done: (number | string)[] = []
+    let at = 0
+    while (true) {
+      at++
+      try {
+        if (at % 2) continue
+        if (at > 7) break
+        if (at === 4) refuse('four')
+        done.push(at)
+      } catch (error) {
+        done.push(textOf(error))
+      }
+    }
+    const first = (names: string[]) => {
+      for (const name of names) {
+        try {
+          if (!name) continue
+          if (name.length > 1) return name
+          if (name === 'x') refuse(name)
+        } catch (error) {
+          return textOf(error)
+        }
+      }
+      return 'none'
+    }
+    data.done = { done, firsts: [first(['', 'x', 'long']), first(['', 'long', 'x']), first([''])] }
+    return data
+  },
 ]

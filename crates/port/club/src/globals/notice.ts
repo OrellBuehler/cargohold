@@ -1,5 +1,5 @@
 import type { Access, GlobalAfterReadHook, GlobalBeforeOperationHook, GlobalConfig, PayloadRequest } from 'payload'
-import { atLeast } from '../access'
+import { atLeast, editors } from '../access'
 
 const publicOnly = new WeakSet<object>()
 const reads = new WeakMap<object, number>()
@@ -21,7 +21,7 @@ const guarded = (mayEdit: Access) => {
   return { beforeOperation, read }
 }
 
-const { beforeOperation, read } = guarded(atLeast('board'))
+const { beforeOperation, read } = guarded(editors)
 
 const countReads: GlobalAfterReadHook = ({ doc, req }) => {
   const count = (reads.get(req) ?? 0) + 1

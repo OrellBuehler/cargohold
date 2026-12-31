@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use crate::{
     module::{JS_FUNCTIONS, is_trait_used, may_call_local_api},
-    rust::{Before, names},
+    rust::{Before, names, without_texts},
 };
 
 #[derive(Default)]
@@ -19,8 +19,13 @@ pub struct CodeItem {
 }
 
 impl CodeItem {
+    fn is_named(&self, name: &str) -> bool {
+        let rest = self.name.strip_prefix(name);
+        rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(" ("))
+    }
+
     fn is_private_value(&self) -> bool {
-        self.text.lines().any(|line| {
+        without_texts(&self.text).lines().any(|line| {
             ["fn ", "async fn ", "const ", "static "]
                 .iter()
                 .any(|start| line.starts_with(start))
@@ -35,36 +40,39 @@ pub type Hashes = BTreeMap<String, String>;
 
 pub fn read(text: &str) -> Source {
     let mut source = Source::default();
-    let mut lines = text.lines();
+    let code = without_texts(text);
+    let mut lines = text.lines().zip(code.lines());
     let mut pending: Vec<&str> = Vec::new();
-    while let Some(line) = lines.next() {
+    while let Some((line, code)) = lines.next() {
         if line.trim().is_empty() {
             if !pending.is_empty() {
                 pending.push(line);
             }
             continue;
         }
-        if line.starts_with("//") || line.starts_with("#[") {
-            pending.push(line);
+        let mut whole = vec![line];
+        let mut depth = depth(code);
+        let is_attribute = line.starts_with("#[");
+        let is_comment = code.trim().is_empty();
+        let mut last = code;
+        while !is_comment && (depth > 0 || !is_attribute && !ends(code, last)) {
+            let Some((line, code)) = lines.next() else {
+                break;
+            };
+            whole.push(line);
+            depth += self::depth(code);
+            last = code;
+        }
+        if is_comment || is_attribute {
+            pending.extend(whole);
             continue;
         }
-        let mut whole = vec![line];
-        while !ends(whole[0], whole[whole.len() - 1], whole.len()) {
-            match lines.next() {
-                Some(line) => whole.push(line),
-                None => break,
-            }
-        }
         let code = whole.join("\n");
-        let words = line.strip_prefix("pub ").unwrap_or(line);
-        if let Some(path) = words.strip_prefix("use ")
-            && pending.is_empty()
-            && words == line
-        {
-            let _ = path;
+        if line.starts_with("use ") && pending.is_empty() {
             source.uses.add(code["use ".len()..].trim_end_matches(';'));
             continue;
         }
+        let words = line.strip_prefix("pub ").unwrap_or(line);
         if let Some(name) = words
             .strip_prefix("mod ")
             .and_then(|name| name.strip_suffix(';'))
@@ -79,36 +87,56 @@ pub fn read(text: &str) -> Source {
             "" => code,
             comments => format!("{comments}\n{code}"),
         };
+        let name = item_name(line);
+        let count = source.items.iter().filter(|item| item.is_named(&name));
         source.items.push(CodeItem {
-            name: item_name(line),
+            name: match count.count() {
+                0 => name,
+                count => format!("{name} ({})", count + 1),
+            },
             text,
         });
     }
     source
 }
 
-fn ends(first: &str, last: &str, length: usize) -> bool {
-    if length == 1 {
-        return first.ends_with(';') || first.ends_with('}');
-    }
-    last.starts_with('}') || (last.ends_with(';') && !last.starts_with(' '))
+fn depth(code: &str) -> i32 {
+    code.chars().fold(0, |depth, letter| match letter {
+        '(' | '[' | '{' => depth + 1,
+        ')' | ']' | '}' => depth - 1,
+        _ => depth,
+    })
 }
 
-fn item_name(line: &str) -> String {
+fn ends(first: &str, last: &str) -> bool {
+    let last = last.trim_end();
+    let is_value =
+        keyword(first).is_some_and(|(word, _)| matches!(word, "const" | "static" | "type"));
+    last.ends_with(';') || last.ends_with('}') && !is_value
+}
+
+fn keyword(line: &str) -> Option<(&str, &str)> {
     let words: Vec<&str> = line
         .split(|letter: char| !letter.is_ascii_alphanumeric() && letter != '_')
+        .filter(|word| !word.is_empty())
         .collect();
-    let keyword = words.iter().position(|word| {
+    let at = words.iter().position(|word| {
         matches!(
             *word,
             "fn" | "const" | "static" | "struct" | "enum" | "type" | "trait" | "macro_rules"
         )
-    });
-    match keyword {
-        Some(at) => words[at + 1..]
-            .iter()
-            .find(|word| !word.is_empty())
-            .map_or_else(|| line.into(), ToString::to_string),
+    })?;
+    let at = if words[at..].starts_with(&["const", "fn"]) {
+        at + 1
+    } else {
+        at
+    };
+    Some((words[at], *words.get(at + 1)?))
+}
+
+fn item_name(line: &str) -> String {
+    match keyword(line) {
+        Some((_, name)) => name.into(),
         None => line.into(),
     }
 }
@@ -229,6 +257,68 @@ pub fn hash(text: &str) -> String {
 }
 
 pub const REMOVED: &str = "removed";
+
+pub fn with_whole_items(mut lock: Hashes, text: &str) -> Hashes {
+    let is_part =
+        |name: &str| !name.starts_with(|first: char| first.is_alphabetic() || first == '_');
+    if !lock.keys().any(|name| is_part(name)) {
+        return lock;
+    }
+    let items = read(text).items;
+    let mut later: HashSet<String> = HashSet::new();
+    let mut whole = Vec::new();
+    for item in items.iter().rev() {
+        let mut is_same = true;
+        for part in old_parts(&item.text).into_iter().rev() {
+            is_same &=
+                lock.get(&part.name) == Some(&hash(&part.text)) || later.contains(&part.name);
+            later.insert(part.name);
+        }
+        if is_same {
+            whole.push((item.name.clone(), hash(&item.text)));
+        }
+    }
+    lock.extend(whole);
+    lock.retain(|name, _| !is_part(name));
+    lock
+}
+
+fn old_parts(text: &str) -> Vec<CodeItem> {
+    let ends = |first: &str, last: &str, length: usize| match length {
+        1 => first.ends_with([';', '}']),
+        _ => last.starts_with('}') || last.ends_with(';') && !last.starts_with(' '),
+    };
+    let mut parts = Vec::new();
+    let mut lines = text.lines();
+    let mut comments: Vec<&str> = Vec::new();
+    while let Some(line) = lines.next() {
+        let is_comment = line.starts_with("//") || line.starts_with("#[");
+        if is_comment || line.trim().is_empty() {
+            if is_comment || !comments.is_empty() {
+                comments.push(line);
+            }
+            continue;
+        }
+        let mut whole = vec![line];
+        while !ends(line, whole[whole.len() - 1], whole.len()) {
+            match lines.next() {
+                Some(line) => whole.push(line),
+                None => break,
+            }
+        }
+        let code = whole.join("\n");
+        let text = match comments.join("\n").trim_end() {
+            "" => code,
+            comments => format!("{comments}\n{code}"),
+        };
+        comments.clear();
+        parts.push(CodeItem {
+            name: item_name(line),
+            text,
+        });
+    }
+    parts
+}
 
 pub struct Merged {
     pub text: String,
@@ -410,6 +500,97 @@ fn read() -> Result<bool> {
         let merged = merge(GENERATED, Some(GENERATED), &Hashes::new(), &[]);
         assert_eq!(merged.text, GENERATED);
         assert!(merged.kept.is_empty());
+    }
+
+    const TEXTS: &str = r##"use cargohold::sql;
+
+#[derive(
+    Clone,
+)]
+pub struct Own;
+
+pub const fn wait() -> &'static str {
+    match 'a' {
+        '{' => "{",
+        _ => r"\",
+    }
+}
+
+const PAGE: Page = Page {
+    text: "a very long text; \
+that goes on
+}
+",
+};
+
+async fn send(req: &Req) -> Result<()> {
+    let page = format!("a first line \
+and a second one, {}", req.name);
+    let docs = sql(r#"
+select "}";
+// no comment
+"#);
+    /* {
+    */
+    Ok(())
+}
+
+impl From<A> for Own {
+    fn from() {}
+}
+
+impl From<A> for Own {
+    fn from() {}
+}
+
+fn last() {}
+"##;
+
+    #[test]
+    fn a_text_does_not_end_a_function() {
+        let source = read(TEXTS);
+        let names: Vec<_> = source.items.iter().map(|item| item.name.as_str()).collect();
+        let own = "impl From<A> for Own {";
+        assert_eq!(
+            names,
+            [
+                "Own",
+                "wait",
+                "PAGE",
+                "send",
+                own,
+                &format!("{own} (2)"),
+                "last"
+            ]
+        );
+        let merged = merge(TEXTS, Some(TEXTS), &Hashes::new(), &[]);
+        assert_eq!(merged.text, TEXTS);
+        assert!(merged.kept.is_empty());
+        let lock = merged.hashes;
+        let edited = TEXTS.replace("no comment", "still none");
+        let merged = merge(TEXTS, Some(&edited), &lock, &[]);
+        assert_eq!((merged.text, merged.kept), (edited, vec!["send".into()]));
+    }
+
+    #[test]
+    fn an_older_lock_file_knows_what_was_changed() {
+        let text = TEXTS.replace("#[derive(\n    Clone,\n)]\n", "");
+        let lock: Hashes = old_parts(&text)
+            .into_iter()
+            .map(|part| (part.name, hash(&part.text)))
+            .collect();
+        assert!(lock.contains_key("    let docs = sql(r#\""));
+        let known = with_whole_items(lock.clone(), &text);
+        assert_eq!(
+            known["send"],
+            merge(&text, None, &Hashes::new(), &[]).hashes["send"]
+        );
+        let edited = text.replace("no comment", "still none");
+        let known = with_whole_items(lock, &edited);
+        let new = text.replace("very long", "short");
+        let merged = merge(&new, Some(&edited), &known, &[]);
+        assert_eq!(merged.kept, ["send"]);
+        assert_eq!(merged.text, edited.replace("very long", "short"));
     }
 
     #[test]
