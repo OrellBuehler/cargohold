@@ -403,6 +403,9 @@ impl<'a> Translator<'_, 'a> {
         let condition = match binary.operator {
             StrictEquality | StrictInequality | Equality | Inequality => {
                 let is_loose = matches!(binary.operator, Equality | Inequality);
+                if !is_loose {
+                    self.check_gap(binary)?;
+                }
                 self.equality(&binary.left, &binary.right, is_loose)?
             }
             LessThan | LessEqualThan | GreaterThan | GreaterEqualThan => {

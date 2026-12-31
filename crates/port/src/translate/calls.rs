@@ -92,6 +92,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             changes: self.changes,
             ran_task: false,
             is_in_loop: self.is_in_loop,
+            dropping: None,
             is_in_callback: self.is_in_callback,
             again: None,
             is_nested: false,
@@ -358,6 +359,10 @@ impl<'a> Translator<'_, 'a> {
         self.check_given(call)?;
         self.check_returned(call)?;
         self.check_search(call)?;
+        self.check_gap_search(call)?;
+        if let Some(items) = self.present_items(call)? {
+            return Ok(items);
+        }
         let term = self.poured(None, |own| {
             own.while_called(call, |own| own.call_result(call))
         })?;

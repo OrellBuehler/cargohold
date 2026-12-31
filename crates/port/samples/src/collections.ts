@@ -14,6 +14,7 @@ import { given } from './given'
 import { growing } from './growing'
 import { integers } from './integers'
 import { makers } from './makers'
+import { missing } from './missing'
 import { moments } from './moments'
 import { moves } from './moves'
 import { kept } from './kept'
@@ -48,6 +49,7 @@ export const collections: CollectionConfig[] = [
   { slug: 'growing', fields: [], hooks: { beforeChange: growing } },
   { slug: 'integers', fields: [], hooks: { beforeChange: integers } },
   { slug: 'makers', fields: [], hooks: { beforeChange: makers } },
+  { slug: 'missing', fields: [], hooks: { beforeChange: missing } },
   { slug: 'moments', fields: [], hooks: { beforeChange: moments } },
   { slug: 'moves', fields: [], hooks: { beforeChange: moves } },
   { slug: 'kept', fields: [], hooks: { beforeChange: kept } },

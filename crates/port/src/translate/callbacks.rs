@@ -1,4 +1,7 @@
-use oxc::ast::ast::{Argument, BindingPattern, Expression};
+use oxc::{
+    ast::ast::{Argument, BindingPattern, Expression},
+    span::GetSpan,
+};
 use serde_json::Value;
 
 use super::{
@@ -437,13 +440,15 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn list(&mut self, object: &Term, method: &str, callback: &Expression<'a>) -> Result<Term> {
         if matches!(method, "flatMap" | "map") {
+            let drops = self.dropping.take_if(|own| *own == callback.span());
+            let drops = drops.is_some();
             let term = match self.function_at(callback) {
                 Some(source) if source.is_async || single(source.body).is_none() => {
-                    self.mapped(object, &source)?
+                    self.mapped(object, &source, drops)?
                 }
                 source => {
                     let names = self.names.clone();
-                    match (self.all_converted(object, callback), source) {
+                    match (self.all_converted(object, callback, drops), source) {
                         (Err(Stop::Reason(reason)), source)
                             if [FAILS_IN_CALLBACK, WAITS_IN_CALLBACK]
                                 .iter()
@@ -452,8 +457,8 @@ impl<'a> Translator<'_, 'a> {
                         {
                             self.names = names;
                             match source {
-                                Some(source) => self.mapped(object, &source)?,
-                                None => self.mapped_by_own(object, callback)?,
+                                Some(source) => self.mapped(object, &source, drops)?,
+                                None => self.mapped_by_own(object, callback, drops)?,
                             }
                         }
                         (result, _) => result?,
@@ -537,13 +542,24 @@ impl<'a> Translator<'_, 'a> {
         })
     }
 
-    fn all_converted(&mut self, object: &Term, callback: &Expression<'a>) -> Result<Term> {
+    fn all_converted(
+        &mut self,
+        object: &Term,
+        callback: &Expression<'a>,
+        drops: bool,
+    ) -> Result<Term> {
         if let Some(items) = self.known_items(object) {
             let mut all = Vec::new();
             for (at, item) in items.into_iter().enumerate() {
                 let given = [item?, Term::constant(at.into()), object.clone()];
                 let term = self.converted(callback, &given)?;
-                all.push(self.json(&term, false)?);
+                all.push(match drops {
+                    true => self.json_option(&term, false)?,
+                    false => self.json(&term, false)?,
+                });
+            }
+            if drops {
+                return Ok(present(&all));
             }
             return Ok(Term::new(
                 format!("json!([{}])", all.join(", ")),
@@ -560,17 +576,18 @@ impl<'a> Translator<'_, 'a> {
             own.json_option(&term, !is_documents)
         })?;
         let (counted, pattern) = (items.counted(), items.pattern());
+        let map = if drops { "filter_map" } else { "map" };
         Ok(match is_documents {
             true => Term::new(
                 format!(
-                    "{}.iter(){counted}.map(|{pattern}| {value}).collect::<Value>()",
+                    "{}.iter(){counted}.{map}(|{pattern}| {value}).collect::<Value>()",
                     object.code
                 ),
                 Kind::Item,
             ),
             false => Term::new(
                 format!(
-                    "{}.list().map(|items| items.iter(){counted}.map(|{pattern}| {value}).collect::<Value>())",
+                    "{}.list().map(|items| items.iter(){counted}.{map}(|{pattern}| {value}).collect::<Value>())",
                     self.reference(object)?
                 ),
                 Kind::Owned,
@@ -586,6 +603,14 @@ impl<'a> Translator<'_, 'a> {
         self.is_in_callback = is_in_callback;
         result
     }
+}
+
+pub fn present(items: &[String]) -> Term {
+    let items = items.join(", ");
+    Term::new(
+        format!("[{items}].into_iter().flatten().collect::<Value>()"),
+        Kind::Item,
+    )
 }
 
 fn parameter_name<'a>(source: Option<&Source<'a>>, at: usize, default: &'a str) -> &'a str {

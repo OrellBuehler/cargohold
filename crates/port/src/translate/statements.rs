@@ -234,10 +234,14 @@ impl<'a> Translator<'_, 'a> {
                             && pattern.elements.len() <= array.elements.len()
                         {
                             for (pattern, value) in pattern.elements.iter().zip(&array.elements) {
-                                let (Some(pattern), Some(value)) =
-                                    (pattern.as_binding_pattern(), value.as_expression())
-                                else {
+                                let Some(value) = value.as_expression() else {
                                     return stop("takes a list apart");
+                                };
+                                let Some(pattern) = pattern.as_binding_pattern() else {
+                                    if self.may_act(value) {
+                                        lines.extend(self.awaited_effect(value)?);
+                                    }
+                                    continue;
                                 };
                                 let term = self.awaited(value);
                                 let term = self.unless_lost((self, pattern), value, term)?;
@@ -746,7 +750,7 @@ impl<'a> Translator<'_, 'a> {
         {
             let list = self.value(&callee.object)?;
             return self.each(&list, &source.patterns(), |own, _| {
-                own.visit(source.body, None)
+                own.visit(source.body, None, false)
             });
         }
         let term = self.all_of(list)?;
@@ -1083,7 +1087,7 @@ pub fn branch<'a>(statement: &'a Statement<'a>) -> &'a [Statement<'a>] {
     }
 }
 
-fn all_elements<'e, 'a>(expression: &'e Expression<'a>) -> Option<&'e ArrayExpression<'a>> {
+pub fn all_elements<'e, 'a>(expression: &'e Expression<'a>) -> Option<&'e ArrayExpression<'a>> {
     match expression.get_inner_expression() {
         Expression::ArrayExpression(array) => Some(array),
         Expression::AwaitExpression(awaited) => {

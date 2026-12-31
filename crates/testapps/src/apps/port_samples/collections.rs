@@ -6,8 +6,8 @@ use cargohold::{
 
 use crate::apps::port_samples::{
     addresses, before, callers, changes, codes, copies, counters, country, everyday, failures,
-    given, growing, integers, kept, known, later, lists, makers, moments, moves, numbers, order,
-    packages, recursion, schemas, services, shared, stored, texts, values, waiting,
+    given, growing, integers, kept, known, later, lists, makers, missing, moments, moves, numbers,
+    order, packages, recursion, schemas, services, shared, stored, texts, values, waiting,
 };
 
 pub fn collections() -> Vec<Collection> {
@@ -27,6 +27,7 @@ pub fn collections() -> Vec<Collection> {
         growing(),
         integers(),
         makers(),
+        missing(),
         moments(),
         moves(),
         kept(),
@@ -374,6 +375,19 @@ fn makers() -> Collection {
         .before_change(makers::makers_before_change_7)
         .before_change(makers::makers_before_change_8)
         .before_change(makers::makers_before_change_9)
+}
+
+fn missing() -> Collection {
+    Collection::new("missing")
+        .before_change(missing::missing_before_change)
+        .before_change(missing::missing_before_change_2)
+        .before_change(missing::missing_before_change_3)
+        .before_change(missing::missing_before_change_4)
+        .before_change(missing::missing_before_change_5)
+        .before_change(missing::missing_before_change_6)
+        .before_change(missing::missing_before_change_7)
+        .before_change(missing::missing_before_change_8)
+        .before_change(missing::missing_before_change_9)
 }
 
 fn moments() -> Collection {

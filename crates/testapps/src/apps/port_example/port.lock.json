@@ -37,7 +37,7 @@
     "invite_member": "7314eb65",
     "invite_member_handler": "39da6293",
     "show_member": "5d069551",
-    "show_member_handler": "ec7aecaa"
+    "show_member_handler": "f519f3fa"
   },
   "endpoints/mod.rs": {},
   "endpoints/paid.rs": {

@@ -220,6 +220,8 @@ A list, an object or a variable cannot hold `NaN` or `Infinity`, only `null`. Th
 - a test of a value that can be both `NaN` and `null`, `const size = text ? Number(text) : null`, then `isNaN(size)`
 - `sizes.includes(NaN)`
 
+An `undefined` inside of a list becomes `null` too. `[title, subtitle].filter((text) => text !== undefined)` and `items.map(noteOf).filter(isDefined)` leave such items out before that, and `Object.fromEntries(items.map((item) => [item.id, item.note]))` leaves out the property. Other code that asks for the difference stays a stub, because it "tells `undefined` from `null` in a list": `const notes = items.map((item) => item.note)`, then `notes[0] === undefined`, or `const [name, note = 'none'] = pair`. `notes[0] == null`, `notes[0] ?? 'none'` and `notes.filter(Boolean)` are converted.
+
 A function that calls a package without a counterpart, or that waits in the middle of a statement that uses a value kept in memory, stays a stub too.
 
 These stay by hand too:

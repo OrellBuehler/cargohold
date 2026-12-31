@@ -221,8 +221,14 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    pub fn visit(&mut self, body: Body<'a>, collects: Option<&str>) -> Result<String> {
+    pub fn visit(
+        &mut self,
+        body: Body<'a>,
+        collects: Option<&str>,
+        drops_missing: bool,
+    ) -> Result<String> {
         self.jumps = Jumps {
+            drops_missing,
             skips: self.jumps.skips.take(),
             ..Jumps::in_callback(collects.map(Into::into))
         };
@@ -245,18 +251,20 @@ impl<'a> Translator<'_, 'a> {
             Some(value) => self.awaited(value)?,
             None => Term::undefined(),
         };
-        self.pushed(&list, &value)
+        self.pushed(&list, &value, self.jumps.drops_missing)
     }
 
-    fn pushed(&mut self, list: &str, value: &Term) -> Result<String> {
+    fn pushed(&mut self, list: &str, value: &Term, drops: bool) -> Result<String> {
         let value = self.json_option(value, false)?;
         let whole = value
             .strip_prefix("Some(")
             .and_then(|code| code.strip_suffix(')'));
         Ok(
             match (value.as_str(), whole.filter(|code| is_whole(code))) {
+                ("None", _) if drops => String::new(),
                 ("None", _) => format!("{list}.push(Value::Null);"),
                 (_, Some(code)) => format!("{list}.push({code});"),
+                _ if drops => format!("{list}.extend({});", bare(&value)),
                 _ => format!("{list}.push({value}.unwrap_or_default());"),
             },
         )
@@ -878,7 +886,7 @@ impl<'a> Translator<'_, 'a> {
         let Some(source) = self.function_at(callback) else {
             return Ok(None);
         };
-        let steps = |own: &mut Self| own.visit(source.body, None);
+        let steps = |own: &mut Self| own.visit(source.body, None, false);
         let parameters = source.patterns();
         let ways = (true, false);
         let body = source
@@ -922,7 +930,12 @@ impl<'a> Translator<'_, 'a> {
         })
     }
 
-    pub fn mapped_by_own(&mut self, list: &Term, callback: &Expression<'a>) -> Result<Term> {
+    pub fn mapped_by_own(
+        &mut self,
+        list: &Term,
+        callback: &Expression<'a>,
+        drops: bool,
+    ) -> Result<Term> {
         let source = self.function_called(callback).map(|(_, source)| source);
         let count = match self.given_term(callback) {
             Some((_, work)) => Some(work.arity),
@@ -935,7 +948,7 @@ impl<'a> Translator<'_, 'a> {
         let code = self.each(list, &[], |own, item| {
             let item = Term::place(item, Kind::Item);
             let term = own.converted(callback, &[item])?;
-            own.pushed(&name, &term)
+            own.pushed(&name, &term, drops)
         })?;
         Ok(Term::new(
             format!("{{\nlet mut {name} = Vec::new();\n{code}\nValue::Array({name})\n}}"),
@@ -943,10 +956,10 @@ impl<'a> Translator<'_, 'a> {
         ))
     }
 
-    pub fn mapped(&mut self, list: &Term, source: &Source<'a>) -> Result<Term> {
+    pub fn mapped(&mut self, list: &Term, source: &Source<'a>, drops: bool) -> Result<Term> {
         let name = self.name("items");
         let code = self.each(list, &source.patterns(), |own, _| {
-            own.visit(source.body, Some(&name))
+            own.visit(source.body, Some(&name), drops)
         })?;
         Ok(Term::new(
             format!("{{\nlet mut {name} = Vec::new();\n{code}\nValue::Array({name})\n}}"),

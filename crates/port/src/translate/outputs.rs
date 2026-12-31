@@ -196,6 +196,7 @@ impl<'a> Translator<'_, 'a> {
     pub fn nothing(&self, output: Output) -> Result<String> {
         if output == Output::Next {
             return Ok(match &self.jumps.collects {
+                Some(_) if self.jumps.drops_missing => String::new(),
                 Some(list) => format!("{list}.push(Value::Null);"),
                 None => "()".into(),
             });

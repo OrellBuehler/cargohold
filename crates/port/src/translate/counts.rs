@@ -17,12 +17,14 @@ use oxc::{
 use super::{
     INFINITY, Kind, Part, Result, Source, Term, Translator,
     copies::{
-        At, COPYING, Copies, FINDING, SORTING, Search, VISITING, after, argument, path_in,
+        At, COPYING, Copies, FINDING, SORTING, Search, VISITING, after, argument, path_to,
         starts_like,
     },
     part,
     shares::{Step, literal_key, step},
-    source_of, stop,
+    source_of,
+    statements::all_elements,
+    stop,
     values::bare,
 };
 use crate::{
@@ -49,6 +51,7 @@ pub type Counts = HashMap<(FileId, NodeId, bool), Count>;
 pub enum Count {
     Certain,
     Endless,
+    Missing,
     Mixed,
     Nothing,
     Null,
@@ -63,6 +66,7 @@ impl Count {
 
     fn or(self, other: Self) -> Self {
         match (self, other) {
+            (Self::Missing, _) | (_, Self::Missing) => Self::Missing,
             (Self::Endless, _) | (_, Self::Endless) => Self::Endless,
             (Self::Nothing, own) | (own, Self::Nothing) => own,
             (own, other) if own == other => own,
@@ -124,7 +128,7 @@ fn is_global(copies: &Copies<'_, '_, '_>, expression: &Expression<'_>, name: &st
 }
 
 impl<'t, 'a> Copies<'_, 't, 'a> {
-    fn count(&self, value: &Expression<'a>, path: &[Step], at: At) -> Count {
+    pub fn count(&self, value: &Expression<'a>, path: &[Step], at: At) -> Count {
         if !self.search.can_go_on() {
             return Count::Other;
         }
@@ -175,6 +179,11 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
                 let sides = [&own.left, &own.right].map(|own| self.count(own, path, at));
                 sides[0].after(own.operator, sides[1])
             }
+            Expression::LogicalExpression(own)
+                if self.search.finds_gaps && own.operator != LogicalOperator::And =>
+            {
+                self.count(&own.right, path, at)
+            }
             Expression::LogicalExpression(own) => {
                 let left = self.count(&own.left, path, at);
                 let left = match own.operator {
@@ -216,12 +225,22 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
                 found
             }
             Expression::ArrayExpression(array) if !path.is_empty() => {
-                Count::any(array.elements.iter().map(|element| match element {
+                let place = match &path[0] {
+                    Step::Key(key) => key.parse().ok(),
+                    Step::Any => None,
+                };
+                let place = place.filter(|at: &usize| {
+                    let before = array.elements.iter().take(at + 1);
+                    !before.into_iter().any(|own| own.is_spread())
+                });
+                let elements = array.elements.iter().enumerate();
+                let elements = elements.filter(|(at, _)| place.is_none_or(|own| own == *at));
+                Count::any(elements.map(|(_, element)| match element {
                     ArrayExpressionElement::SpreadElement(own) => {
-                        self.count(&own.argument, path, at)
+                        self.count(&own.argument, &moved(path), at)
                     }
                     own => match own.as_expression() {
-                        Some(own) => self.count(own, &path[1..], at),
+                        Some(own) => self.count_kept(own, &path[1..], at),
                         None => Count::Nothing,
                     },
                 }))
@@ -236,6 +255,13 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
                 Count::Nothing
             }
             _ => Count::Other,
+        }
+    }
+
+    fn count_kept(&self, value: &Expression<'a>, path: &[Step], at: At) -> Count {
+        match self.search.finds_gaps && path.is_empty() && self.can_be_missing(value) {
+            true => Count::Missing,
+            false => self.count(value, path, at),
         }
     }
 
@@ -278,6 +304,7 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
                     (Some(list), None) => self.count(list, path, at),
                     _ => Count::Other,
                 },
+                ("Promise", "all") if let Some(own) = visited => self.count(own, path, at),
                 ("Object", "values") if let Some(own) = visited => self.count(own, path, at),
                 _ => Count::Other,
             };
@@ -304,15 +331,29 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
                 | "getSeconds" => Count::Uncertain,
                 _ => Count::Other,
             },
-            ("map", Some(visitor)) => self.count_in_visitor(visitor, &path[1..]),
-            ("flatMap", Some(visitor)) => self.count_in_visitor(visitor, path),
+            ("map", Some(visitor)) => {
+                let is_gap = self.search.finds_gaps
+                    && path.len() == 1
+                    && self
+                        .function_in(visitor)
+                        .is_some_and(|(other, source)| other.can_return_nothing(&source));
+                match is_gap {
+                    true => Count::Missing,
+                    false => self.count_in_visitor(visitor, &path[1..]),
+                }
+            }
+            ("flatMap", Some(visitor)) => self.count_in_visitor(visitor, &moved(path)),
             ("concat", _) => {
                 let others = call.arguments.iter().filter_map(Argument::as_expression);
-                let others = others.map(|own| self.count(own, path, at));
-                self.count(object, path, at).or(Count::any(others))
+                let path = moved(path);
+                let others = others.map(|own| self.count(own, &path, at));
+                self.count(object, &path, at).or(Count::any(others))
+            }
+            ("filter", Some(test)) if self.search.finds_gaps && self.drops_gaps(test) => {
+                Count::Nothing
             }
             (own, _) if COPYING.contains(&own) || SORTING.contains(&own) => {
-                self.count(object, path, at)
+                self.count(object, &moved(path), at)
             }
             _ => Count::Other,
         }
@@ -377,6 +418,12 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
             changes.push((node, value, path.to_vec()));
         }
         let uses = self.uses(symbol);
+        let is_moved = uses.changes.iter().any(|own| {
+            matches!(nodes.kind(own.at.node), AstKind::CallExpression(_))
+                && own.path.len() <= path.len()
+        });
+        let moved = moved(path);
+        let path = if is_moved { moved.as_slice() } else { path };
         for own in uses.stores {
             if starts_like(path, &own.path) {
                 let path = path[own.path.len()..].to_vec();
@@ -422,14 +469,20 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
             None => self.count_start(symbol, declared, path),
         };
         for (node, value, path) in changes {
-            if count == Count::Other {
+            if count == Count::Other && !self.search.finds_gaps {
                 break;
             }
             let Some((operator, value)) = value else {
                 count = count.converted();
                 continue;
             };
-            let own = self.count(value, &path, self.at(node));
+            let is_kept = matches!(nodes.kind(node), AstKind::CallExpression(call)
+                if matches!(part(&call.callee), Some(Part::Static(callee))
+                    if ["push", "splice", "unshift"].contains(&callee.property.name.as_str())));
+            let own = match is_kept {
+                true => self.count_kept(value, &path, self.at(node)),
+                false => self.count(value, &path, self.at(node)),
+            };
             count = match operator.to_binary_operator() {
                 Some(operator) => count.after(operator, own),
                 None if operator == AssignmentOperator::LogicalOr => count.unless_failed().or(own),
@@ -442,9 +495,7 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
     fn count_start(&self, symbol: SymbolId, declared: NodeId, path: &[Step]) -> Count {
         let nodes = self.semantic().nodes();
         let at = self.at(declared);
-        let own = |pattern: &BindingPattern<'a>| {
-            Some([path_in(pattern, symbol)?.0.as_slice(), path].concat())
-        };
+        let own = |pattern: &BindingPattern<'a>| place_in(pattern, symbol, path);
         match nodes.kind(declared) {
             AstKind::VariableDeclarator(declarator) => {
                 let Some(own) = own(&declarator.id) else {
@@ -456,7 +507,7 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
                 };
                 let outer = nodes.parent_kind(nodes.parent_id(declared));
                 default.or(match (outer, &declarator.init) {
-                    (_, Some(init)) => self.count(init, &own, at),
+                    (_, Some(init)) => self.count_part(&declarator.id, init, &own, at),
                     (AstKind::ForOfStatement(statement), _) => {
                         self.count(&statement.right, &after(Step::Any, &own), at)
                     }
@@ -469,6 +520,28 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
         }
     }
 
+    fn count_part(
+        &self,
+        pattern: &BindingPattern<'a>,
+        init: &Expression<'a>,
+        path: &[Step],
+        at: At,
+    ) -> Count {
+        if let (BindingPattern::ArrayPattern(pattern), Some(array), [Step::Key(key), rest @ ..]) =
+            (pattern, all_elements(init), path)
+            && pattern.rest.is_none()
+            && pattern.elements.len() <= array.elements.len()
+            && let Some(own) = key
+                .parse()
+                .ok()
+                .and_then(|at: usize| array.elements.get(at))
+            && let Some(own) = own.as_expression()
+        {
+            return self.count(own, rest, at);
+        }
+        self.count(init, path, at)
+    }
+
     fn count_parameter(&self, symbol: SymbolId, declared: NodeId, path: &[Step]) -> Count {
         let nodes = self.semantic().nodes();
         let Some(function) = self.function_around(declared) else {
@@ -477,17 +550,21 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
         let Some(source) = source_of(nodes.kind(function)) else {
             return Count::Other;
         };
-        let Some((index, own)) = self.parameter_of(&source, symbol) else {
+        let mut patterns = source.patterns().into_iter().enumerate();
+        let own = patterns.find_map(|(at, own)| Some((at, place_in(own, symbol, path)?)));
+        let Some((index, own)) = own else {
             return Count::Other;
         };
         let default = match nodes.kind(declared) {
             AstKind::FormalParameter(own) => own.initializer.as_ref(),
             _ => None,
         };
-        let own = [own.as_slice(), path].concat();
-        let default = default.map_or(Count::Nothing, |default| {
-            self.count(default, &own, self.at(declared))
-        });
+        let default = match default {
+            Some(default) if !self.search.finds_gaps => {
+                self.count(default, &own, self.at(declared))
+            }
+            _ => Count::Nothing,
+        };
         let around = self.unwrapped(function);
         if let AstKind::ExportDefaultDeclaration(_) = nodes.parent_kind(around) {
             return Count::Other;
@@ -561,6 +638,27 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
             }
             _ => Count::Other,
         }
+    }
+
+    pub fn is_gap_replaced(&self, symbol: SymbolId) -> bool {
+        let nodes = self.semantic().nodes();
+        let declared = self.semantic().scoping().symbol_declaration(symbol);
+        let at = self.at(declared);
+        let count = match nodes.kind(declared) {
+            AstKind::VariableDeclarator(own) => match (&own.init, place_in(&own.id, symbol, &[])) {
+                (Some(init), Some(path)) => self.count_part(&own.id, init, &path, at),
+                (None, Some(path)) => match nodes.parent_kind(nodes.parent_id(declared)) {
+                    AstKind::ForOfStatement(own) => {
+                        self.count(&own.right, &after(Step::Any, &path), at)
+                    }
+                    _ => Count::Nothing,
+                },
+                _ => Count::Nothing,
+            },
+            AstKind::FormalParameter(_) => self.count_parameter(symbol, declared, &[]),
+            _ => Count::Nothing,
+        };
+        count == Count::Missing
     }
 
     fn endless(&self, symbol: SymbolId) -> Option<Endless> {
@@ -663,6 +761,22 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
                 _ => false,
             };
         }
+    }
+}
+
+fn place_in(pattern: &BindingPattern<'_>, symbol: SymbolId, path: &[Step]) -> Option<Vec<Step>> {
+    let place = |at: usize| Step::Key(at.to_string());
+    let (own, is_rest) = path_to(pattern, symbol, place)?;
+    Some(match is_rest {
+        true => [own, moved(path)].concat(),
+        false => [&own, path].concat(),
+    })
+}
+
+fn moved(path: &[Step]) -> Vec<Step> {
+    match path.split_first() {
+        Some((Step::Key(key), rest)) if key.parse::<usize>().is_ok() => after(Step::Any, rest),
+        _ => path.to_vec(),
     }
 }
 
