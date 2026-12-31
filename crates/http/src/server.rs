@@ -2,6 +2,7 @@ use std::{
     convert::Infallible,
     future::poll_fn,
     io,
+    net::IpAddr,
     pin::{Pin, pin},
     task::{Context, Poll},
     time::Duration,
@@ -10,7 +11,7 @@ use std::{
 use bytes::Bytes;
 use cargohold_contracts::{Body, Error, Response, Result};
 use futures_core::Stream;
-use http::{Request, StatusCode, Uri, header::HOST, uri::Scheme};
+use http::{HeaderMap, HeaderValue, Request, StatusCode, Uri, header::HOST, uri::Scheme};
 use http_body_util::BodyDataStream;
 use hyper::{
     body::{Body as HyperBody, Frame, Incoming, SizeHint},
@@ -97,6 +98,7 @@ impl Server {
         H: Fn(Request<Body>) -> F + Clone + Send + Sync + 'static,
         F: Future<Output = Response> + Send + 'static,
     {
+        let port = listener.local_addr()?.port();
         let connections = GracefulShutdown::new();
         let mut shutdown = pin!(shutdown);
         loop {
@@ -105,9 +107,9 @@ impl Server {
                 Poll::Pending => listener.poll_accept(cx).map(Some),
             })
             .await;
-            let stream = match accepted {
+            let (stream, visitor) = match accepted {
                 None => break,
-                Some(Ok((stream, _))) => stream,
+                Some(Ok((stream, address))) => (stream, (address.ip(), port)),
                 Some(Err(error)) => {
                     warn!("could not accept a connection: {error}");
                     sleep(Duration::from_millis(50)).await;
@@ -120,10 +122,10 @@ impl Server {
             let server = self.clone();
             tokio::spawn(async move {
                 let Some(tls) = &server.tls else {
-                    return server.connect(stream, handler, watcher).await;
+                    return server.connect(stream, visitor, handler, watcher).await;
                 };
                 match timeout(HANDSHAKE_TIMEOUT, tls.accept(stream)).await {
-                    Ok(Ok(stream)) => server.connect(stream, handler, watcher).await,
+                    Ok(Ok(stream)) => server.connect(stream, visitor, handler, watcher).await,
                     Ok(Err(error)) => debug!("a TLS handshake failed: {error}"),
                     Err(_) => debug!("a TLS handshake took too long"),
                 }
@@ -142,6 +144,7 @@ impl Server {
     async fn connect<H, F>(
         &self,
         stream: impl AsyncRead + AsyncWrite + Send + Unpin + 'static,
+        visitor: (IpAddr, u16),
         handler: H,
         watcher: Watcher,
     ) where
@@ -151,6 +154,7 @@ impl Server {
         let service = service_fn(|request: Request<Incoming>| {
             let deadline = Instant::now() + self.request_timeout;
             let mut request = request.map(|body| from_incoming(body, deadline));
+            add_forwarded(request.headers_mut(), visitor, self.tls.is_some());
             if self.tls.is_some() {
                 add_scheme(&mut request);
             }
@@ -171,6 +175,25 @@ impl Server {
             .serve_connection(TokioIo::new(stream), service);
         if let Err(error) = watcher.watch(connection).await {
             debug!("a connection ended early: {error}");
+        }
+    }
+}
+
+fn add_forwarded(headers: &mut HeaderMap, (address, port): (IpAddr, u16), is_https: bool) {
+    let host = headers.get(HOST).cloned();
+    let scheme = if is_https { "https" } else { "http" };
+    let own = [
+        ("x-forwarded-for", address.to_string().try_into().ok()),
+        (
+            "x-forwarded-host",
+            host.or(Some(HeaderValue::from_static("localhost"))),
+        ),
+        ("x-forwarded-port", Some(port.into())),
+        ("x-forwarded-proto", Some(HeaderValue::from_static(scheme))),
+    ];
+    for (name, value) in own {
+        if let Some(value) = value {
+            headers.entry(name).or_insert(value);
         }
     }
 }

@@ -5,7 +5,7 @@ use cargohold_http::{Server, Tls};
 use http::Request;
 use rustls::{
     ClientConfig, RootCertStore,
-    pki_types::{CertificateDer, pem::PemObject},
+    pki_types::{CertificateDer, ServerName, pem::PemObject},
 };
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -36,6 +36,16 @@ async fn answer(request: Request<Body>) -> Response {
             Response::new("slow".into())
         }
         "/panic" => panic!("on purpose"),
+        "/forwarded" => {
+            let headers = request.headers();
+            let text = |name: &str| {
+                let values = headers.get_all(format!("x-forwarded-{name}"));
+                let values: Vec<_> = values.iter().map(|value| value.to_str().unwrap()).collect();
+                values.join(", ")
+            };
+            let names = ["for", "host", "port", "proto"];
+            Response::new(names.map(text).join(" | ").into())
+        }
         _ => match request.into_body().collect(usize::MAX).await {
             Ok(body) => Response::new(format!("{uri} {}", body.len()).into()),
             Err(error) => {
@@ -68,7 +78,8 @@ fn get(path: &str) -> String {
 fn https_is_served() {
     run(async {
         let tls = Tls::from_pem(CERTIFICATE, KEY).unwrap();
-        let stream = start(Server::default().tls(tls), pending()).await;
+        let server = Server::default().tls(tls);
+        let stream = start(server.clone(), pending()).await;
         let mut roots = RootCertStore::empty();
         roots
             .add(CertificateDer::from_pem_slice(CERTIFICATE).unwrap())
@@ -79,13 +90,42 @@ fn https_is_served() {
             .unwrap()
             .with_root_certificates(roots)
             .with_no_client_auth();
-        let name = "localhost".try_into().unwrap();
+        let name = ServerName::try_from("localhost").unwrap();
         let connector = TlsConnector::from(Arc::new(config));
-        let mut stream = connector.connect(name, stream).await.unwrap();
+        let mut stream = connector.connect(name.clone(), stream).await.unwrap();
         stream.write_all(get("/a?b=c").as_bytes()).await.unwrap();
         let answer = read(&mut stream).await;
         assert!(answer.starts_with("HTTP/1.1 200 OK"), "{answer}");
         assert!(answer.ends_with("https://localhost/a?b=c 0"), "{answer}");
+        let stream = start(server, pending()).await;
+        let mut stream = connector.connect(name, stream).await.unwrap();
+        stream
+            .write_all(get("/forwarded").as_bytes())
+            .await
+            .unwrap();
+        let answer = read(&mut stream).await;
+        assert!(answer.ends_with(" | https"), "{answer}");
+    });
+}
+
+#[test]
+fn requests_without_a_proxy_name_their_visitor() {
+    run(async {
+        let ask = async |head: &str| {
+            let mut stream = start(Server::default(), pending()).await;
+            let port = stream.peer_addr().unwrap().port().to_string();
+            let request = format!("GET /forwarded {head}\r\nconnection: close\r\n\r\n");
+            stream.write_all(request.as_bytes()).await.unwrap();
+            let answer = read(&mut stream).await;
+            let (_, body) = answer.split_once("\r\n\r\n").unwrap();
+            body.replace(&port, "PORT")
+        };
+        let plain = ask("HTTP/1.1\r\nhost: site.example:81").await;
+        assert_eq!(plain, "127.0.0.1 | site.example:81 | PORT | http");
+        assert_eq!(ask("HTTP/1.0").await, "127.0.0.1 | localhost | PORT | http");
+        let proxied = "HTTP/1.1\r\nhost: a\r\nx-forwarded-for: 1.2.3.4\r\nX-Forwarded-For: 5.6.7.8\r\n\
+            x-forwarded-host: b\r\nx-forwarded-port:\r\nx-forwarded-proto: https, http";
+        assert_eq!(ask(proxied).await, "1.2.3.4, 5.6.7.8 | b |  | https, http");
     });
 }
 
