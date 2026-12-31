@@ -5,6 +5,7 @@ use cargohold_contracts::{
     Hidden, HiddenArgs, Node, PageAnswer, PageArgs, PageView, RenderDocument, RenderList, Req,
     Result, TemplateType, Value, VerifyEmail, VisibleEntities, json,
 };
+use cargohold_http::log_error;
 use tracing::error;
 
 use crate::{
@@ -444,10 +445,14 @@ impl Page<'_> {
             sub_view: route.sub_view,
             search_params: self.search_params,
         };
-        Ok(match page.render().await? {
-            Outcome::View { node, .. } => Rendered::View(node),
-            Outcome::Redirect(url) => Rendered::Redirect(url),
-            Outcome::NotFound => Rendered::NotFound,
+        Ok(match page.render().await {
+            Ok(Outcome::View { node, .. }) => Rendered::View(node),
+            Ok(Outcome::Redirect(url)) => Rendered::Redirect(url),
+            Ok(Outcome::NotFound) => Rendered::NotFound,
+            Err(error) => {
+                log_error(&self.context.req, &error);
+                Rendered::View(Node::default())
+            }
         })
     }
 
