@@ -3,6 +3,7 @@ use std::{
     collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque},
     fs,
     path::{Path, PathBuf},
+    rc::Rc,
 };
 
 use oxc::{
@@ -24,7 +25,7 @@ use crate::{
     Result,
     components::relative,
     globals, json, methods,
-    translate::{Counts, Definitions, Losses, MAX_WORK, States, is_zod},
+    translate::{AllUses, Counts, Deed, Definitions, Losses, MAX_WORK, States, deeds, is_zod},
 };
 
 const ENVIRONMENT: &str = "process.env";
@@ -32,6 +33,7 @@ const SQL: [&str; 3] = ["drizzle", ".sessions", "sql`"];
 
 pub type FileId = usize;
 pub type SiteId = usize;
+type Returned<'a> = HashMap<(FileId, u32), Rc<Vec<&'a Expression<'a>>>>;
 type Names = HashMap<(FileId, SymbolId), Vec<(FileId, SymbolId)>>;
 
 pub struct Project<'a> {
@@ -52,6 +54,9 @@ pub struct Project<'a> {
     pub states: States,
     pub losses: RefCell<Losses>,
     pub counts: RefCell<Counts>,
+    pub uses: RefCell<AllUses<'a>>,
+    pub returned: RefCell<Returned<'a>>,
+    pub tested: RefCell<HashMap<(FileId, NodeId, &'static str), bool>>,
     pub pairs: RefCell<HashSet<(FileId, NodeId)>>,
     names: OnceCell<Names>,
     pub copies_requests: OnceCell<bool>,
@@ -70,6 +75,7 @@ pub struct File<'a> {
     pub sites: HashMap<u32, Vec<SiteId>>,
     environment: Vec<u32>,
     references: Vec<Use>,
+    pub deeds: Vec<Deed>,
 }
 
 #[derive(Clone, Debug)]
@@ -260,6 +266,9 @@ impl<'a> Project<'a> {
             states: States::default(),
             losses: RefCell::default(),
             counts: RefCell::default(),
+            uses: RefCell::default(),
+            returned: RefCell::default(),
+            tested: RefCell::default(),
             pairs: RefCell::default(),
             names: OnceCell::new(),
             copies_requests: OnceCell::new(),
@@ -1008,6 +1017,7 @@ impl<'a> File<'a> {
             .map(|node| node.kind().span().start)
             .collect();
         environment.sort_unstable();
+        let deeds = deeds(&semantic);
         Ok(Self {
             path: path.to_path_buf(),
             name: relative(root, path),
@@ -1019,6 +1029,7 @@ impl<'a> File<'a> {
             sites: HashMap::new(),
             environment,
             references,
+            deeds,
         })
     }
 

@@ -373,8 +373,12 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
     }
 
     fn count_in_returns(&self, source: &Source<'a>, path: &[Step]) -> Count {
-        let returned = self.returned(source).into_iter();
-        Count::any(returned.map(|own| self.count(own, path, self.at_end(self.node_of(source)))))
+        let returned = self.returned(source);
+        Count::any(
+            returned
+                .iter()
+                .map(|own| self.count(own, path, self.at_end(self.node_of(source)))),
+        )
     }
 
     fn count_at(&self, symbol: SymbolId, path: &[Step], at: At) -> Count {
@@ -424,7 +428,7 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
         });
         let moved = moved(path);
         let path = if is_moved { moved.as_slice() } else { path };
-        for own in uses.stores {
+        for own in &uses.stores {
             if starts_like(path, &own.path) {
                 let path = path[own.path.len()..].to_vec();
                 changes.push((
@@ -434,7 +438,7 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
                 ));
             }
         }
-        for own in uses.changes {
+        for own in &uses.changes {
             if own.path.len() == path.len()
                 && starts_like(path, &own.path)
                 && let AstKind::AssignmentExpression(own_change) = nodes.kind(own.at.node)
@@ -684,7 +688,7 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
                     return None;
                 }
                 values.extend(argument(call, 1));
-                values.extend(self.returned(&source));
+                values.extend(self.returned(&source).iter());
             }
             _ => return None,
         }
@@ -695,6 +699,9 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
                 _ => None,
             }
         }));
+        if !values.iter().any(|own| self.sign_of(own).is_some()) {
+            return None;
+        }
         let mut signs = Vec::new();
         let mut others = Count::Nothing;
         for value in values {
@@ -900,7 +907,9 @@ impl<'a> Translator<'_, 'a> {
         let search = Search::default();
         let copies = Copies::new(self.project, self.file, &search);
         let node = value.get_inner_expression().node_id();
-        copies.count(value, &[], copies.at(node)) == Count::Mixed
+        copies.tested(node, "mixed", |copies| {
+            copies.count(value, &[], copies.at(node)) == Count::Mixed
+        })
     }
 
     fn counted(

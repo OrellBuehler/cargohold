@@ -92,13 +92,14 @@ use crate::{
 };
 pub use calls::VALIDATORS;
 use changes::Target;
-pub use copies::Losses;
+pub use copies::{AllUses, Losses};
 pub use counts::Counts;
 use dates::is_fixed_date;
 pub use definitions::Definitions;
 use definitions::Functions;
 use functions::Given;
 pub use functions::{HELPER, Helper};
+pub use lost::{Deed, deeds};
 use made::Made;
 use members::{
     ADDRESS, CMS, COLLECTION_CONFIG, COLLECTION_IN, COLLECTION_PARTS, CONFIG, DATABASE, FETCHED,

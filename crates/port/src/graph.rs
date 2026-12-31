@@ -157,15 +157,17 @@ impl Graph {
         match value {
             Value::Array(items) => items.iter().any(|item| self.holds_environment(item)),
             Value::Object(object) => object.values().any(|item| self.holds_environment(item)),
-            Value::String(text) => {
+            Value::String(text) => self.environment.iter().enumerate().any(|(at, (_, own))| {
+                if own.len() <= MAX_COMMON || !text.contains(own) {
+                    return false;
+                }
+                if Path::new(own).starts_with(&self.root) && **own != *self.root {
+                    return self.keeps(at, text);
+                }
                 let inner = Path::new(text).strip_prefix(&self.root).ok();
                 let inner = inner.map_or(text.as_str().into(), Path::to_string_lossy);
-                self.environment.iter().enumerate().any(|(at, (_, own))| {
-                    let is_inside = Path::new(own).starts_with(&self.root) && **own != *self.root;
-                    let text = if is_inside { text } else { &*inner };
-                    own.len() > MAX_COMMON && self.keeps(at, text)
-                })
-            }
+                self.keeps(at, &inner)
+            }),
             _ => false,
         }
     }

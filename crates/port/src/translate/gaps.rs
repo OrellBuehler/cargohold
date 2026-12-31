@@ -390,14 +390,10 @@ impl<'t, 'a> Copies<'_, 't, 'a> {
         }
         names
     }
-}
 
-impl<'a> Translator<'_, 'a> {
-    pub fn check_gap(&self, test: &BinaryExpression<'a>) -> Result<()> {
-        let search = Search::for_gaps();
-        let copies = Copies::new(self.project, self.file, &search);
+    fn is_gap_told(&self, test: &BinaryExpression<'a>) -> bool {
         let sides = [(&test.left, &test.right), (&test.right, &test.left)];
-        for (one, two) in sides {
+        sides.into_iter().any(|(one, two)| {
             let value = match (one.get_inner_expression(), two.get_inner_expression()) {
                 (_, Expression::NullLiteral(_)) => one,
                 (Expression::UnaryExpression(own), Expression::StringLiteral(name))
@@ -406,39 +402,49 @@ impl<'a> Translator<'_, 'a> {
                 {
                     &own.argument
                 }
-                _ if is_undefined(&copies, two) => one,
-                _ => continue,
+                _ if is_undefined(self, two) => one,
+                _ => return false,
             };
-            let at = copies.at(value.get_inner_expression().node_id());
-            if copies.is_told_apart(test.node_id(), value)
-                && copies.count(value, &[], at) == Count::Missing
-            {
-                return stop(GAP);
-            }
-        }
-        Ok(())
+            let at = self.at(value.get_inner_expression().node_id());
+            self.is_told_apart(test.node_id(), value)
+                && self.count(value, &[], at) == Count::Missing
+        })
+    }
+}
+
+impl<'a> Translator<'_, 'a> {
+    pub fn check_gap(&self, test: &BinaryExpression<'a>) -> Result<()> {
+        self.stop_at_gap(test.node_id(), "test", |copies| copies.is_gap_told(test))
     }
 
-    pub fn check_gap_kind(&self, value: &Expression<'a>) -> Result<()> {
+    fn stop_at_gap(
+        &self,
+        node: NodeId,
+        name: &'static str,
+        test: impl FnOnce(&Copies<'_, '_, 'a>) -> bool,
+    ) -> Result<()> {
         let search = Search::for_gaps();
         let copies = Copies::new(self.project, self.file, &search);
-        let at = copies.at(value.get_inner_expression().node_id());
-        match copies.count(value, &[], at) == Count::Missing {
+        match copies.tested(node, name, test) {
             true => stop(GAP),
             false => Ok(()),
         }
+    }
+
+    pub fn check_gap_kind(&self, value: &Expression<'a>) -> Result<()> {
+        let node = value.get_inner_expression().node_id();
+        self.stop_at_gap(node, "kind", |copies| {
+            copies.count(value, &[], copies.at(node)) == Count::Missing
+        })
     }
 
     pub fn check_gap_default(&self, pattern: &BindingPattern<'a>) -> Result<()> {
         let BindingPattern::BindingIdentifier(name) = pattern else {
             return Ok(());
         };
-        let search = Search::for_gaps();
-        let copies = Copies::new(self.project, self.file, &search);
-        match copies.is_gap_replaced(name.symbol_id()) {
-            true => stop(GAP),
-            false => Ok(()),
-        }
+        self.stop_at_gap(name.node_id(), "default", |copies| {
+            copies.is_gap_replaced(name.symbol_id())
+        })
     }
 
     pub fn check_gap_search(&self, call: &CallExpression<'a>) -> Result<()> {
@@ -449,15 +455,12 @@ impl<'a> Translator<'_, 'a> {
         if !SEARCHING.contains(&callee.property.name.as_str()) {
             return Ok(());
         }
-        let search = Search::for_gaps();
-        let copies = Copies::new(self.project, self.file, &search);
-        let is_nothing = matches!(item.get_inner_expression(), Expression::NullLiteral(_))
-            || is_undefined(&copies, item);
-        let at = copies.at(item.get_inner_expression().node_id());
-        match is_nothing && copies.count(&callee.object, &[Step::Any], at) == Count::Missing {
-            true => stop(GAP),
-            false => Ok(()),
-        }
+        self.stop_at_gap(call.node_id(), "search", |copies| {
+            let is_nothing = matches!(item.get_inner_expression(), Expression::NullLiteral(_))
+                || is_undefined(copies, item);
+            let at = copies.at(item.get_inner_expression().node_id());
+            is_nothing && copies.count(&callee.object, &[Step::Any], at) == Count::Missing
+        })
     }
 
     pub fn missing_names(&self, value: &Expression<'a>) -> Vec<String> {
@@ -500,9 +503,9 @@ impl<'a> Translator<'_, 'a> {
                             if copies.symbol(work).is_none()
                                 && let Some((other, source)) = copies.function_in(work)
                             {
-                                let returned = other.returned(&source).into_iter();
+                                let returned = other.returned(&source);
                                 let is_list = method == "flatMap";
-                                open.extend(returned.map(|own| (other, own, is_list)));
+                                open.extend(returned.iter().map(|own| (other, *own, is_list)));
                             }
                         }
                         ("filter" | "sort" | "toSorted", _) => {
