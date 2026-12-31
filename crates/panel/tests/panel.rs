@@ -2,12 +2,13 @@ use std::{env, fs};
 
 use async_trait::async_trait;
 use cargohold::{
-    AccessArgs, AdminConfig, Auth, Block, BlockAdmin, Body, Cms, Collection, CollectionAdmin,
-    ComponentData, ComponentDataArgs, ConditionArgs, Config, Create, DocumentExt, EditorAdmin,
-    EditorComponents, EditorFeature, EditorPanel, Element, FallbackLocale, Field, FieldAccessArgs,
-    FieldAdmin, FindById, Hierarchy, Id, LocalApi, Localization, Memory, Panel, PanelFiles, Result,
-    RichTextEditor, SanitizedConfig, UpdateById, ValidateArgs, Validity, Value, array, blocks,
-    document, handle, json, rich_text, select, slug, start, text,
+    AccessArgs, AdminConfig, Auth, BeforeChangeArgs, Block, BlockAdmin, Body, Cms, Collection,
+    CollectionAdmin, CollectionVersions, ComponentData, ComponentDataArgs, ConditionArgs, Config,
+    Create, DocumentExt, Drafts, EditorAdmin, EditorComponents, EditorFeature, EditorPanel,
+    Element, Error, FallbackLocale, Field, FieldAccessArgs, FieldAdmin, FindById, Hierarchy, Id,
+    LocalApi, Localization, Memory, Panel, PanelFiles, Result, RichTextEditor, SanitizedConfig,
+    UpdateById, ValidateArgs, Validity, Value, array, blocks, document, handle, json, rich_text,
+    select, slug, start, text,
 };
 use cargohold_panel::AdminPanel;
 use http::{HeaderMap, Request, StatusCode, header::SET_COOKIE};
@@ -416,6 +417,40 @@ fn components_get_data_from_the_server() {
         assert_eq!(providers["$component"], banner);
         assert_eq!(providers["props"]["slug"], Value::Null);
         assert!(providers["props"]["children"].is_object());
+    });
+}
+
+#[test]
+fn a_draft_that_cannot_be_created_leaves_an_empty_page() {
+    let drafts = Drafts::new().autosave(true);
+    let posts = posts()
+        .versions(CollectionVersions::new().drafts(drafts))
+        .before_change(async |args: BeforeChangeArgs| {
+            let is_ready = args.req.query.contains_key("ready");
+            if is_ready {
+                return Ok(args.data);
+            }
+            Err(Error::api("No more drafts today", StatusCode::FORBIDDEN))
+        });
+    run(vec![posts], async |client| {
+        let client = client.login().await;
+        let page = client.page(&["collections", "posts", "create"]).await;
+        assert_eq!(page["type"], "view");
+        assert_eq!(page["view"], Value::Null);
+        let nav = &page["templateProps"]["nav"]["$component"];
+        assert_eq!(nav, "@cargohold/panel#DefaultNav");
+
+        let args = json!({ "collectionSlug": "posts", "drawerSlug": "drawer" });
+        let answer = client.call("render-document", args).await;
+        assert_eq!(answer.status, StatusCode::FORBIDDEN);
+        assert_eq!(answer.body["errors"][0]["message"], "No more drafts today");
+
+        let body = json!({
+            "segments": ["collections", "posts", "create"],
+            "searchParams": { "ready": "1" },
+        });
+        let page = client.post("/api/panel/page", body).await.body;
+        assert_eq!(page["type"], "redirect");
     });
 }
 
