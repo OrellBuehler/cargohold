@@ -26,6 +26,7 @@ pub struct Port {
 pub struct Ported {
     pub config: String,
     pub database: Option<String>,
+    pub uploads: Vec<String>,
     pub written: Written,
     pub counts: Counts,
     pub left: Vec<(&'static str, usize)>,
@@ -52,6 +53,14 @@ fn check_version(root: &Path) -> Result<()> {
         .into()),
         _ => Ok(()),
     }
+}
+
+fn uploads(config: &Value) -> Vec<String> {
+    let collections = config["collections"].as_array().into_iter().flatten();
+    collections
+        .filter_map(|own| own["upload"]["staticDir"].as_str())
+        .map(Into::into)
+        .collect()
 }
 
 pub fn port(port: &Port) -> Result<Ported> {
@@ -98,6 +107,7 @@ pub fn port(port: &Port) -> Result<Ported> {
         database: app
             .and_then(|app| app.data["db"]["name"].as_str())
             .map(Into::into),
+        uploads: app.map(|app| uploads(&app.data)).unwrap_or_default(),
         written,
         left: group_left(&emitted.left).into_iter().collect(),
         counts: emitted.counts,

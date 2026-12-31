@@ -39,7 +39,7 @@ cargohold build
 ./target/release/cargohold-template start
 ```
 
-The program needs no other files. To put it into an image:
+The program needs no other files, except for the folder `public` if the app has one: the server sends what is in it, so `public/favicon.ico` is at `/favicon.ico`. To put it into an image:
 
 ```sh
 cargohold panel

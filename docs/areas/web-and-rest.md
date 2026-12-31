@@ -38,6 +38,7 @@ Serves Payload's REST API with the same paths, status codes, headers and bodies.
 - A `page` with decimals is cut to a whole number, so `page=.1` is page 1. Payload starts in the middle of a page, or answers 500 when that is no whole number of documents.
 - In an app without languages `locale` has no effect. Payload still cuts the end of a path in a condition when it is the same word, so its error for `where[a.b][equals]=1&locale=b` can name the path `a`.
 - A condition without an operator, such as `where[title]=`, answers 400, as in Payload during development. Payload in production drops the condition and returns every document.
+- The files in the folder `public`, next to where the program starts, are sent like Next.js does: before the panel's pages, with an `ETag` that the browser asks about each time, and in parts if it asks for a range. The folder is read on each request, where `next start` only knows the files from the build. Addresses of the API are never looked up there.
 - A route parameter that is not valid percent-encoding is passed on as it is. Payload answers 500.
 - In a route pattern, `(.*)` is the only custom pattern.
 - Of the upload options, `limitHandler`, `debug`, `defCharset` and `defParamCharset` have no effect, `safeFileNames` takes no pattern of its own, and `parseNested` leaves names such as `photos[0]` as they are. `i64::MAX` as `request_size_limit` stands for no limit, `null` for any of the others.

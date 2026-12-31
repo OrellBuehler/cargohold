@@ -20,7 +20,7 @@ use crate::{
     collection, global,
     language::request_language,
     log::log_error,
-    panel,
+    panel, public,
     query::parse_query,
     route,
     trace::{PanicWatch, request_span, set_error, set_response, set_route},
@@ -177,6 +177,11 @@ async fn respond(req: &Req, collection: &mut Option<Arc<SanitizedCollection>>) -
     let base = without_trailing_slash(&config.base_path);
     let api = format!("{base}{}", without_trailing_slash(&config.routes.api));
     let Some(path) = below(&api, pathname) else {
+        let file = req.uri.path().strip_prefix(base).unwrap_or_default();
+        if let Some(response) = public::respond(req, file).await? {
+            set_route(req, || "/public/*".into());
+            return Ok(response);
+        }
         let admin = format!("{base}{}", without_trailing_slash(&config.routes.admin));
         let page = match below(&admin, pathname) {
             Some(path) => {

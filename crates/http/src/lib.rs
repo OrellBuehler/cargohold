@@ -8,6 +8,7 @@ mod multipart;
 mod og;
 mod panel;
 mod params;
+mod public;
 mod query;
 mod route;
 mod server;
