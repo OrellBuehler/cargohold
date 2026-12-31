@@ -81,6 +81,9 @@ impl<'a> Translator<'_, 'a> {
         let code = match items {
             None => format!("{name}::default()"),
             Some(items) => {
+                if kind == Kind::Map {
+                    self.mark_pairs(items);
+                }
                 let items = self.value(items)?;
                 match items.kind == kind {
                     true => format!("{}.clone()", items.code),
@@ -287,9 +290,13 @@ impl<'a> Translator<'_, 'a> {
                     return stop("changes a value and uses it");
                 }
                 let mut code = self.document(&first)?;
-                for other in rest {
-                    let other = self.value(other)?;
-                    code.push_str(&format!(".with_all({})", self.by_reference(&other)?));
+                for own in rest {
+                    let other = self.value(own)?;
+                    let names = match code == "Document::new()" {
+                        true => Vec::new(),
+                        false => self.missing_names(own),
+                    };
+                    code.push_str(&self.with_all(&other, &names)?);
                 }
                 Term::new(code, Kind::Document)
             }
@@ -302,6 +309,7 @@ impl<'a> Translator<'_, 'a> {
                 }
             }
             ("Object.fromEntries", [pairs]) => {
+                self.mark_pairs(pairs);
                 let pairs = self.value(pairs)?;
                 let pairs = self.listed(&pairs);
                 Term::new(

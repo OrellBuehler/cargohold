@@ -26,6 +26,7 @@ pub mod later;
 pub mod lists;
 pub mod makers;
 pub mod memory;
+pub mod missing;
 pub mod moments;
 pub mod moves;
 pub mod numbers;

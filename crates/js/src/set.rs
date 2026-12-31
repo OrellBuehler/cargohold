@@ -1,7 +1,7 @@
 use cargohold_contracts::{Document, Value};
 use indexmap::{IndexMap, IndexSet};
 
-use crate::{Js, assign::put, join_lists, prop::Prop};
+use crate::{Assign, Js, join_lists, prop::Prop};
 
 fn items(list: impl Js) -> impl Iterator<Item = Value> {
     let items = match join_lists([list.to_json()]) {
@@ -53,72 +53,98 @@ impl Set {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Map(IndexMap<Value, Value>);
+pub struct Map {
+    missing: IndexSet<Value>,
+    values: IndexMap<Value, Value>,
+}
 
 impl Map {
     pub fn new(pairs: impl Js) -> Self {
-        let pair = |pair: Value| (key(pair.prop(0)), key(pair.prop(1)));
-        Self(items(pairs).map(pair).collect())
+        let mut map = Self::default();
+        for pair in items(pairs) {
+            map.set(pair.prop(0), pair.prop(1));
+        }
+        map
     }
 
     pub fn clear(&mut self) {
-        self.0.clear();
+        *self = Self::default();
     }
 
     pub fn contains(&self, name: impl Js) -> bool {
-        self.0.contains_key(&key(name))
+        self.values.contains_key(&key(name))
     }
 
     pub fn delete(&mut self, name: impl Js) -> bool {
-        self.0.shift_remove(&key(name)).is_some()
+        let name = key(name);
+        self.missing.shift_remove(&name);
+        self.values.shift_remove(&name).is_some()
     }
 
     pub fn entries(&self) -> Value {
-        let pair = |(key, value): (&Value, &Value)| Value::Array(vec![key.clone(), value.clone()]);
-        self.0.iter().map(pair).collect()
+        let own = |name| pair(name, self.get(name));
+        self.values.keys().map(own).collect()
     }
 
     pub fn entries_mut(&mut self) -> impl Iterator<Item = (&Value, &mut Value)> {
-        self.0.iter_mut()
+        self.values.iter_mut()
     }
 
     pub fn get(&self, name: impl Js) -> Option<&Value> {
-        self.0.get(&key(name))
+        let name = key(name);
+        self.values
+            .get(&name)
+            .filter(|_| !self.missing.contains(&name))
     }
 
     pub fn get_mut(&mut self, name: impl Js) -> Option<&mut Value> {
-        self.0.get_mut(&key(name))
+        let name = key(name);
+        self.values
+            .get_mut(&name)
+            .filter(|_| !self.missing.contains(&name))
     }
 
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.values.is_empty()
     }
 
     pub fn keys(&self) -> Value {
-        self.0.keys().cloned().collect()
+        self.values.keys().cloned().collect()
     }
 
     pub fn len(&self) -> usize {
-        self.0.len()
+        self.values.len()
     }
 
     pub fn set(&mut self, name: impl Js, value: impl Js) {
-        self.0.insert(key(name), key(value));
+        let name = key(name);
+        match value.is_undefined() {
+            true => self.missing.insert(name.clone()),
+            false => self.missing.shift_remove(&name),
+        };
+        self.values.insert(name, key(value));
     }
 
     pub fn values(&self) -> Value {
-        self.0.values().cloned().collect()
+        self.values.values().cloned().collect()
     }
 
     pub fn values_mut(&mut self) -> impl Iterator<Item = &mut Value> {
-        self.0.values_mut()
+        self.values.values_mut()
     }
 }
 
 pub fn from_entries(pairs: impl Js) -> Document {
     let mut object = Document::new();
     for pair in items(pairs) {
-        put(&mut object, &pair.prop(0).to_text(), key(pair.prop(1)));
+        object.assign(&pair.prop(0).to_text(), pair.prop(1));
     }
     object
+}
+
+pub fn pair(name: impl Js, value: impl Js) -> Value {
+    [Some(key(name)), value.to_json()]
+        .into_iter()
+        .flatten()
+        .collect()
 }

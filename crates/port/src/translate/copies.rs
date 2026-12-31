@@ -131,6 +131,7 @@ enum Reading {
 
 #[derive(Default)]
 pub struct Search {
+    pub finds_gaps: bool,
     pub open: RefCell<HashSet<(Name, Vec<Step>)>>,
     steps: Cell<usize>,
     target: Option<(Name, Vec<Step>)>,
@@ -139,6 +140,13 @@ pub struct Search {
 }
 
 impl Search {
+    pub fn for_gaps() -> Self {
+        Self {
+            finds_gaps: true,
+            ..Self::default()
+        }
+    }
+
     pub fn can_go_on(&self) -> bool {
         self.steps.set(self.steps.get() + 1);
         self.steps.get() < MAX_COUNT_STEPS
@@ -206,27 +214,35 @@ pub fn argument<'e, 'a>(call: &'e CallExpression<'a>, at: usize) -> Option<&'e E
 }
 
 pub fn path_in(pattern: &BindingPattern<'_>, symbol: SymbolId) -> Option<(Vec<Step>, bool)> {
+    path_to(pattern, symbol, |_| Step::Any)
+}
+
+pub fn path_to(
+    pattern: &BindingPattern<'_>,
+    symbol: SymbolId,
+    place: fn(usize) -> Step,
+) -> Option<(Vec<Step>, bool)> {
     let deeper = |own: Step, pattern: &BindingPattern<'_>| {
-        let (path, is_rest) = path_in(pattern, symbol)?;
+        let (path, is_rest) = path_to(pattern, symbol, place)?;
         Some((after(own, &path), is_rest))
     };
     let (found, rest) = match pattern {
         BindingPattern::BindingIdentifier(name) => {
             return (name.symbol_id() == symbol).then(|| (Vec::new(), false));
         }
-        BindingPattern::AssignmentPattern(own) => return path_in(&own.left, symbol),
+        BindingPattern::AssignmentPattern(own) => return path_to(&own.left, symbol, place),
         BindingPattern::ObjectPattern(own) => {
             let mut parts = own.properties.iter();
             let found = parts.find_map(|own| deeper(step(json::key(&own.key)), &own.value));
             (found, &own.rest)
         }
         BindingPattern::ArrayPattern(own) => {
-            let parts = own.elements.iter();
-            let mut parts = parts.filter_map(|own| own.as_binding_pattern());
-            (parts.find_map(|own| deeper(Step::Any, own)), &own.rest)
+            let mut parts = own.elements.iter().enumerate();
+            let found = parts.find_map(|(at, own)| deeper(place(at), own.as_binding_pattern()?));
+            (found, &own.rest)
         }
     };
-    found.or_else(|| Some((path_in(&rest.as_ref()?.argument, symbol)?.0, true)))
+    found.or_else(|| Some((path_to(&rest.as_ref()?.argument, symbol, place)?.0, true)))
 }
 
 impl<'s, 't, 'a> Copies<'s, 't, 'a> {

@@ -109,7 +109,7 @@ pub use response::{Answer, Answered, WithHeader, bytes_response, empty_response,
 pub use run::{NotPorted, OrExit, in_background, now_ms, run, run_async, settled, sleep, within};
 pub use schedule::ScheduleParts;
 pub use sentry::{add_breadcrumb, capture_exception, capture_message, capture_value};
-pub use set::{Map, Set, from_entries};
+pub use set::{Map, Set, from_entries, pair};
 pub use shared::{Borrowed, Common, Held, Shared};
 pub use slug::Slug;
 pub use sql::{

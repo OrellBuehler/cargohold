@@ -17,7 +17,7 @@ use super::{
 };
 
 const MAX_STEPS: usize = 12;
-const SEARCHING: &[&str] = &["includes", "indexOf", "lastIndexOf"];
+pub const SEARCHING: &[&str] = &["includes", "indexOf", "lastIndexOf"];
 
 type Origin = (SymbolId, Vec<Step>);
 

@@ -4,8 +4,8 @@ use cargohold::{
     http::StatusCode,
     js::{
         Append, Assign, Js, Map, Prop, add, commit_transaction, from_entries, init_transaction,
-        join_lists, kill_transaction, largest, log, pattern, random_uuid, run_async, smallest,
-        text_of,
+        join_lists, kill_transaction, largest, log, pair, pattern, random_uuid, run_async,
+        smallest, text_of,
     },
     json, json_response, read_data,
 };
@@ -126,12 +126,7 @@ async fn import_members_handler(mut req: Req) -> Result<Response> {
                 source_2
                     .docs
                     .iter()
-                    .map(|user| {
-                        Some(json!([
-                            user.prop("email").cloned(),
-                            user.prop("id").cloned()
-                        ]))
-                    })
+                    .map(|user| Some(pair(user.prop("email"), user.prop("id"))))
                     .collect::<Value>(),
             );
             for (row, index_2) in group.list().into_iter().flatten().zip(0i64..) {

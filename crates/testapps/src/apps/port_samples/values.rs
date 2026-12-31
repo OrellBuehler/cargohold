@@ -2,7 +2,7 @@ use cargohold::{
     BeforeChangeArgs, Document, Result, Value,
     js::{
         Append, Assign, Js, Prop, Set, Take, add, empty_list, encode_uri_component, entries,
-        from_entries, join_lists, keys, largest, numbers, parse_float, parse_int, parse_json,
+        from_entries, join_lists, keys, largest, numbers, pair, parse_float, parse_int, parse_json,
         pattern, run, smallest, stringify, to_fixed, to_int32, without,
     },
     json,
@@ -534,12 +534,7 @@ pub fn values_before_change_28(args: BeforeChangeArgs) -> Option<Document> {
             .map(|items| {
                 items
                     .iter()
-                    .map(|item| {
-                        Some(json!([
-                            item.prop(0).upper_case().to_json(),
-                            item.prop(1).cloned()
-                        ]))
-                    })
+                    .map(|item| Some(pair(item.prop(0).upper_case(), item.prop(1))))
                     .collect::<Value>()
             }),
     );

@@ -190,6 +190,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "numbers",
     "objects_mut",
     "open_transaction",
+    "pair",
     "parse_float",
     "parse_int",
     "parse_json",

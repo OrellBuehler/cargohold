@@ -225,6 +225,7 @@ impl<'a> Translator<'_, 'a> {
             changes: false,
             ran_task: false,
             is_in_loop: false,
+            dropping: None,
             is_in_callback: false,
             again: None,
             is_nested: false,

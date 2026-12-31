@@ -15,6 +15,15 @@ pub trait Assign: Sized {
     }
 
     fn with_all(self, other: impl Js) -> Self;
+
+    fn with_all_of(mut self, other: impl Js, names: &[&str]) -> Self {
+        for name in names {
+            if !matches!(other.view(), View::Object(own) if own.contains_key(*name)) {
+                self.assign(name, None::<Value>);
+            }
+        }
+        self.with_all(other)
+    }
 }
 
 fn index(key: &str) -> Option<u32> {

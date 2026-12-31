@@ -225,6 +225,7 @@ impl<'a> Translator<'_, 'a> {
                     Ok(Term::new(self.number(&term)?, Kind::Number))
                 }
                 UnaryOperator::Typeof => {
+                    self.check_gap_kind(&unary.argument)?;
                     let term = self.value(&unary.argument)?;
                     if term.kind == Kind::Error {
                         return Ok(Term::constant("object".into()));
@@ -332,6 +333,18 @@ impl<'a> Translator<'_, 'a> {
     fn array(&mut self, array: &ArrayExpression<'a>) -> Result<Term> {
         let values = array.elements.iter().filter_map(|own| own.as_expression());
         self.check_parts(&values.collect::<Vec<_>>())?;
+        let is_pair = self
+            .project
+            .pairs
+            .borrow()
+            .contains(&(self.file, array.node_id()));
+        if is_pair
+            && let [Some(name), Some(value)] = [0, 1].map(|at| array.elements[at].as_expression())
+        {
+            let (name, value) = (self.value(name)?, self.value(value)?);
+            let (name, value) = (self.by_reference(&name)?, self.by_reference(&value)?);
+            return Ok(Term::new(format!("pair({name}, {value})"), Kind::Item));
+        }
         let mut lists = Vec::new();
         let mut items = Vec::new();
         let list = |items: &mut Vec<String>| format!("json!([{}])", items.split_off(0).join(", "));
@@ -933,7 +946,12 @@ impl<'a> Translator<'_, 'a> {
         for property in &object.properties {
             match property {
                 ObjectPropertyKind::SpreadProperty(spread) => {
-                    properties.push(Property::Spread(&spread.argument));
+                    match spread.argument.get_inner_expression() {
+                        Expression::ObjectExpression(own) => {
+                            properties.extend(self.all_properties(own)?);
+                        }
+                        _ => properties.push(Property::Spread(&spread.argument)),
+                    }
                 }
                 ObjectPropertyKind::ObjectProperty(property) => {
                     let key = match json::key(&property.key) {
@@ -1041,12 +1059,33 @@ impl<'a> Translator<'_, 'a> {
                     };
                 }
                 None => {
-                    let value = self.by_reference(term)?;
-                    code.push_str(&format!(".with_all({value})"));
+                    let names = match properties[at] {
+                        Property::Spread(own) => self.missing_names(own),
+                        _ => Vec::new(),
+                    };
+                    let is_replaced = |name: &String| {
+                        terms[..at].iter().any(|(key, _)| {
+                            key.as_ref()
+                                .is_none_or(|key| !key.starts_with('"') || *key == quote(name))
+                        })
+                    };
+                    let names: Vec<_> = names.into_iter().filter(is_replaced).collect();
+                    code.push_str(&self.with_all(term, &names)?);
                 }
             }
         }
         Ok((Term::new(code, Kind::Document), response))
+    }
+
+    pub fn with_all(&mut self, term: &Term, missing: &[String]) -> Result<String> {
+        let value = self.by_reference(term)?;
+        Ok(match missing.is_empty() {
+            true => format!(".with_all({value})"),
+            false => {
+                let names: Vec<_> = missing.iter().map(|name| quote(name)).collect();
+                format!(".with_all_of({value}, &[{}])", names.join(", "))
+            }
+        })
     }
 
     pub fn number(&mut self, term: &Term) -> Result<String> {

@@ -4724,8 +4724,8 @@ fn a_variable_that_is_given_back_may_change() {
          let mut ids: Option<Value> = source.prop(\"ids\").cloned();\n\
          ids.append(args.data.prop(\"id\"));\n\
          let mut own = \
-         Document::new().with_all(args.data.prop(\"meta\")).with_all(Document::new().with(\"ids\", \
-         &ids));\n\
+         Document::new().with_all(args.data.prop(\"meta\")).with_all_of(Document::new().with(\"ids\", \
+         &ids), &[\"ids\"]);\n\
          own.assign(\"size\", ids.length());\n\
          Ok(Some(args.data.with(\"own\", &own)))"
     );
@@ -5757,4 +5757,75 @@ fn an_object_is_not_shared_with_a_later_change() {
          state.to_json()\n\
          }).prop(\"step\")))"
     );
+}
+
+#[test]
+fn a_missing_item_is_not_null() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const isDefined = (own) => own !== undefined
+            const rule = ({ data }) => {
+                data.names = [data.name, data.other].filter((own) => own !== undefined)
+                data.notes = data.items.map((item) => item.note).filter(isDefined)
+                data.sizes = data.items.map((item) => {
+                    if (item.size > 1) return item.size
+                }).filter((own) => typeof own !== 'undefined')
+                data.byName = Object.fromEntries(data.items.map((item) => [item.name, item.note]))
+                return data
+            }"
+        ),
+        "let value = [args.data.prop(\"name\").cloned(), \
+         args.data.prop(\"other\").cloned()].into_iter().flatten().collect::<Value>();\n\
+         args.data.assign(\"names\", value);\n\
+         let value = args.data.prop(\"items\").list().map(|items| \
+         items.iter().filter_map(|item| item.prop(\"note\").cloned()).collect::<Value>());\n\
+         args.data.assign(\"notes\", value);\n\
+         let value = {\n\
+         let mut items = Vec::new();\n\
+         for item in args.data.prop(\"items\").list().into_iter().flatten() {\n\
+         if item.prop(\"size\").to_number() > 1.0 {\n\
+         items.extend(item.prop(\"size\").cloned());\n\
+         continue;\n\
+         }\n\
+         \n\
+         }\n\
+         Value::Array(items)\n\
+         };\n\
+         args.data.assign(\"sizes\", value);\n\
+         let value = \
+         Some(Value::from(from_entries(args.data.prop(\"items\").list().map(|items| \
+         items.iter().map(|item_2| Some(pair(item_2.prop(\"name\"), \
+         item_2.prop(\"note\")))).collect::<Value>()))));\n\
+         args.data.assign(\"byName\", value);\n\
+         Some(args.data)"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const changes = { name: data.other, size: 1 }
+                const [first = 'none', , third] = [data.name, 'b', data.size]
+                return { ...data, ...changes, first, third }
+            }"
+        ),
+        "let changes = Document::new().with(\"name\", \
+         args.data.prop(\"other\")).with(\"size\", 1);\n\
+         let first = args.data.prop(\"name\").given_or(\"none\");\n\
+         Some(args.data.clone().with_all_of(&changes, &[\"name\"]).with(\"first\", \
+         &first).with(\"third\", args.data.prop(\"size\")))"
+    );
+    for lines in [
+        "const all = [data.name, data.other]; data.isMissing = all[1] === undefined",
+        "const all = data.items.map((item) => item.note); data.notes = all.filter((own) => own !== null)",
+        "const all = [data.name, data.other]; const [name, other = 'none'] = all; data.name = other",
+        "data.kinds = [data.name, data.other].map((own) => typeof own)",
+        "data.isMissing = [data.name, data.other].includes(undefined)",
+    ] {
+        let code = format!("const rule = ({{ data }}) => {{ {lines}; return data }}");
+        assert_eq!(
+            reason(&BEFORE_CHANGE, &code),
+            "tells `undefined` from `null` in a list"
+        );
+    }
 }

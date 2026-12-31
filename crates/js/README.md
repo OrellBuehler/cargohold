@@ -103,6 +103,7 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `Object.values(groups)`, `Object.entries(groups)` in a loop that changes the groups | `values_mut(&mut groups)`, `entries_mut(&mut groups)` |
 | `let total = 0`, changed in a function that another one calls while it waits | `let total_lock: Common<Option<Value>> = Common::new(Some(json!(0)))`, `total_lock.lock()` |
 | `isNaN(sizes[0])` after `sizes = texts.map(Number)`, `Math.max(...sizes)` | `sizes.prop(0).kept_number().to_number().is_nan()`, which reads `null` as `NaN`, `largest(kept_numbers(&sizes))` |
+| `[a, b].filter((own) => own !== undefined)`, `Object.fromEntries(items.map((item) => [item.id, item.note]))` | `[a, b].into_iter().flatten().collect::<Value>()`, `from_entries(…)` of `pair(item.prop("id"), item.prop("note"))`, which has no second item without a note |
 | `price < lowest` after `let lowest = Infinity` | `price.is_below(lowest.missing_as(f64::INFINITY))` |
 | `if (req.transactionID)` in work that goes on after the request | `open_transaction(&req).is_some()` |
 | `payload.db.commitTransaction(id)`, `req: { payload, transactionID: id }` | `commit_if_open(cms, id.as_ref()).await?`, `request_in(cms, id.as_ref())` |
@@ -138,7 +139,8 @@ They do not write names of time zones, shortened numbers such as `1.2M`, units, 
 ## Differences
 
 - Reading a property of `undefined` gives `undefined`. In JavaScript it throws an error unless it is written with `?.`.
-- A property that is set to `undefined` is not there, so `keys` leaves it out. In JavaScript the object keeps the name.
+- A property that is set to `undefined` is not there, so `keys` leaves it out. In JavaScript the object keeps the name. So `{ ...one, ...two }` does not remove a property of `one` that is `undefined` in `two`. `with_all_of(two, &["note"])` does, and the port tool writes it where `two` is an object of the same function.
+- An `undefined` inside of a list or a `Set` is `null`, also in a calculation. A `Map` keeps the difference for its values.
 - Two objects or lists are the same if they are the same place in memory, as in JavaScript. A copy is not the same.
 - Changing a property of `undefined` or adding to a list that is missing does nothing. In JavaScript it throws an error.
 - A pattern reads an emoji as one character. JavaScript reads two, unless the pattern has the flag `u`. So `.` without `+` finds one match in Rust and two in JavaScript.

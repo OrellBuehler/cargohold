@@ -17,6 +17,7 @@ mod errors;
 mod files;
 mod flows;
 mod functions;
+mod gaps;
 mod hashes;
 mod identity;
 mod intl;
@@ -365,6 +366,7 @@ struct Translator<'t, 'a> {
     changes: bool,
     ran_task: bool,
     is_in_loop: bool,
+    dropping: Option<Span>,
     is_in_callback: bool,
     again: Option<SymbolId>,
     is_nested: bool,
@@ -402,6 +404,7 @@ struct Prepared<'t, 'a> {
 struct Jumps {
     can_break: bool,
     can_continue: bool,
+    drops_missing: bool,
     skips: Option<String>,
     collects: Option<String>,
     labels: Vec<(String, String)>,
@@ -1232,6 +1235,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             changes: false,
             ran_task: false,
             is_in_loop: false,
+            dropping: None,
             is_in_callback: false,
             again: None,
             is_nested: false,
@@ -1417,7 +1421,10 @@ impl<'t, 'a> Translator<'t, 'a> {
         let is_taken_apart = matches!(pattern, BindingPattern::ObjectPattern(_));
         match term.kind {
             _ if is_taken_apart && is_empty_object(default) => Ok(term),
-            _ => self.or_default(term, default),
+            _ => {
+                self.check_gap_default(pattern)?;
+                self.or_default(term, default)
+            }
         }
     }
 
@@ -1624,6 +1631,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             changes: self.changes,
             ran_task: self.ran_task,
             is_in_loop: self.is_in_loop,
+            dropping: None,
             is_in_callback: self.is_in_callback,
             again: None,
             is_nested: true,

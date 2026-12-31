@@ -1,7 +1,7 @@
 use cargohold::{
     Document, Endpoint, FindById, ForgotPassword, LocalApi, Req, Response, Result, Value,
     http::StatusCode,
-    js::{Assign, Js, Prop, from_entries, read_json, run_async, without},
+    js::{Assign, Js, Prop, from_entries, pair, read_json, run_async, without},
     json, json_response,
 };
 
@@ -56,12 +56,7 @@ async fn show_member_handler(req: Req) -> Result<Response> {
     let projects = from_entries(user.prop("projects").list().map(|items| {
         items
             .iter()
-            .map(|project| {
-                Some(json!([
-                    project.prop("id").cloned(),
-                    project.prop("title").cloned()
-                ]))
-            })
+            .map(|project| Some(pair(project.prop("id"), project.prop("title"))))
             .collect::<Value>()
     }));
     member.assign("knownAs", user.prop("email").split("@").prop(0));
