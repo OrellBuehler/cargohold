@@ -12,7 +12,7 @@ pub fn key_of(name: Option<&Value>) -> Result<i128> {
         key = as_uint_n(
             64,
             big_multiply(
-                key ^ big_int(letter.code_point_at(0).defined_or(0))?,
+                key ^ big_int(letter.code_point_at(0).defined_or(0).kept_number())?,
                 1099511628211,
             )?,
         )?;

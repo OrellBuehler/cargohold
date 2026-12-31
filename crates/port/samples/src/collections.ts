@@ -21,6 +21,7 @@ import { known } from './known'
 import { later } from './later'
 import { lists } from './lists'
 import { order } from './order'
+import { numbers } from './numbers'
 import { packages } from './packages'
 import { recursion } from './recursion'
 import { schemas } from './schemas'
@@ -54,6 +55,7 @@ export const collections: CollectionConfig[] = [
   { slug: 'later', fields: [], hooks: { beforeChange: later } },
   { slug: 'lists', fields: [], hooks: { beforeChange: lists } },
   { slug: 'order', fields: [], hooks: { beforeChange: order } },
+  { slug: 'numbers', fields: [], hooks: { beforeChange: numbers } },
   { slug: 'packages', fields: [], hooks: { beforeChange: packages } },
   { slug: 'recursion', fields: [], hooks: { beforeChange: recursion } },
   { slug: 'schemas', fields: [], hooks: { beforeChange: schemas } },

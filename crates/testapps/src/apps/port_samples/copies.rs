@@ -533,7 +533,7 @@ pub fn copies_before_change_29(mut args: BeforeChangeArgs) -> Option<Document> {
         let value =
             item.prop("price").to_number() * item.prop("quantity").defined_or(1).to_number();
         item.assign("sum", value);
-        if !best.is_truthy() || item.prop("sum").is_above(best.prop("sum")) {
+        if !best.is_truthy() || item.prop("sum").kept_number().is_above(best.prop("sum")) {
             best = item.to_json();
         }
     }

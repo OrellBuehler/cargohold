@@ -15,7 +15,7 @@ pub fn add_total(args: BeforeChangeArgs) -> Option<Document> {
         for item in items.list().into_iter().flatten() {
             sum = run(|| {
                 Some(add(
-                    &sum,
+                    sum.kept_number(),
                     item.prop("price").truthy_or(0).to_number()
                         * item.prop("quantity").truthy_or(1).to_number(),
                 ))
@@ -23,8 +23,8 @@ pub fn add_total(args: BeforeChangeArgs) -> Option<Document> {
         }
         sum
     });
-    Some(
-        args.data
-            .with("total", ((total.to_number() * 100.0) + 0.5).floor() / 100.0),
-    )
+    Some(args.data.with(
+        "total",
+        ((total.kept_number().to_number() * 100.0) + 0.5).floor() / 100.0,
+    ))
 }

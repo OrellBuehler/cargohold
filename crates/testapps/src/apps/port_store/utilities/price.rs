@@ -23,7 +23,7 @@ pub fn calculate_totals(
         for item in lines.list().into_iter().flatten() {
             sum = run(|| {
                 Some(add(
-                    &sum,
+                    sum.kept_number(),
                     item.prop("quantity").to_number()
                         * item.prop("unitPrice").given_or(0).to_number(),
                 ))
@@ -34,12 +34,17 @@ pub fn calculate_totals(
     let mut reduction: Option<Value> = Some(json!(0));
     if discount.is_truthy() {
         reduction = if discount.prop("type").is("percent") {
-            ((subtotal.to_number() * discount.prop("value").to_number()) / 100.0).to_json()
+            ((subtotal.kept_number().to_number() * discount.prop("value").to_number()) / 100.0)
+                .to_json()
         } else {
-            smallest([discount.prop("value").to_number(), subtotal.to_number()]).to_json()
+            smallest([
+                discount.prop("value").to_number(),
+                subtotal.kept_number().to_number(),
+            ])
+            .to_json()
         };
     }
-    let net = subtotal.to_number() - reduction.to_number();
+    let net = subtotal.kept_number().to_number() - reduction.kept_number().to_number();
     let tax = (net * rate.to_number()) / 100.0;
     Some(Value::from(
         Document::new()

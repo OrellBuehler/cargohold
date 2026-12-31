@@ -175,6 +175,11 @@ pub fn numbers(list: impl Js) -> Vec<f64> {
         .collect()
 }
 
+pub fn kept_numbers(list: impl Js) -> Vec<f64> {
+    let numbers = list.list().into_iter().flatten().map(Js::kept_number);
+    numbers.flatten().collect()
+}
+
 pub fn to_int32(number: impl Js) -> i32 {
     let number = number.to_number();
     match number.is_finite() {

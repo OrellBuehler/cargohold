@@ -213,6 +213,22 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
+    pub fn number_test(&mut self, name: &str, number: &Term) -> Result<Term> {
+        Ok(match (name, number.kind) {
+            ("isFinite", _) => boolean(calculated(&self.number(number)?, "is_finite")),
+            ("isNaN", _) => boolean(calculated(&self.number(number)?, "is_nan")),
+            ("Number.isNaN", Kind::Number) => boolean(calculated(&number.code, "is_nan")),
+            _ => {
+                let test = match name {
+                    "Number.isFinite" => "is_number",
+                    "Number.isInteger" => "is_whole",
+                    _ => "is_nan",
+                };
+                boolean(format!("{}.{test}()", self.reference(number)?))
+            }
+        })
+    }
+
     pub fn global_function(
         &mut self,
         name: &str,
@@ -224,9 +240,13 @@ impl<'a> Translator<'_, 'a> {
             for argument in &call.arguments {
                 let code = match argument {
                     Argument::SpreadElement(list) => {
+                        let numbers = match self.holds_counts(&list.argument)? {
+                            true => "kept_numbers",
+                            false => "numbers",
+                        };
                         let list = self.value(&list.argument)?;
                         let list = self.listed(&list);
-                        format!("numbers({})", self.by_reference(&list)?)
+                        format!("{numbers}({})", self.by_reference(&list)?)
                     }
                     argument => {
                         let number = self.value(argument.to_expression())?;
@@ -316,32 +336,19 @@ impl<'a> Translator<'_, 'a> {
             }
             ("Math.random", []) => Term::new("random()", Kind::Number),
             ("crypto.randomUUID", []) => Term::new("random_uuid()", Kind::Text),
-            ("isFinite", [number]) => {
-                let number = self.value(number)?;
-                boolean(calculated(&self.number(&number)?, "is_finite"))
-            }
-            ("Number.isFinite", [number]) => {
-                let number = self.value(number)?;
-                boolean(format!("{}.is_number()", self.reference(&number)?))
-            }
-            ("isNaN", [number]) => {
-                let number = self.value(number)?;
-                boolean(calculated(&self.number(&number)?, "is_nan"))
-            }
-            ("Number.isNaN", [number]) => {
-                let number = self.value(number)?;
-                match number.kind {
-                    Kind::Number => boolean(calculated(&number.code, "is_nan")),
-                    _ => boolean(format!("{}.is_nan()", self.reference(&number)?)),
+            (
+                "isFinite" | "isNaN" | "Number.isFinite" | "Number.isInteger" | "Number.isNaN",
+                [number],
+            ) => {
+                if self.is_mixed_count(number) {
+                    return stop("tests a value that can be `NaN` or `null`");
                 }
+                let number = self.value(number)?;
+                self.number_test(name, &number)?
             }
             ("Number.isSafeInteger", [number]) => {
                 let number = self.value(number)?;
                 boolean(format!("{}.is_safe_integer()", self.reference(&number)?))
-            }
-            ("Number.isInteger", [number]) => {
-                let number = self.value(number)?;
-                boolean(format!("{}.is_whole()", self.reference(&number)?))
             }
             ("Math.round", [number]) => {
                 let number = self.value(number)?;

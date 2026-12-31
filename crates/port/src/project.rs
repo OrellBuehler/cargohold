@@ -1,5 +1,5 @@
 use std::{
-    cell::{Cell, RefCell},
+    cell::{Cell, OnceCell, RefCell},
     collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque},
     fs,
     path::{Path, PathBuf},
@@ -24,7 +24,7 @@ use crate::{
     Result,
     components::relative,
     globals, json, methods,
-    translate::{Definitions, Losses, MAX_WORK, States, is_zod},
+    translate::{Counts, Definitions, Losses, MAX_WORK, States, is_zod},
 };
 
 const ENVIRONMENT: &str = "process.env";
@@ -32,6 +32,7 @@ const SQL: [&str; 3] = ["drizzle", ".sessions", "sql`"];
 
 pub type FileId = usize;
 pub type SiteId = usize;
+type Names = HashMap<(FileId, SymbolId), Vec<(FileId, SymbolId)>>;
 
 pub struct Project<'a> {
     pub allocator: &'a Allocator,
@@ -50,6 +51,8 @@ pub struct Project<'a> {
     pub followed: RefCell<HashMap<(FileId, Span), bool>>,
     pub states: States,
     pub losses: RefCell<Losses>,
+    pub counts: RefCell<Counts>,
+    names: OnceCell<Names>,
     pub work: Cell<usize>,
     pub definitions: Definitions,
 }
@@ -254,6 +257,8 @@ impl<'a> Project<'a> {
             followed: RefCell::default(),
             states: States::default(),
             losses: RefCell::default(),
+            counts: RefCell::default(),
+            names: OnceCell::new(),
             work: Cell::default(),
             definitions: Definitions::default(),
             root: root.to_path_buf(),
@@ -806,6 +811,22 @@ impl<'a> Project<'a> {
             Some(import) => self.resolve_export(&import.from, &import.name, 0),
             None => Resolved::Local(file, symbol),
         }
+    }
+
+    pub fn names_of(&self, own: (FileId, SymbolId)) -> Vec<(FileId, SymbolId)> {
+        let names = self.names.get_or_init(|| {
+            let mut names: HashMap<_, Vec<_>> = HashMap::new();
+            for (id, file) in self.files.iter().enumerate() {
+                for symbol in file.imports.keys() {
+                    if let Resolved::Local(from, own) = self.resolve(id, *symbol) {
+                        names.entry((from, own)).or_default().push((id, *symbol));
+                    }
+                }
+            }
+            names
+        });
+        let others = names.get(&own).into_iter().flatten().copied();
+        [own].into_iter().chain(others).collect()
     }
 
     fn resolve_export(&self, from: &Source, name: &str, depth: usize) -> Resolved {

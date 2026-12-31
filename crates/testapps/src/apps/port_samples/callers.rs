@@ -84,7 +84,7 @@ pub fn callers_before_change(mut args: BeforeChangeArgs) -> Option<Document> {
     let seen_lock: Common<Set> = Common::new(Set::default());
     twice(|at| {
         let mut sum = sum_lock.lock();
-        *sum = Some(add(&*sum, at));
+        *sum = Some(add(sum.kept_number(), at));
         None
     });
     let mut sum_2 = sum_lock.lock();
@@ -129,11 +129,11 @@ pub async fn callers_before_change_2(mut args: BeforeChangeArgs) -> Result<Optio
             let mut total = total_lock.lock();
             let mut names = names_lock.lock();
             let mut by_name = by_name_lock.lock();
-            *total = Some(add(&*total, &price));
+            *total = Some(add(&*total, price.kept_number()));
             names.append(format!("{}{}", at.to_text(), row.prop("name").to_text()));
             let value = add(
                 by_name.prop(&row.prop("name").to_text()).defined_or(0),
-                &price,
+                price.kept_number(),
             );
             by_name.assign(&row.prop("name").to_text(), value);
             Ok(None)
@@ -143,8 +143,10 @@ pub async fn callers_before_change_2(mut args: BeforeChangeArgs) -> Result<Optio
     let total = total_lock.lock();
     let names = names_lock.lock();
     let by_name = by_name_lock.lock();
-    args.data
-        .assign("total", ((total.to_number() * 100.0) + 0.5).floor() / 100.0);
+    args.data.assign(
+        "total",
+        ((total.kept_number().to_number() * 100.0) + 0.5).floor() / 100.0,
+    );
     args.data.assign("names", &*names);
     args.data.assign("byName", &*by_name);
     Ok(Some(args.data))
@@ -160,7 +162,7 @@ pub async fn callers_before_change_3(mut args: BeforeChangeArgs) -> Result<Optio
             Box::pin(async move {
                 let mut last = last_lock.lock();
                 for row in data.prop("items").each().iter() {
-                    if price_of(Some(row))?.to_number() > 5.0 {
+                    if price_of(Some(row))?.kept_number().to_number() > 5.0 {
                         *last = row.to_json();
                     }
                 }
@@ -347,12 +349,12 @@ pub fn callers_before_change_10(mut args: BeforeChangeArgs) -> Result<Option<Doc
     let value = run(|| -> Result<_> {
         let mut total: Option<Value> = Some(json!(0));
         for row in args.data.prop("items").each().iter() {
-            total = Some(add(&total, price_of(Some(row))?));
+            total = Some(add(total.kept_number(), price_of(Some(row))?.kept_number()));
             if row.prop("price").to_number() > 5.0 {
                 dear = row.prop("name").cloned();
             }
         }
-        Ok(largest([total.to_number(), 3.0]).to_json())
+        Ok(largest([total.kept_number().to_number(), 3.0]).to_json())
     })?;
     args.data.assign("total", value);
     args.data.assign("dear", &dear);

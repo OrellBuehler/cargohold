@@ -13,6 +13,7 @@ use super::{
     Term, Translator, big_ints,
     changes::is_field_data,
     conditions::Condition,
+    counts::is_endless,
     dates::{certain, is_date},
     functions::{CIRCLE, MARK},
     intl::intl_name,
@@ -119,6 +120,7 @@ impl<'a> Translator<'_, 'a> {
         let value = self.value_of(expression);
         let value = value.map_err(|stop| self.placed(stop, expression));
         let value = value.map(|term| self.viewed(term, expression));
+        let value = value.and_then(|term| self.with_count(term, expression));
         if self.chosen.is_none() && (self.tries > 0 || value.is_err()) {
             self.tried.insert(place, value.clone());
         }
@@ -328,6 +330,8 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn array(&mut self, array: &ArrayExpression<'a>) -> Result<Term> {
+        let values = array.elements.iter().filter_map(|own| own.as_expression());
+        self.check_parts(&values.collect::<Vec<_>>())?;
         let mut lists = Vec::new();
         let mut items = Vec::new();
         let list = |items: &mut Vec<String>| format!("json!([{}])", items.split_off(0).join(", "));
@@ -689,7 +693,10 @@ impl<'a> Translator<'_, 'a> {
                 right.kind,
             ));
         }
-        if right.code.ends_with(INFINITY) && logical.operator != LogicalOperator::And {
+        if is_endless(&right.code) && logical.operator != LogicalOperator::And {
+            if self.acts_on_need(&left.code) {
+                return stop("uses `Infinity` as a value");
+            }
             let test = match logical.operator {
                 LogicalOperator::Or => self.truthy(&left)?,
                 _ => Condition::new(format!("{}.is_nullish()", self.reference(&left)?)).negate(),
@@ -698,7 +705,7 @@ impl<'a> Translator<'_, 'a> {
                 "(if {} {{ {} }} else {{ {} }})",
                 test.into_code(),
                 self.number(&left)?,
-                right.code
+                bare(&right.code)
             );
             return Ok(Term::new(code, Kind::Number));
         }
@@ -798,7 +805,7 @@ impl<'a> Translator<'_, 'a> {
             (own(yes), own(no), Kind::Request)
         } else if yes.kind == no.kind && matches!(yes.kind, Kind::BigInt | Kind::Date) {
             (yes.code, no.code, yes.kind)
-        } else if yes.code.ends_with(INFINITY) || no.code.ends_with(INFINITY) {
+        } else if is_endless(&yes.code) || is_endless(&no.code) {
             let is_number = |term: &Term| {
                 matches!(term.kind, Kind::Integer | Kind::Number) || term.constant.is_number()
             };
@@ -970,6 +977,12 @@ impl<'a> Translator<'_, 'a> {
     ) -> Result<(Term, Option<(String, Term)>)> {
         let mut response = None;
         let properties = self.all_properties(object)?;
+        let values = properties.iter().map(|own| match own {
+            Property::Computed(_, value) | Property::Spread(value) | Property::Value(_, value) => {
+                *value
+            }
+        });
+        self.check_parts(&values.collect::<Vec<_>>())?;
         let mut terms = Vec::new();
         let mut constant = Some(serde_json::Map::new());
         for property in &properties {
@@ -1085,6 +1098,15 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn reference(&self, term: &Term) -> Result<String> {
+        let code = self.plain_reference(term)?;
+        Ok(match (term.is_count, code.starts_with(['*', '&'])) {
+            (true, true) => format!("({code}).kept_number()"),
+            (true, false) => format!("{code}.kept_number()"),
+            (false, _) => code,
+        })
+    }
+
+    fn plain_reference(&self, term: &Term) -> Result<String> {
         if is_field_data(term) && !self.filled.is_empty() {
             return stop(format!("reads `{}` after it changed", term.code));
         }
@@ -1177,6 +1199,7 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn by_reference(&mut self, term: &Term) -> Result<String> {
         match term.kind {
+            _ if term.is_count => self.reference(term),
             Kind::Collections => self.reference(term),
             Kind::Date | Kind::MaybeDate(_) => self.by_reference(&texts::date_value(term)),
             Kind::Dated if term.code.ends_with(')') || self.is_checked(term) => {

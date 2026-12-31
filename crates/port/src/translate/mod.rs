@@ -9,6 +9,7 @@ mod closures;
 mod collections;
 mod conditions;
 mod copies;
+mod counts;
 mod database;
 mod dates;
 mod definitions;
@@ -91,6 +92,7 @@ use crate::{
 pub use calls::VALIDATORS;
 use changes::Target;
 pub use copies::Losses;
+pub use counts::Counts;
 use dates::is_fixed_date;
 pub use definitions::Definitions;
 use definitions::Functions;
@@ -257,6 +259,7 @@ struct Term {
     kind: Kind,
     constant: Value,
     known: Value,
+    is_count: bool,
     is_place: bool,
 }
 
@@ -267,6 +270,7 @@ impl Term {
             kind,
             constant: Value::Null,
             known: Value::Null,
+            is_count: false,
             is_place: false,
         }
     }

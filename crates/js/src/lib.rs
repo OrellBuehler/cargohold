@@ -85,8 +85,9 @@ pub use login::{
 };
 pub use next::{revalidate_path, revalidate_path_as, revalidate_tag, revalidate_tag_as};
 pub use number::{
-    clz32, count_of, fround, hypot, imul, in_radix, largest, letters_of, nanoid, numbers,
-    parse_float, parse_int, random, random_int, random_uuid, sign, smallest, to_fixed, to_int32,
+    clz32, count_of, fround, hypot, imul, in_radix, kept_numbers, largest, letters_of, nanoid,
+    numbers, parse_float, parse_int, random, random_int, random_uuid, sign, smallest, to_fixed,
+    to_int32,
 };
 pub use object::{
     Entries, add, empty_list, entries, entries_mut, join_lists, keys, objects_mut, parse_json,

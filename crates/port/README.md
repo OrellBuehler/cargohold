@@ -214,6 +214,12 @@ Rust copies a value where JavaScript shares it. So a function stays a stub when 
 
 A variable that is put back is fine: `let list = data.list ?? []`, `list = list.filter(…)`, `list.push(…)`, `data.list = list`.
 
+A list, an object or a variable cannot hold `NaN` or `Infinity`, only `null`. The tool follows where a number comes from: after `const [hour] = time.split(':').map(Number)`, `isNaN(hour)` becomes `hour.kept_number().to_number().is_nan()`, which reads the `null` as `NaN`. `let lowest = Infinity` with `if (price < lowest) lowest = price` starts as a missing value that counts as `f64::INFINITY`. These leave a stub:
+
+- `Infinity` in an object, a list or a setting, `{ min: Infinity }`
+- a test of a value that can be both `NaN` and `null`, `const size = text ? Number(text) : null`, then `isNaN(size)`
+- `sizes.includes(NaN)`
+
 A function that calls a package without a counterpart, or that waits in the middle of a statement that uses a value kept in memory, stays a stub too.
 
 These stay by hand too:

@@ -214,8 +214,9 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn test(&mut self, callback: &Expression<'a>, given: &[Term]) -> Result<Condition> {
-        if self.is_global(callback) && self.snippet(callback) == "`Boolean`" {
-            return self.truthy(&given[0]);
+        if self.is_global(callback) || self.is_global_member(callback) {
+            let test = self.converted(callback, given)?;
+            return self.truthy(&test);
         }
         if self.is_own_function(callback) {
             let term = self.call_with(callback, given)?;
@@ -235,8 +236,8 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn converted(&mut self, callback: &Expression<'a>, given: &[Term]) -> Result<Term> {
-        if self.is_global(callback) {
-            let item = &given[0];
+        if self.is_global(callback) || self.is_global_member(callback) {
+            let item = &self.with_item_count(given[0].clone(), callback)?;
             let name = self.snippet(callback);
             return match name.as_str() {
                 "`encodeURIComponent`" | "`parseFloat`" => {
@@ -250,6 +251,8 @@ impl<'a> Translator<'_, 'a> {
                 "`Boolean`" => Ok(boolean(self.truthy(item)?.into_code())),
                 "`Number`" => Ok(Term::new(self.number(item)?, Kind::Number)),
                 "`String`" => Ok(Term::new(self.text(item)?, Kind::Text)),
+                "`isFinite`" | "`isNaN`" | "`Number.isFinite`" | "`Number.isInteger`"
+                | "`Number.isNaN`" => self.number_test(name.trim_matches('`'), item),
                 _ => stop(format!("calls a list with {}", self.snippet(callback))),
             };
         }

@@ -102,6 +102,8 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `error.status = 404`, `value.constructor.name`, `error.constructor.name` | `error.set_part("status", 404)`, `value.constructor_name()`, `error.class_name()` |
 | `Object.values(groups)`, `Object.entries(groups)` in a loop that changes the groups | `values_mut(&mut groups)`, `entries_mut(&mut groups)` |
 | `let total = 0`, changed in a function that another one calls while it waits | `let total_lock: Common<Option<Value>> = Common::new(Some(json!(0)))`, `total_lock.lock()` |
+| `isNaN(sizes[0])` after `sizes = texts.map(Number)`, `Math.max(...sizes)` | `sizes.prop(0).kept_number().to_number().is_nan()`, which reads `null` as `NaN`, `largest(kept_numbers(&sizes))` |
+| `price < lowest` after `let lowest = Infinity` | `price.is_below(lowest.missing_as(f64::INFINITY))` |
 | `if (req.transactionID)` in work that goes on after the request | `open_transaction(&req).is_some()` |
 | `payload.db.commitTransaction(id)`, `req: { payload, transactionID: id }` | `commit_if_open(cms, id.as_ref()).await?`, `request_in(cms, id.as_ref())` |
 

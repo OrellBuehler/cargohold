@@ -41,6 +41,7 @@ pub fn order_before_change(mut args: BeforeChangeArgs) -> Option<Document> {
             a.prop("name")
                 .locale_compare(b.prop("name"))
                 .truthy_or(b.prop("price").to_number() - a.prop("price").to_number())
+                .kept_number()
                 .to_number()
         })
     });

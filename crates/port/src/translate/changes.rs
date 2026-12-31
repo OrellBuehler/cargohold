@@ -594,7 +594,7 @@ impl<'a> Translator<'_, 'a> {
             let code = match term.kind {
                 Kind::Undefined => "None".into(),
                 Kind::Constant => format!("Some({})", constant_value(&term.constant)),
-                _ => self.json_option(&term, true)?,
+                _ => self.variable_code(&term, true)?,
             };
             lines.push(format!("let {name}: Option<Value> = {};", bare(&code)));
             self.variables.insert(name.clone());
@@ -1820,7 +1820,10 @@ impl<'a> Translator<'_, 'a> {
         };
         let own = match assignment.operator {
             AssignmentOperator::Assign => None,
-            _ => Some(self.present(&target)?),
+            _ => {
+                let own = self.present(&target)?;
+                Some(self.with_target_count(own, assignment)?)
+            }
         };
         let value = match self.arranged_anew(&assignment.left, right)? {
             Some(value) => value,
@@ -1987,10 +1990,8 @@ impl<'a> Translator<'_, 'a> {
                     _ => "defined_or",
                 };
                 let value = self.by_reference(&value)?;
-                Ok(Term::new(
-                    format!("{}.{method}({value})", own.code),
-                    Kind::Owned,
-                ))
+                let own = self.reference(&own)?;
+                Ok(Term::new(format!("{own}.{method}({value})"), Kind::Owned))
             }
             _ => match operator.to_binary_operator() {
                 Some(operator) => self.bitwise(operator, &own, &value),
@@ -2006,7 +2007,7 @@ impl<'a> Translator<'_, 'a> {
                 if !self.variables.contains(&name) {
                     return stop(format!("changes the variable `{name}`"));
                 }
-                let code = self.json_option(&value, false)?;
+                let code = self.variable_code(&value, false)?;
                 self.changed.insert(name.clone());
                 for local in self.locals.values_mut() {
                     if matches!(local, Local::Term(term) if term.code != name && mentions(&term.code, &name))
