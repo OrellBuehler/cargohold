@@ -479,7 +479,7 @@ fn a_value_that_two_places_share_is_not_changed_in_one() {
         KEPT
     );
     assert_eq!(
-        reason(
+        body(
             &BEFORE_CHANGE,
             "const rule = ({ data }) => {
                 const title = data.title
@@ -488,7 +488,10 @@ fn a_value_that_two_places_share_is_not_changed_in_one() {
                 return data
             }"
         ),
-        "reads \"title\" after it changed"
+        "let title = args.data.prop(\"title\").cloned();\n\
+         args.data.assign(\"title\", \"x\");\n\
+         args.data.assign(\"old\", &title);\n\
+         Some(args.data)"
     );
 }
 
@@ -1776,7 +1779,7 @@ return Ok(Some(args.data));
 }
 let value = Slug::new().lower().strict().of(args.data.prop("title"))?;
 args.data.assign("slug", value);
-let value = args.data.prop("address").prop("city").defined_or("none");
+let value = args.data.prop("address").prop("city").given_or("none");
 args.data.assign("city", value);
 let value = lodash::uniq_by(args.data.prop("people"), "id");
 args.data.assign("people", value);
@@ -1981,7 +1984,7 @@ fn environment_variables_are_read_while_the_server_runs() {
         "if node_env() == \"production\" && [\"1\", \"true\"].iter()\
          .any(|item| env::var(\"LIVE\").ok().defined_or(\"\").is(item)) {\n\
          return env::var(\"SITE\").ok().to_json().unwrap_or_default();\n}\n\
-         if node_env() != \"test\" { env::var(\"STAGE\").ok().defined_or(\"test\").unwrap_or_default() } \
+         if node_env() != \"test\" { env::var(\"STAGE\").ok().given_or(\"test\").unwrap_or_default() } \
          else { Value::from(\"none\") }"
     );
 }
@@ -4917,27 +4920,30 @@ fn an_error_is_read_like_a_value() {
                 return Response.json({})
             }"
         ),
-        "if let Err(error) = run_async(async {\n\
-         req.cms.delete_by_id(DeleteById::new(\"posts\", 1_i64)).await?;\n\
-         Ok(())\n\
-         }).await {\n\
-         let found = run(|| {\n\
-         if error.status.as_u16() < 500 {\n\
-         return None;\n\
-         }\n\
-         if error.name == \"SaveError\" { \
-         error.part(\"cause\").defined_or(error.error_value()) } else { error.error_value() }\n\
-         });\n\
-         if !found.is_undefined() {\n\
-         capture_value(&found, json!({ \"tags\": { \"area\": \"posts\" } }));\n\
-         }\n\
-         return json_response(StatusCode::OK, &Document::new().with(\"code\", run(|| {\n\
-         let mut current: Option<Value> = error.error_value();\n\
+        "fn root_of(error: Option<&Value>) -> Option<Value> {\n\
+         let mut current: Option<Value> = error.cloned();\n\
          while current.is_truthy() && !current.prop(\"code\").is_truthy() {\n\
          current = current.prop(\"cause\").cloned();\n\
          }\n\
          current\n\
-         }).prop(\"code\").defined_or(Value::Null)));\n\
+         }\n\
+         fn important(error: Option<&Value>) -> Option<Value> {\n\
+         if error.prop(\"status\").to_number() < 500.0 {\n\
+         return None;\n\
+         }\n\
+         if error.prop(\"name\").is(\"SaveError\") { error.prop(\"cause\").defined_or(error) } \
+         else { error.cloned() }\n\
+         }\n\
+         if let Err(error) = run_async(async {\n\
+         req.cms.delete_by_id(DeleteById::new(\"posts\", 1_i64)).await?;\n\
+         Ok(())\n\
+         }).await {\n\
+         let found = important(error.error_value().as_ref());\n\
+         if !found.is_undefined() {\n\
+         capture_value(&found, json!({ \"tags\": { \"area\": \"posts\" } }));\n\
+         }\n\
+         return json_response(StatusCode::OK, &Document::new().with(\"code\", \
+         root_of(error.error_value().as_ref()).prop(\"code\").defined_or(Value::Null)));\n\
          }\n\
          json_response(StatusCode::OK, &json!({}))"
     );
@@ -4968,16 +4974,8 @@ fn causes_of_an_error_are_followed() {
                 return Response.json({})
             }"
         ),
-        "fn names_of(error: Option<&Value>) -> Option<Value> {\n\
-         if error.is_truthy() { Some(join_lists([Some(json!([error.prop(\"name\").cloned()])), \
-         names_of(error.prop(\"cause\"))])) } else { Some(json!([])) }\n\
-         }\n\
-         if let Err(error) = run_async(async {\n\
-         req.cms.delete_by_id(DeleteById::new(\"posts\", 1_i64)).await?;\n\
-         Ok(())\n\
-         }).await {\n\
-         if !run(|| {\n\
-         let mut current: Option<Value> = error.error_value();\n\
+        "fn last_of(error: Option<&Value>) -> Option<Value> {\n\
+         let mut current: Option<Value> = error.cloned();\n\
          loop {\n\
          let source = current.clone();\n\
          if source.prop(\"code\").is_truthy() {\n\
@@ -4989,7 +4987,16 @@ fn causes_of_an_error_are_followed() {
          }\n\
          }\n\
          Some(Value::Null)\n\
-         }).is_truthy() {\n\
+         }\n\
+         fn names_of(error: Option<&Value>) -> Option<Value> {\n\
+         if error.is_truthy() { Some(join_lists([Some(json!([error.prop(\"name\").cloned()])), \
+         names_of(error.prop(\"cause\"))])) } else { Some(json!([])) }\n\
+         }\n\
+         if let Err(error) = run_async(async {\n\
+         req.cms.delete_by_id(DeleteById::new(\"posts\", 1_i64)).await?;\n\
+         Ok(())\n\
+         }).await {\n\
+         if !last_of(error.error_value().as_ref()).is_truthy() {\n\
          return Err(error);\n\
          }\n\
          return json_response(StatusCode::OK, &Document::new().with(\"names\", \
@@ -5223,4 +5230,417 @@ fn numbers_of_items_are_compared() {
          if !kept.length().is(items.length()) { Some(args.data.with(\"items\", &kept)) } else \
          { Some(args.data) }"
     );
+}
+
+#[test]
+fn work_in_the_background_ends_with_its_last_steps() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const open = new Set()
+            const noteFor = (payload) => (error, title) =>
+                payload.logger.warn({ error, title }, 'not done')
+            const runOnce = (payload, title) => {
+                if (open.has(title)) return
+                open.add(title)
+                const note = noteFor(payload)
+                void payload.jobs
+                    .run({ limit: 3 })
+                    .catch((error) => note(error, title))
+                    .finally(() => open.delete(title))
+            }
+            const rule = ({ data, req }) => {
+                runOnce(req.payload, `${data.kind}/${data.title}`)
+                return data
+            }"
+        ),
+        "let mut open = lock_open();\n\
+         run(|| {\n\
+         let title = format!(\"{}/{}\", args.data.prop(\"kind\").to_text(), \
+         args.data.prop(\"title\").to_text());\n\
+         if open.contains(&title) {\n\
+         return;\n\
+         }\n\
+         open.add(&title);\n\
+         {\n\
+         let cms = args.req.cms.clone();\n\
+         let title = title.clone();\n\
+         in_background(async move {\n\
+         if let Err(error) = cms.run(RunJobs::new().limit(3)).await {\n\
+         log::warn(format!(\"{} not done\", log::text(Document::new().with(\"error\", \
+         error.error_text()).with(\"title\", &title))));\n\
+         }\n\
+         let mut open = lock_open();\n\
+         open.delete(&title);\n\
+         Ok(())\n\
+         });\n\
+         }\n\
+         });\n\
+         Some(args.data)"
+    );
+}
+
+#[test]
+fn work_in_the_background_calls_functions_around_it() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const log = (payload, parts) => payload.logger.error({ from: 'mail', ...parts }, 'failed')
+            const rule = ({ data, req }) => {
+                const nameOf = (id) => `post ${id}`
+                const send = async (to) => {
+                    await req.payload.sendEmail({ subject: data.title, to })
+                }
+                void send(data.email).catch((error) => log(req.payload, { error, name: nameOf(data.id) }))
+                return data
+            }"
+        ),
+        "{\n\
+         let data = args.data.clone();\n\
+         let req = args.req.clone();\n\
+         in_background(async move {\n\
+         if let Err(error) = req.cms.send_email(EmailMessage { subject: \
+         data.prop(\"title\").string(), \
+         ..EmailMessage::default().to(addresses(data.prop(\"email\"))) }).await {\n\
+         log::error(format!(\"{} failed\", log::text(Document::new().with(\"from\", \
+         \"mail\").with_all(Document::new().with(\"error\", error.error_text()).with(\"name\", \
+         format!(\"post {}\", data.prop(\"id\").to_text()))))));\n\
+         }\n\
+         Ok(())\n\
+         });\n\
+         }\n\
+         Ok(Some(args.data))"
+    );
+}
+
+#[test]
+fn only_a_missing_value_gets_the_default() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const day = (from = new Date(0)) => from.toISOString()
+            const rule = async ({ data, req }) => {
+                const { count = 1, size = await req.payload.kv.get('size') } = data
+                const from = data.from ? new Date(data.from) : undefined
+                return { ...data, count, day: day(from), size }
+            }"
+        ),
+        "let count = args.data.prop(\"count\").given_or(1);\n\
+         let size = match args.data.prop(\"size\").cloned() {\n\
+         None => args.req.cms.kv.get(\"size\").await?.defined_or(Value::Null),\n\
+         value => value,\n\
+         };\n\
+         let from = if args.data.prop(\"from\").is_truthy() { \
+         Some(time_of(args.data.prop(\"from\"))) } else { None };\n\
+         Ok(Some(args.data.with(\"count\", &count).with(\"day\", \
+         valid_iso_date(from.unwrap_or_else(|| time_of(0)))?).with(\"size\", &size)))"
+    );
+    assert_eq!(
+        reason(
+            &BEFORE_CHANGE,
+            "const day = (from = new Date(0)) => from?.toISOString()
+            const rule = async ({ data }) => {
+                const from = data.from === 1 ? null : data.from ? new Date(data.from) : undefined
+                return { ...data, day: day(from) }
+            }"
+        ),
+        "calls `day`, which gives a default to a value that can also be `null`"
+    );
+}
+
+#[test]
+fn defaults_are_taken_once_and_at_their_place() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const check = async (count) => {
+                if (count > 2) throw new Error('Too many')
+                return count
+            }
+            const rule = async ({ data, req }) => {
+                const { list = await req.payload.kv.get('list'), count = data.items.length } = data
+                const { most = await check(count) } = data
+                await req.payload.kv.set('list', 1)
+                data.items.push(count)
+                return { count, items: data.items, list, most, twice: [list, list] }
+            }"
+        ),
+        "fn check(count: Option<&Value>) -> Result<Option<Value>> {\n\
+         if count.to_number() > 2.0 {\n\
+         return Err(Error::internal(\"Too many\").with_name(\"Error\"));\n\
+         }\n\
+         Ok(count.cloned())\n\
+         }\n\
+         let list = match args.data.prop(\"list\").cloned() {\n\
+         None => args.req.cms.kv.get(\"list\").await?.defined_or(Value::Null),\n\
+         value => value,\n\
+         };\n\
+         let count = args.data.prop(\"count\").given_or(args.data.prop(\"items\").length());\n\
+         let most = match args.data.prop(\"most\").cloned() {\n\
+         None => check(count.as_ref())?,\n\
+         value => value,\n\
+         };\n\
+         args.req.cms.kv.set(\"list\", json!(1)).await?;\n\
+         args.data.append_at(&[\"items\"], &count);\n\
+         Ok(Some(Document::new().with(\"count\", &count).with(\"items\", \
+         args.data.prop(\"items\")).with(\"list\", &list).with(\"most\", \
+         &most).with(\"twice\", json!([list.clone(), list.clone()]))))"
+    );
+}
+
+#[test]
+fn work_later_reads_the_right_object() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = async ({ data, req }) => {
+                const { from, to } = (await req.payload.kv.get('move')) ?? {}
+                const move = async () => {
+                    const { count = 0 } = (await req.payload.kv.get(from)) ?? {}
+                    await req.payload.kv.set(to, { count })
+                }
+                setTimeout(() => void move(), 5)
+                return data
+            }"
+        ),
+        "let source = \
+         args.req.cms.kv.get(\"move\").await?.defined_or(Value::Null).defined_or(json!({}));\n\
+         {\n\
+         let req = args.req.clone();\n\
+         let source = source.cloned();\n\
+         in_background(async move {\n\
+         let source = source.as_ref();\n\
+         sleep(5).await;\n\
+         {\n\
+         let req = req.clone();\n\
+         let source = source.clone();\n\
+         in_background(async move {\n\
+         {\n\
+         let source_2 = \
+         req.cms.kv.get(&source.prop(\"from\").to_text()).await?.defined_or(Value::Null).defined_or(json!({}));\n\
+         let count = source_2.prop(\"count\").given_or(0);\n\
+         req.cms.kv.set(&source.prop(\"to\").to_text(), \
+         Value::from(Document::new().with(\"count\", &count))).await?;\n\
+         }\n\
+         Ok(())\n\
+         });\n\
+         }\n\
+         Ok(())\n\
+         });\n\
+         }\n\
+         Ok(Some(args.data))"
+    );
+}
+
+#[test]
+fn results_are_given_as_they_were() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const seen = new Map()
+                const grow = (count) => {
+                    data.items.push({ count })
+                    return count
+                }
+                const mark = (size, key) => {
+                    seen.set(key, true)
+                    return size
+                }
+                const move = (keys) => {
+                    data.address.city = 'Bern'
+                    return keys
+                }
+                return {
+                    count: grow(data.items.length),
+                    keys: move(Object.keys(data.address)),
+                    path: ((url) => { data.link = 'x'; return url.pathname })(new URL(data.link)),
+                    size: mark(seen.size, 'a'),
+                }
+            }"
+        ),
+        "let mut seen = Map::default();\n\
+         Ok(Some(Document::new().with(\"count\", run(|| {\n\
+         let count = args.data.prop(\"items\").length();\n\
+         args.data.append_at(&[\"items\"], Document::new().with(\"count\", count));\n\
+         count.to_json()\n\
+         })).with(\"keys\", run(|| {\n\
+         let keys = keys(args.data.prop(\"address\"));\n\
+         args.data.assign_at(&[\"address\", \"city\"], \"Bern\");\n\
+         keys.to_json()\n\
+         })).with(\"path\", run(|| -> Result<_> {\n\
+         let url = Url::new(args.data.prop(\"link\"))?;\n\
+         args.data.assign(\"link\", \"x\");\n\
+         Ok(Some(Value::from(url.pathname())))\n\
+         })?).with(\"size\", run(|| {\n\
+         let size = seen.len();\n\
+         seen.set(\"a\", true);\n\
+         Some(Value::from(size))\n\
+         }))))"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const { length } = data.items
+                data.items.push(length)
+                return { length }
+            }"
+        ),
+        "let length = args.data.prop(\"items\").length();\n\
+         args.data.append_at(&[\"items\"], length);\n\
+         Some(Document::new().with(\"length\", length))"
+    );
+}
+
+#[test]
+fn a_default_calls_a_function_of_the_file() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const names = (list) => {
+                const all = []
+                for (const { name } of list) all.push(name)
+                return all.join('-')
+            }
+            const rule = ({ data }) => {
+                const titleOf = ({ title = names(data.items) }) => title
+                return { title: titleOf(data) }
+            }"
+        ),
+        "fn names(list: Option<&Value>) -> Option<Value> {\n\
+         let mut all: Option<Value> = Some(json!([]));\n\
+         for item in list.each().iter() {\n\
+         all.append(item.prop(\"name\"));\n\
+         }\n\
+         all.join(\"-\").to_json()\n\
+         }\n\
+         Some(Document::new().with(\"title\", \
+         args.data.prop(\"title\").given_or(names(args.data.prop(\"items\")))))"
+    );
+}
+
+#[test]
+fn values_from_before_a_change_are_kept() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const { price: old, name } = data.items[0]
+                const [first, second] = data.lines
+                data.items[0].price = 5
+                data.lines[0] = second
+                data.lines[1] = first
+                data.name = name
+                return { ...data, old }
+            }"
+        ),
+        "let source = args.data.prop(\"items\").prop(0).cloned();\n\
+         let source_2 = args.data.prop(\"lines\").cloned();\n\
+         let first = source_2.prop(0).cloned();\n\
+         args.data.assign_at(&[\"items\", \"0\", \"price\"], 5);\n\
+         args.data.assign_at(&[\"lines\", \"0\"], source_2.prop(1));\n\
+         args.data.assign_at(&[\"lines\", \"1\"], &first);\n\
+         args.data.assign(\"name\", source.prop(\"name\"));\n\
+         Some(args.data.with(\"old\", source.prop(\"price\")))"
+    );
+    assert_eq!(
+        reason(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const { lines } = data
+                if (data.name) data.lines = []
+                lines.push('x')
+                return { ...data, own: lines }
+            }"
+        ),
+        "changes a value that is also kept elsewhere"
+    );
+}
+
+#[test]
+fn the_right_side_runs_only_when_it_is_needed() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "let count = 0
+            const next = () => {
+                count += 1
+                return count
+            }
+            const rule = ({ data }) => {
+                let own = 0
+                const step = () => {
+                    own += 1
+                    return own
+                }
+                const all = { a: data.a && step(), b: data.b || step(), c: data.c ?? next() }
+                return { ...all, d: data.d ?? data.items.pop(), own }
+            }"
+        ),
+        "fn next(count: &mut Option<Value>) -> Option<Value> {\n\
+         *count = Some(add(&*count, 1));\n\
+         count.clone()\n\
+         }\n\
+         let mut own: Option<Value> = Some(json!(0));\n\
+         let mut count = lock_count();\n\
+         let all = Document::new().with(\"a\", match args.data.prop(\"a\").cloned() {\n\
+         value if value.is_truthy() => run(|| {\n\
+         own = Some(add(&own, 1));\n\
+         own.clone()\n\
+         }),\n\
+         value => value,\n\
+         }).with(\"b\", match args.data.prop(\"b\").cloned() {\n\
+         value if value.is_truthy() => value,\n\
+         _ => run(|| {\n\
+         own = Some(add(&own, 1));\n\
+         own.clone()\n\
+         }),\n\
+         }).with(\"c\", match args.data.prop(\"c\").cloned() {\n\
+         value if !value.is_nullish() => value,\n\
+         _ => next(&mut count),\n\
+         });\n\
+         Some(all.with(\"d\", match args.data.prop(\"d\").cloned() {\n\
+         value if !value.is_nullish() => value,\n\
+         _ => args.data.take_last_at(&[\"items\"]),\n\
+         }).with(\"own\", &own))"
+    );
+}
+
+#[test]
+fn a_map_or_set_only_changes_its_own_entry_in_a_loop() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const cache = new Map()
+            const rule = ({ data }) => {
+                for (const [key, value] of cache) {
+                    if (value < data.count) cache.delete(key)
+                }
+                for (const key of cache.keys()) cache.set(key, 0)
+                return data
+            }"
+        ),
+        "let mut cache = lock_cache();\n\
+         for item in cache.entries().each().iter() {\n\
+         if item.prop(1).is_below(args.data.prop(\"count\")) {\n\
+         cache.delete(item.prop(0));\n\
+         }\n\
+         }\n\
+         for key in cache.keys().each().iter() {\n\
+         cache.set(key, 0);\n\
+         }\n\
+         Some(args.data)"
+    );
+    for lines in [
+        "const all = new Set(data.tags); for (const tag of all) { if (tag > 2) all.add(tag - 1) }",
+        "const all = new Map(); for (const [key, value] of all) { if (!value) all.clear() }",
+        "const all = new Map(); all.forEach((value, key) => { all.set(`${key}2`, value) })",
+    ] {
+        let code = format!("const rule = ({{ data }}) => {{ {lines}; return data }}");
+        assert_eq!(
+            reason(&BEFORE_CHANGE, &code),
+            "changes a list while it loops over it"
+        );
+    }
 }

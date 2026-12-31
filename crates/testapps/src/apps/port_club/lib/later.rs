@@ -1,8 +1,8 @@
 use cargohold::{
     Cms, Document, LocalApi, QueueJob, Req, Result, RunJobs, Value, field,
     js::{
-        Assign, ErrorPart, Js, Prop, Set, big_add, big_int, big_multiply, in_background, log,
-        now_ms, open_transaction, sleep, sql,
+        Assign, ErrorPart, Held, Js, Prop, Set, Shared, big_add, big_int, big_multiply,
+        in_background, log, now_ms, open_transaction, sleep, sql,
     },
 };
 
@@ -124,6 +124,23 @@ pub fn after_commit(req: &Req, work: impl Future<Output = Result<()>> + Send + '
             Ok(())
         });
     }
+}
+
+pub fn lock_running() -> Held<Set> {
+    static RUNNING: Shared<Set> = Shared::new(Set::default);
+    RUNNING.lock()
+}
+
+pub async fn count_of_2(cms: &Cms, key: Option<&Value>) -> Result<Option<Value>> {
+    loop {
+        let running = lock_running();
+        if !running.contains(key) {
+            break;
+        }
+        drop(running);
+        sleep(5).await;
+    }
+    Ok(cms.kv.get(&key.to_text()).await?.defined_or(Value::Null))
 }
 
 pub fn places_of(shelf: Option<&Value>, ids: Option<&Value>) -> Result<Option<Value>> {

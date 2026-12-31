@@ -13,8 +13,9 @@ async fn attempts<'f>(
     times: Option<&Value>,
     on_fail: impl Fn(Option<&Value>) -> Result<Option<Value>>,
 ) -> Result<Option<Value>> {
+    let times_2 = times.given_or(2);
     let mut last: Option<Error> = None;
-    for attempt in 1..=times.defined_or(2).to_number().floor() as i64 {
+    for attempt in 1..=times_2.to_number().floor() as i64 {
         match run_async(async { given_run(Some(Value::from(attempt))).await }).await {
             Ok(value) => return Ok(value),
             Err(error) => {

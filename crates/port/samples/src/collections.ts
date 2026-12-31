@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { addresses } from './addresses'
+import { before } from './before'
 import { callers } from './callers'
 import { changes } from './changes'
 import { codes } from './codes'
@@ -33,6 +34,7 @@ import { waiting } from './waiting'
 export const collections: CollectionConfig[] = [
   { slug: 'addresses', fields: [], hooks: { beforeChange: addresses } },
   { slug: 'values', fields: [], hooks: { beforeChange: values } },
+  { slug: 'before', fields: [], hooks: { beforeChange: before } },
   { slug: 'changes', fields: [], hooks: { beforeChange: changes } },
   { slug: 'callers', fields: [], hooks: { beforeChange: callers } },
   { slug: 'codes', fields: [], hooks: { beforeChange: codes } },

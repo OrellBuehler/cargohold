@@ -2,7 +2,7 @@ use cargohold::{
     Cms, Document, Endpoint, Req, Response, Result, Value,
     http::StatusCode,
     js::{
-        Append, Assign, Connections, ErrorPart, Js, Prop, add, keys, listed_collections, log, run,
+        Append, Assign, Connections, ErrorPart, Js, Prop, add, keys, listed_collections, log,
         run_async, sql, sql_name, table_exists,
     },
     json, json_response,
@@ -96,23 +96,7 @@ async fn fault_handler(req: Req) -> Result<Response> {
                 Document::new()
                     .with(
                         "code",
-                        run(|| {
-                            let mut current: Option<Value> = error.error_value();
-                            let mut left: Option<Value> = Some(json!(4));
-                            while left.to_number() > 0.0
-                                && !current.is_null()
-                                && current.type_of() == "object"
-                            {
-                                let source = current.clone();
-                                if source.prop("code").type_of() == "string" {
-                                    return current;
-                                }
-                                current = source.prop("cause").cloned();
-                                left = (left.to_number() - 1.0).to_json();
-                            }
-                            Some(Value::Null)
-                        })
-                        .prop("code")
+                        faults::fault_of(error.error_value().as_ref()).prop("code")
                     )
                     .with("area", "club")
             )
@@ -125,24 +109,9 @@ async fn fault_handler(req: Req) -> Result<Response> {
             &Document::new()
                 .with(
                     "code",
-                    run(|| {
-                        let mut current: Option<Value> = error.error_value();
-                        let mut left: Option<Value> = Some(json!(4));
-                        while left.to_number() > 0.0
-                            && !current.is_null()
-                            && current.type_of() == "object"
-                        {
-                            let source = current.clone();
-                            if source.prop("code").type_of() == "string" {
-                                return current;
-                            }
-                            current = source.prop("cause").cloned();
-                            left = (left.to_number() - 1.0).to_json();
-                        }
-                        Some(Value::Null)
-                    })
-                    .prop("code")
-                    .defined_or(Value::Null),
+                    faults::fault_of(error.error_value().as_ref())
+                        .prop("code")
+                        .defined_or(Value::Null),
                 )
                 .with(
                     "messages",

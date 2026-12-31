@@ -38,8 +38,8 @@ pub async fn retry<'f>(
     attempts: Option<&Value>,
     delay: Option<&Value>,
 ) -> Result<Option<Value>> {
-    let attempts = attempts.defined_or(3);
-    let delay = delay.defined_or(200);
+    let attempts = attempts.given_or(3);
+    let delay = delay.given_or(200);
     let mut last_error: Option<Error> = None;
     for attempt in 1..=attempts.to_number().floor() as i64 {
         match run_async(async { work().await }).await {

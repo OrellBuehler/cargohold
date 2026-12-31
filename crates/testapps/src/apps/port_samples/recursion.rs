@@ -28,7 +28,7 @@ fn extract_text(node: Option<&Value>) -> Option<Value> {
 }
 
 fn flatten(nodes: Option<&Value>, level: Option<&Value>) -> Option<Value> {
-    let level = level.defined_or(0);
+    let level = level.given_or(0);
     nodes
         .list()
         .map(|items| {

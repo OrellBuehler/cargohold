@@ -22,7 +22,7 @@ use super::{
     members::{OPERATION_RESULT, is_answer},
     operations::{DATA, DOC},
     part, responses, sql,
-    states::is_state,
+    states::{has_state, is_state},
     stop, texts, waits,
 };
 use crate::{
@@ -65,12 +65,35 @@ const OPERATORS: &[&str] = &[
 ];
 
 pub fn is_only_for_need(code: &str) -> bool {
-    waits(code)
-        || code.contains([CIRCLE, MARK])
-        || [")?", "&mut "].iter().any(|part| code.contains(part))
+    const STEPS: [&str; 9] = [
+        ")?",
+        "&mut ",
+        ";\n",
+        ".delete(",
+        ".rearrange",
+        ".splice",
+        ".take_first",
+        ".take_last",
+        "log::",
+    ];
+    waits(code) || code.contains([CIRCLE, MARK]) || STEPS.iter().any(|step| code.contains(step))
 }
 
 impl<'a> Translator<'_, 'a> {
+    pub fn acts_on_need(&self, code: &str) -> bool {
+        let acts = |own: &str| {
+            has_state(own)
+                || ["log::", "in_background("]
+                    .iter()
+                    .any(|step| own.contains(step))
+        };
+        is_only_for_need(code)
+            || code.contains(HELPER)
+                && self.functions.values().any(|own| {
+                    code.contains(&own.name) && (acts(own.body()) || own.body().contains(HELPER))
+                })
+    }
+
     pub fn value(&mut self, expression: &Expression<'a>) -> Result<Term> {
         let term = self.any_value(expression)?;
         Ok(match term.kind == Kind::Undefined && !term.is_nothing() {
@@ -679,7 +702,7 @@ impl<'a> Translator<'_, 'a> {
             );
             return Ok(Term::new(code, Kind::Number));
         }
-        if is_only_for_need(&right.code) {
+        if self.acts_on_need(&right.code) {
             return self.when_needed(logical.operator, &left, &right);
         }
         let method = match logical.operator {

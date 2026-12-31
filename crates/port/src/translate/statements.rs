@@ -700,6 +700,7 @@ impl<'a> Translator<'_, 'a> {
         {
             match callee.property.name.as_str() {
                 "catch" => return self.rescued_effect(&callee.object, handler).map(Some),
+                "finally" => return self.finished_effect(&callee.object, handler).map(Some),
                 "then" => return self.followed(&callee.object, handler).map(Some),
                 _ => {}
             }

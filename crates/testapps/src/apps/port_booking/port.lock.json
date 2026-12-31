@@ -70,7 +70,7 @@
     "escape": "253f8723"
   },
   "lib/guards.rs": {
-    "answer": "c4a1990c",
+    "answer": "1b5b6717",
     "check_key": "11fce5b6",
     "check_origin": "7efb9e10",
     "check_rooms": "ed33db3a",
@@ -78,7 +78,7 @@
     "first_name": "3659dcdc",
     "no_store": "6be65275",
     "read_title": "431ab1ff",
-    "redirect_to": "43f47484",
+    "redirect_to": "57eaf1ac",
     "require_admin": "16f9fbb4",
     "require_user": "e2ecc843",
     "room_or_response": "52c21bfb",
@@ -99,7 +99,7 @@
   },
   "lib/time.rs": {
     "parse_time": "4d325617",
-    "slots_of": "5da15985",
+    "slots_of": "e85fcb6a",
     "start_of_day": "b5bee014",
     "weekday_names": "2b7db09d"
   },

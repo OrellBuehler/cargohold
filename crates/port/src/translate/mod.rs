@@ -36,6 +36,7 @@ mod options;
 mod outputs;
 mod packages;
 mod parts;
+mod reads;
 mod responses;
 mod rich_texts;
 mod schedules;
@@ -68,9 +69,9 @@ use oxc::{
     ast::{
         AstKind,
         ast::{
-            ArrowFunctionBody, BindingPattern, CallExpression, ChainElement,
-            ComputedMemberExpression, Expression, FormalParameters, IdentifierReference, Statement,
-            StaticMemberExpression,
+            ArrowFunctionBody, AssignmentPattern, BindingIdentifier, BindingPattern,
+            CallExpression, ChainElement, ComputedMemberExpression, Expression, FormalParameters,
+            IdentifierReference, Statement, StaticMemberExpression,
         },
     },
     semantic::SymbolId,
@@ -115,6 +116,7 @@ pub use variables::variables;
 
 const MAX_CLOSURE_LENGTH: usize = 200;
 const MAX_LIST_LENGTH: usize = 60;
+const THROWS: &str = "throws an error";
 const CONSTANT: &str = "constant_of_the_app_";
 const INFINITY: &str = "f64::INFINITY";
 const OUTER_JOB: &str = "args.job";
@@ -143,6 +145,7 @@ pub enum Stop {
     Fills(String),
     Inlines(functions::Key, Reason),
     Keeps(String),
+    Outdated(String, Reason),
     OwnsJob,
     Reason(Reason),
     Shares((FileId, SymbolId), &'static str),
@@ -170,12 +173,12 @@ impl Stop {
     fn reason(self) -> Reason {
         match self {
             Self::Fills(place) => format!("sets a property of `{place}`").into(),
-            Self::Inlines(_, reason) => reason,
+            Self::Inlines(_, reason) | Self::Outdated(_, reason) => reason,
             Self::Keeps(place) => format!("changes `{place}`").into(),
             Self::OwnsJob => "changes the job".into(),
             Self::Reason(reason) => reason,
             Self::Shares(_, reason) => reason.into(),
-            Self::Throws => "throws an error".into(),
+            Self::Throws => THROWS.into(),
         }
     }
 }
@@ -317,6 +320,7 @@ impl Mode {
 #[derive(Clone, Debug)]
 enum Local<'a> {
     Function(Source<'a>),
+    Outdated(Reason),
     OwnFunction(Source<'a>),
     Term(Term),
     Unavailable(Reason),
@@ -812,6 +816,7 @@ fn attempts(
             Err(Stop::Fills(_)) if can_fill && !mode.fills_output => mode.fills_output = true,
             Err(Stop::OwnsJob) if !mode.owns_job => mode.owns_job = true,
             Err(Stop::Keeps(place)) if mode.kept.is_none() => mode.kept = Some(place),
+            Err(Stop::Outdated(name, _)) if mode.copied.insert(name.clone()) => {}
             Err(Stop::Shares(place, _)) if mode.shared.insert(place) => {}
             Err(Stop::Inlines(key, reason))
                 if !mode.is_inline && !mode.inlined.contains_key(&key) =>
@@ -1416,13 +1421,43 @@ impl<'t, 'a> Translator<'t, 'a> {
         match term.kind {
             Kind::Json | Kind::Owned | Kind::Scalar => {
                 let default = self.value(default)?;
+                if self.acts_on_need(&default.code) {
+                    let own = self.json_option(&term, false)?;
+                    let default = self.json_option(&default, false)?;
+                    let code = format!(
+                        "(match {} {{\nNone => {},\nvalue => value,\n}})",
+                        values::bare(&own),
+                        values::bare(&default)
+                    );
+                    return Ok(Term::new(code, Kind::Owned));
+                }
                 let default = self.by_reference(&default)?;
                 Ok(Term::new(
-                    format!("{}.defined_or({default})", term.code),
+                    format!("{}.given_or({default})", term.code),
                     Kind::Owned,
                 ))
             }
             Kind::Undefined => self.value(default),
+            Kind::MaybeDate(Nothing::Null) => Ok(term),
+            Kind::MaybeDate(_)
+            | Kind::MaybeDrizzle
+            | Kind::MaybeLink
+            | Kind::MaybeMap
+            | Kind::MaybeSet
+            | Kind::MaybeSql
+            | Kind::MaybeTransaction
+            | Kind::Optional => {
+                let default = match is_empty_object(default) {
+                    true => Term::undefined(),
+                    false => self.value(default)?,
+                };
+                let is_certain = term.kind == Kind::MaybeDate(Nothing::Undefined);
+                match maybe::first_of(&term, &default) {
+                    _ if default.is_nothing() => Ok(term),
+                    Some(term) if is_certain => Ok(term),
+                    _ => stop("gives a default to a value that can also be `null`"),
+                }
+            }
             _ => Ok(term),
         }
     }
@@ -1441,9 +1476,15 @@ impl<'t, 'a> Translator<'t, 'a> {
                             Err(stop) => Local::Unavailable(stop.reason()),
                         }
                     }
-                    Ok(term) => Local::Term(term),
+                    Ok(term) => match self.copied(identifier, term) {
+                        Ok(term) => Local::Term(term),
+                        Err(stop) => Local::Unavailable(stop.reason()),
+                    },
                     Err(stop) => Local::Unavailable(stop.reason()),
                 };
+                if let Some(captures) = &mut self.captures {
+                    captures.outer.remove(&symbol);
+                }
                 let shown = format!("{local:?}");
                 let before = self.locals.insert(symbol, local);
                 if before.is_some_and(|before| format!("{before:?}") != shown) {
@@ -1473,8 +1514,9 @@ impl<'t, 'a> Translator<'t, 'a> {
                 }
             }
             BindingPattern::AssignmentPattern(pattern) => {
-                let term =
-                    term.and_then(|term| self.with_default(term, &pattern.right, &pattern.left));
+                let term = term
+                    .and_then(|term| self.with_default(term, &pattern.right, &pattern.left))
+                    .and_then(|term| self.with_own_default(pattern, term));
                 self.bind(&pattern.left, term);
             }
             BindingPattern::ArrayPattern(pattern) => {
@@ -1498,6 +1540,36 @@ impl<'t, 'a> Translator<'t, 'a> {
                 }
             }
         }
+    }
+
+    fn copied(&mut self, identifier: &BindingIdentifier<'a>, term: Term) -> Result<Term> {
+        let name = snake(identifier.name.as_str());
+        let is_own = !term.code.contains(['.', '(']);
+        if is_own || self.is_in_callback || !self.mode.copied.contains(&name) {
+            return Ok(term);
+        }
+        if self.is_changed(identifier.symbol_id()) {
+            return stop(copies::KEPT);
+        }
+        self.check_bound(identifier.symbol_id())?;
+        let mut first = std::mem::take(&mut self.first);
+        let term = self.declare_as(identifier.name.as_str(), term, &mut first);
+        self.first = first;
+        Ok(term)
+    }
+
+    fn with_own_default(&mut self, pattern: &AssignmentPattern<'a>, term: Term) -> Result<Term> {
+        let is_fixed = term.is_place
+            || matches!(term.kind, Kind::Constant | Kind::Undefined)
+            || is_empty_object(&pattern.right)
+            || self.is_unused(&pattern.left) && !self.acts(&term);
+        if is_fixed || self.is_in_callback || self.is_used_at_once(&pattern.left) {
+            return Ok(term);
+        }
+        let mut first = std::mem::take(&mut self.first);
+        let term = self.declare(&pattern.left, Ok(term), &mut first);
+        self.first = first;
+        term
     }
 
     fn kept(&mut self, pattern: &BindingPattern<'a>, term: Term) -> Term {
@@ -1687,6 +1759,8 @@ impl<'t, 'a> Translator<'t, 'a> {
             Local::Function(_) | Local::OwnFunction(_) => {
                 stop(format!("uses the function `{name}`"))
             }
+            Local::Outdated(reason) => Err(Stop::Outdated(snake(name), reason.clone())),
+            Local::Unavailable(reason) if reason.text == THROWS => Err(Stop::Throws),
             Local::Unavailable(reason) => stop(reason.clone()),
         })
     }
@@ -2166,6 +2240,12 @@ impl<'t, 'a> Translator<'t, 'a> {
         }
     }
 
+    fn is_captured(&self, name: &str) -> bool {
+        self.captures
+            .as_ref()
+            .is_some_and(|own| own.taken.contains_key(name))
+    }
+
     fn name(&mut self, original: &str) -> String {
         let base = match snake(original) {
             name if name.is_empty() => "value".into(),
@@ -2174,7 +2254,7 @@ impl<'t, 'a> Translator<'t, 'a> {
         };
         let mut name = base.clone();
         let mut number = 2;
-        while !self.names.insert(name.clone()) {
+        while self.is_captured(&name) || !self.names.insert(name.clone()) {
             name = format!("{base}_{number}");
             number += 1;
         }

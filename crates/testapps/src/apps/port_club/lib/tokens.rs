@@ -22,7 +22,7 @@ pub fn unsign(signed: Option<&Value>, secret: Option<&Value>) -> Option<Value> {
 }
 
 pub fn gravatar(email: Option<&Value>, size: Option<&Value>) -> Option<Value> {
-    let size = size.defined_or(80);
+    let size = size.given_or(80);
     let hash = text_of(&md5(email.trimmed().lower_case()), "hex");
     Some(Value::from(format!(
         "https://www.gravatar.com/avatar/{}?s={}&d=mp",

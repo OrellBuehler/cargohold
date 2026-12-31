@@ -5,7 +5,7 @@ use cargohold::{
 };
 
 pub fn check_role(all_roles: Option<&Value>, user: Option<&User>) -> bool {
-    let all_roles = all_roles.defined_or(json!([]));
+    let all_roles = all_roles.given_or(json!([]));
     if user.is_some() {
         if all_roles.list().is_some_and(|items| {
             items.iter().any(|role| {

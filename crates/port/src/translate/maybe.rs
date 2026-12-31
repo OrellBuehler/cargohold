@@ -129,7 +129,10 @@ pub fn first_of(left: &Term, right: &Term) -> Option<Term> {
     if left.kind == kind {
         return Some(left.clone());
     }
-    let left = owned(left);
+    let left = match owned(left) {
+        own if own.starts_with("if ") || own.starts_with("match ") => left.code.clone(),
+        own => own,
+    };
     let is_nothing = optional(right).is_some_and(|code| code == "None");
     let needed = |some: &str, other: String| {
         format!("match {left} {{\nSome(own) => {some},\nNone => {other},\n}}")

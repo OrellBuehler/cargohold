@@ -2,6 +2,7 @@ import { sql } from '@payloadcms/db-postgres'
 import { ValidationError } from 'payload'
 import type { BasePayload, Payload, PayloadRequest } from 'payload'
 import { databaseOf } from './db'
+import { sleep } from './list'
 
 type Id = number | string
 type Options = Record<string, unknown>
@@ -54,6 +55,33 @@ export function entries(payload: Payload): Entries {
     find: (options) => local.find(asSystem(options)),
     remove: (options) => local.delete(asSystem(options)),
   }
+}
+
+const running = new Set<string>()
+
+const refusalOf =
+  (payload: BasePayload) =>
+  (error: unknown, key: string): void =>
+    payload.logger.warn({ error, key }, 'Not counted')
+
+export function countOnce(payload: BasePayload, key: string, step = 1): boolean {
+  if (running.has(key)) return false
+  running.add(key)
+  const refused = refusalOf(payload)
+  const count = async () => {
+    const { times = 0 } = (await payload.kv.get<{ times?: number }>(key)) ?? {}
+    if (times >= 4) throw new Error('Too often', { cause: { times } })
+    await payload.kv.set(key, { times: times + step })
+  }
+  void count()
+    .catch((error: unknown) => refused(error, key))
+    .finally(() => running.delete(key))
+  return true
+}
+
+export async function countOf(payload: BasePayload, key: string): Promise<unknown> {
+  while (running.has(key)) await sleep(5)
+  return payload.kv.get(key)
 }
 
 const placeOf = (shelf: number, id: number) => (BigInt(shelf) * 1_000_000_000n + BigInt(id)).toString()

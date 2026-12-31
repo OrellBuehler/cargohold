@@ -147,14 +147,14 @@ pub fn lists_before_change_3(mut args: BeforeChangeArgs) -> Option<Document> {
 
 pub fn lists_before_change_4(mut args: BeforeChangeArgs) -> Option<Document> {
     let value = run(|| {
-        let mut value: Option<Value> = Some(Value::from(format!(
-            "  {} And More ",
-            args.data.prop("name").to_text()
-        )));
-        value = run(|| value.trimmed().to_json());
-        value = run(|| value.lower_case().to_json());
-        value = run(|| value.replaced(pattern!(r"\s+", "g"), "-").to_json());
-        value
+        let text = format!("  {} And More ", args.data.prop("name").to_text());
+        run(|| {
+            let mut value: Option<Value> = Some(Value::from(text.clone()));
+            value = run(|| value.trimmed().to_json());
+            value = run(|| value.lower_case().to_json());
+            value = run(|| value.replaced(pattern!(r"\s+", "g"), "-").to_json());
+            value
+        })
     });
     args.data.assign("slug", value);
     args.data.assign(

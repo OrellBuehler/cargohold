@@ -103,6 +103,25 @@ impl<'a> Translator<'_, 'a> {
         Ok(Term::new(code, Kind::Owned))
     }
 
+    pub fn finished_effect(
+        &mut self,
+        work: &Expression<'a>,
+        last: &Expression<'a>,
+    ) -> Result<String> {
+        let Some(source) = self.function_at(last) else {
+            return stop("waits in an unusual way");
+        };
+        let code = self.awaited_effect(work)?.unwrap_or_default();
+        let last = self.quiet_steps(source.body)?;
+        if last.is_empty() || !without_work(&code).contains('?') {
+            return Ok(format!("{code}\n{last}"));
+        }
+        let name = self.name("result");
+        Ok(format!(
+            "let {name} = run_async(async {{\n{code}\nOk(())\n}}).await;\n{last}\n{name}?;"
+        ))
+    }
+
     pub fn sleep_for(&mut self, time: &Term) -> Result<Term> {
         if self.is_in_callback {
             return stop(WAITS_IN_CALLBACK);

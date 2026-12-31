@@ -31,6 +31,7 @@ use crate::{
 };
 
 pub const MAX_DEPTH: usize = 5;
+pub const ONE_NAME: &str = "uses two values with one name of the function around it";
 pub const VALIDATORS: [&str; 10] = [
     "checkbox", "code", "date", "email", "number", "password", "point", "text", "textarea",
     "username",
@@ -1159,11 +1160,11 @@ impl<'a> Translator<'_, 'a> {
             self.names.extend(known.names.iter().cloned());
             let mut inner = known.inner.clone();
             inner.tries = self.tries;
-            inner.functions.clone_from(&self.functions);
+            inner.know_functions_of(self);
             return Ok((inner, known.source));
         }
         let (mut inner, source) = self.prepared(call)?;
-        inner.functions.clone_from(&self.functions);
+        inner.know_functions_of(self);
         if let Some(called) = self.open_call.as_mut().filter(|own| is_called(own)) {
             let prepared = Prepared {
                 inner: inner.clone(),
@@ -1175,6 +1176,12 @@ impl<'a> Translator<'_, 'a> {
             called.inner = Some(prepared.into());
         }
         Ok((inner, source))
+    }
+
+    fn know_functions_of(&mut self, outer: &Self) {
+        let known = outer.functions.iter();
+        self.functions
+            .extend(known.map(|(key, own)| (*key, own.clone())));
     }
 
     pub fn prepared(&mut self, call: &CallExpression<'a>) -> Result<(Self, Source<'a>)> {
@@ -1218,6 +1225,7 @@ impl<'a> Translator<'_, 'a> {
             inner.bind(&rest.rest.argument, Ok(list));
         }
         for (at, parameter) in source.parameters.items.iter().enumerate() {
+            self.lend_captures(&mut inner)?;
             let argument = match call.arguments.get(at).map(Argument::as_expression) {
                 Some(Some(argument)) => Some(argument),
                 Some(None) => return unknown(),
@@ -1255,7 +1263,9 @@ impl<'a> Translator<'_, 'a> {
                 continue;
             }
             let term = match argument {
-                Some(argument) => self.value(argument).map_err(Stop::outside),
+                Some(argument) => self
+                    .value_for((inner.file, Some(&parameter.pattern)), argument)
+                    .map_err(Stop::outside),
                 None => Ok(Term::undefined()),
             };
             let term = match &parameter.initializer {
@@ -1278,7 +1288,26 @@ impl<'a> Translator<'_, 'a> {
                 inner.follow(name.symbol_id(), target);
             }
         }
+        self.lend_captures(&mut inner)?;
         Ok((inner, source))
+    }
+
+    fn lend_captures(&self, inner: &mut Self) -> Result<()> {
+        let Some(captures) = self.captures.as_ref().filter(|_| inner.is_nested) else {
+            return Ok(());
+        };
+        let taken = &mut inner.captures.get_or_insert_default().taken;
+        for (name, capture) in &captures.taken {
+            match taken.get(name) {
+                Some(own) if own.code != capture.code => return stop(ONE_NAME),
+                Some(_) => {}
+                None => {
+                    inner.names.insert(name.clone());
+                    taken.insert(name.clone(), capture.clone());
+                }
+            }
+        }
+        Ok(())
     }
 
     pub fn with_first(&self, code: String) -> String {

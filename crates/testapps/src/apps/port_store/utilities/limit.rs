@@ -25,8 +25,8 @@ pub fn rate_limit(
     limit: Option<&Value>,
     window_ms: Option<&Value>,
 ) -> Option<Value> {
-    let limit = limit.defined_or(5);
-    let window_ms = window_ms.defined_or(60000);
+    let limit = limit.given_or(5);
+    let window_ms = window_ms.given_or(60000);
     let now = now_ms();
     if store.len() > 10000 {
         for item in store.entries().each().iter() {

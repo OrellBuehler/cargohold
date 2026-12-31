@@ -13,7 +13,7 @@
     "users": "f00ef970"
   },
   "collections/shop.rs": {
-    "goods": "545f87f9",
+    "goods": "aedb123b",
     "name_validate": "7aac5eeb",
     "numbers_collection": "37927099",
     "orders": "fc452435",
@@ -35,7 +35,7 @@
   "endpoints/health.rs": {
     "count_rows": "2ee7b4d4",
     "fault": "7118d069",
-    "fault_handler": "3a68e68b",
+    "fault_handler": "2a40aff2",
     "health": "f83e78eb",
     "health_handler": "82d583ef"
   },
@@ -46,7 +46,7 @@
     "leave_handler": "bc8aea89",
     "request_link": "b3ac0588",
     "request_link_handler": "f9c94c6c",
-    "sign_in": "f0450cef",
+    "sign_in": "161a741e",
     "start_o_auth": "2cac18c6",
     "start_o_auth_handler": "60229721",
     "use_link": "a936f7e1",
@@ -63,8 +63,10 @@
   },
   "endpoints/mod.rs": {},
   "endpoints/notes.rs": {
+    "counts": "d08b4752",
+    "counts_handler": "4e0c9b67",
     "note_all": "53f53f31",
-    "note_all_handler": "81c3b270",
+    "note_all_handler": "da482036",
     "notes": "04ddab1e",
     "notes_handler": "7fa13f78",
     "raw": "ba2f7fa3",
@@ -164,13 +166,16 @@
     "own_session_of": "eff2cd18"
   },
   "lib/faults.rs": {
-    "fault_of": "d8d11b54",
+    "fault_of": "73a6ad9a",
     "messages_of": "ee5d960f",
-    "remember_error": "56bd3b0d"
+    "remember_error": "6183593b",
+    "worth_knowing": "2b661409"
   },
   "lib/later.rs": {
     "after_commit": "50ca3f2f",
+    "count_of_2": "68c0c3e0",
     "hold_all": "59cb062c",
+    "lock_running": "3c99196b",
     "note_later": "232e2d3b",
     "note_later_2": "8317a220",
     "places_of": "561716c8"
@@ -178,11 +183,11 @@
   "lib/list.rs": {
     "chunk": "bfdc51b9",
     "group_by": "fb2471c9",
-    "retry": "69e7944e"
+    "retry": "175578dc"
   },
   "lib/mod.rs": {},
   "lib/tokens.rs": {
-    "gravatar": "09dbaa2a",
+    "gravatar": "659c25d0",
     "sign_2": "0f9236fe",
     "unsign": "0ab052b9"
   },

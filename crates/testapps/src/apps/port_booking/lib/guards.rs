@@ -9,7 +9,7 @@ use cargohold::{
 };
 
 pub fn answer(data: Option<&Value>, status: Option<&Value>) -> Result<Response> {
-    let status = status.defined_or(200);
+    let status = status.given_or(200);
     text_response(status_code(&status)?, stringify(data))
         .with_header("Content-Type", "application/json")
         .with_header("Cache-Control", "no-store")
@@ -179,7 +179,7 @@ pub fn no_store(mut response: Response) -> Result<Response> {
 }
 
 pub fn redirect_to(path: Option<&Value>, status: Option<&Value>) -> Result<Response> {
-    let status = status.defined_or(302);
+    let status = status.given_or(302);
     let mut headers = HeaderMap::new();
     headers.set_header("Location", format!("https://example.com{}", path.to_text()))?;
     empty_response(status_code(&status)?).with_headers(&headers)

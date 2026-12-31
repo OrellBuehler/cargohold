@@ -16,7 +16,7 @@ use cargohold::{
 use crate::apps::port_club::lib::tokens;
 
 async fn sign_in(req: &Req, user: Option<&Value>, redirect_to: Option<&Value>) -> Result<Response> {
-    let redirect_to = redirect_to.defined_or("/admin");
+    let redirect_to = redirect_to.given_or("/admin");
     let collection = req.cms.config.collection("users");
     let source = create_auth_token(
         req,

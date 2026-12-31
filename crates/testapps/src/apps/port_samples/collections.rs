@@ -1,8 +1,8 @@
 use cargohold::Collection;
 
 use crate::apps::port_samples::{
-    addresses, callers, changes, codes, copies, counters, country, everyday, failures, given,
-    growing, integers, kept, known, later, lists, makers, moments, moves, order, packages,
+    addresses, before, callers, changes, codes, copies, counters, country, everyday, failures,
+    given, growing, integers, kept, known, later, lists, makers, moments, moves, order, packages,
     recursion, schemas, services, shared, stored, texts, values, waiting,
 };
 
@@ -10,6 +10,7 @@ pub fn collections() -> Vec<Collection> {
     vec![
         addresses_collection(),
         values_collection(),
+        before(),
         changes(),
         callers(),
         codes(),
@@ -117,6 +118,20 @@ fn values_collection() -> Collection {
         .before_change(values::values_before_change_57)
         .before_change(values::values_before_change_58)
         .before_change(values::values_before_change_59)
+}
+
+fn before() -> Collection {
+    Collection::new("before")
+        .before_change(before::before_before_change)
+        .before_change(before::before_before_change_2)
+        .before_change(before::before_before_change_3)
+        .before_change(before::before_before_change_4)
+        .before_change(before::before_before_change_5)
+        .before_change(before::before_before_change_6)
+        .before_change(before::before_before_change_7)
+        .before_change(before::before_before_change_8)
+        .before_change(before::before_before_change_9)
+        .before_change(before::before_before_change_10)
 }
 
 fn changes() -> Collection {
@@ -312,6 +327,10 @@ fn given() -> Collection {
         .before_change(given::given_before_change_10)
         .before_change(given::given_before_change_11)
         .before_change(given::given_before_change_12)
+        .before_change(given::given_before_change_13)
+        .before_change(given::given_before_change_14)
+        .before_change(given::given_before_change_15)
+        .before_change(given::given_before_change_16)
 }
 
 fn growing() -> Collection {

@@ -114,12 +114,13 @@ pub fn everyday_before_change_7(mut args: BeforeChangeArgs) -> Option<Document> 
 }
 
 pub fn everyday_before_change_8(mut args: BeforeChangeArgs) -> Option<Document> {
-    let source = args.data.prop("tags").defined_or(json!([]));
-    let others = source.slice(2, None::<Value>);
+    let tags = args.data.prop("tags").given_or(json!([]));
+    let second = tags.prop(1).given_or("none");
+    let others = tags.slice(2, None::<Value>);
     let value = Some(Value::from(
         Document::new()
-            .with("first", source.prop(0))
-            .with("second", source.prop(1).defined_or("none"))
+            .with("first", tags.prop(0))
+            .with("second", &second)
             .with("others", &others)
             .with("count", args.data.prop("items").length().defined_or(0)),
     ));
@@ -888,17 +889,15 @@ pub fn everyday_before_change_56(mut args: BeforeChangeArgs) -> Option<Document>
 }
 
 pub fn everyday_before_change_57(mut args: BeforeChangeArgs) -> Option<Document> {
-    let value = args.data.prop("items").prop(0).prop("id").cloned();
-    args.data.assign("firstId", value);
-    let value = args
+    let source = args
         .data
         .prop("items")
         .prop(0)
         .prop("names")
-        .defined_or(json!([]))
-        .prop(0)
-        .cloned();
-    args.data.assign("firstName", value);
+        .given_or(json!([]));
+    let value = args.data.prop("items").prop(0).prop("id").cloned();
+    args.data.assign("firstId", value);
+    args.data.assign("firstName", source.prop(0));
     Some(args.data)
 }
 

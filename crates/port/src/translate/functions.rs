@@ -68,6 +68,10 @@ pub struct Function {
 }
 
 impl Function {
+    pub fn body(&self) -> &str {
+        &self.body
+    }
+
     pub fn constant(name: &str, called: &str, body: &str, output: &str) -> Self {
         Self {
             name: name.into(),
@@ -538,7 +542,7 @@ impl<'a> Translator<'_, 'a> {
                 (Some(argument), None, _) => {
                     match self.given_function(argument, (file, &source), uses)? {
                         Some(function) => function,
-                        None => self.value(argument)?,
+                        None => self.value_for((file, slot.pattern), argument)?,
                     }
                 }
             });
@@ -583,11 +587,27 @@ impl<'a> Translator<'_, 'a> {
         let Some((file, source)) = self.function_called(callee) else {
             return stop(format!("calls {}", self.snippet(callee)));
         };
+        let views: Vec<_> = given.iter().map(|own| self.error_view(own)).collect();
+        let has_views = given
+            .iter()
+            .zip(&views)
+            .any(|(own, view)| own.code != view.code);
+        if has_views && self.calls_itself(file, &source) {
+            return self.call_filled(callee, (file, source), &views);
+        }
+        match self.call_filled(callee, (file, source), given) {
+            Err(_) if has_views => self.call_filled(callee, (file, source), &views),
+            result => result,
+        }
+    }
+
+    fn call_filled(
+        &mut self,
+        callee: &Expression<'a>,
+        (file, source): (FileId, Source<'a>),
+        given: &[Term],
+    ) -> Result<Term> {
         self.same_request(given)?;
-        let given = &match self.calls_itself(file, &source) {
-            true => given.iter().map(|own| self.error_view(own)).collect(),
-            false => given.to_vec(),
-        };
         let start = source.span.start;
         let mut versions = (start..start + VERSIONS).map(|at| (file, at));
         let key = versions.find(|key| match self.functions.get(key) {
@@ -902,6 +922,7 @@ impl<'a> Translator<'_, 'a> {
             self.functions.insert(key, function.clone().into());
             self.names = names.clone();
             let mode = Mode {
+                copied: self.mode.copied.clone(),
                 throws: function.throws,
                 inlined: self.mode.inlined.clone(),
                 is_inline: self.mode.is_inline,

@@ -1,8 +1,8 @@
 use cargohold::{
     BeforeChangeArgs, BoxFuture, Document, Error, Result, Value,
     js::{
-        Append, Assign, Js, Prop, Take, add, hmac_sha1, join_lists, keys, md5, random_hex, run,
-        run_async, sha1, text_of, time_of, to_fixed, utc_text, valid_iso_date,
+        Append, Assign, Js, Map, Prop, Take, add, hmac_sha1, iso_date, join_lists, keys, md5,
+        random_hex, run, run_async, sha1, text_of, time_of, to_fixed, utc_text, valid_iso_date,
     },
     json,
 };
@@ -22,7 +22,7 @@ async fn retry<'f>(
     work: impl Fn(Option<Value>) -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync,
     attempts: Option<&Value>,
 ) -> Result<Option<Value>> {
-    let attempts = attempts.defined_or(3);
+    let attempts = attempts.given_or(3);
     let mut last_error: Option<Error> = None;
     for attempt in 1..=attempts.to_number().floor() as i64 {
         match run_async(async { work(Some(Value::from(attempt))).await }).await {
@@ -307,16 +307,17 @@ pub fn given_before_change_12(mut args: BeforeChangeArgs) -> Option<Document> {
         args.data
             .assign("link", format!("https://example.com/{}", token));
     }
-    let value = args
-        .data
-        .prop("link")
-        .ends_with(args.data.prop("token"))
-        .truthy_and(run(|| {
+    let value = match Some(Value::from(
+        args.data.prop("link").ends_with(args.data.prop("token")),
+    )) {
+        value if value.is_truthy() => run(|| {
             let text = twice(Some(&Value::from(random_hex(8))));
             Some(Value::from(
                 text.split("-").prop(0).is(text.split("-").prop(1)),
             ))
-        }));
+        }),
+        value => value,
+    };
     args.data.assign("isSame", value);
     let value = size_of(Some(&Value::from(
         Document::new()
@@ -327,4 +328,157 @@ pub fn given_before_change_12(mut args: BeforeChangeArgs) -> Option<Document> {
     args.data.shift_remove("link");
     args.data.shift_remove("token");
     Some(args.data)
+}
+
+pub fn given_before_change_13(args: BeforeChangeArgs) -> Result<Option<Document>> {
+    let own = args
+        .data
+        .clone()
+        .with("vat", args.data.prop("vat").truthy_or(Value::Null));
+    let missing = own.prop("missing").given_or(2);
+    let password = own.prop("password").given_or(args.data.prop("name"));
+    let tags = own.prop("tags").given_or(json!([]));
+    let vat = own.prop("vat").given_or(5);
+    let zip = match own.prop("zip").cloned() {
+        None => check(Some(&json!(1)))?,
+        value => value,
+    };
+    Ok(Some(
+        Document::new()
+            .with(
+                "label",
+                format!(
+                    "{}:{}",
+                    own.prop("password").given_or("none").to_text(),
+                    own.prop("vat").given_or(2).to_text()
+                ),
+            )
+            .with("missing", &missing)
+            .with("password", &password)
+            .with("tags", tags.length())
+            .with("vat", &vat)
+            .with("zip", &zip),
+    ))
+}
+
+pub fn given_before_change_14(mut args: BeforeChangeArgs) -> Option<Document> {
+    let value = iso_date(
+        (if args.data.prop("vat").is_truthy() {
+            Some(time_of(args.data.prop("start")))
+        } else {
+            None
+        })
+        .unwrap_or_else(|| time_of(0)),
+    )
+    .slice(0, 10);
+    args.data.assign("day", value);
+    let value = args.data.prop("items").list().map(|items| {
+        items
+            .iter()
+            .map(|item| {
+                Some(Value::from(format!(
+                    "{}:{}",
+                    item.prop("isMain").given_or(false).to_text(),
+                    item.prop("quantity")
+                        .given_or(Value::Null)
+                        .given_or(2)
+                        .to_text()
+                )))
+            })
+            .collect::<Value>()
+    });
+    args.data.assign("labels", value);
+    Some(args.data)
+}
+
+pub fn given_before_change_15(mut args: BeforeChangeArgs) -> Result<Option<Document>> {
+    let count = args
+        .data
+        .prop("count")
+        .given_or(args.data.prop("items").length());
+    let half = args.data.prop("half").given_or(count.to_number() / 2.0);
+    let last = args
+        .data
+        .prop("last")
+        .given_or(args.data.prop("items").at(-1).prop("name"));
+    let left = match args.data.prop("left").cloned() {
+        None => check(
+            (if count.to_number() > 2.0 {
+                Some(json!(1))
+            } else {
+                count.clone()
+            })
+            .as_ref(),
+        )?,
+        value => value,
+    };
+    args.data.take_last_at(&["items"]);
+    args.data.assign("name", "new");
+    Ok(Some(
+        Document::new()
+            .with("count", &count)
+            .with("half", &half)
+            .with("last", &last)
+            .with("left", &left)
+            .with("now", args.data.prop("items").length())
+            .with("twice", json!([left.clone(), left.clone()])),
+    ))
+}
+
+pub fn given_before_change_16(mut args: BeforeChangeArgs) -> Option<Document> {
+    let mut seen = Map::default();
+    Some(
+        Document::new()
+            .with(
+                "grown",
+                run(|| {
+                    let count = args.data.prop("items").length();
+                    let names = args
+                        .data
+                        .prop("items")
+                        .list()
+                        .map(|items| {
+                            items
+                                .iter()
+                                .map(|item| item.prop("name").cloned())
+                                .collect::<Value>()
+                        })
+                        .join(",");
+                    args.data.append_at(&["items"], json!({ "name": "new" }));
+                    Some(Value::from(format!(
+                        "{}:{}",
+                        names.to_text(),
+                        count.to_text()
+                    )))
+                }),
+            )
+            .with(
+                "keys",
+                run(|| {
+                    let keys_2 = keys(args.data.prop("items").prop(0));
+                    args.data.assign_at(&["items", "0", "isNew"], true);
+                    Some(join_lists([
+                        keys_2.to_json(),
+                        Some(json!([keys(args.data.prop("items").prop(0))
+                            .length()
+                            .to_json()])),
+                    ]))
+                }),
+            )
+            .with(
+                "sizes",
+                args.data.prop("items").list().map(|items| {
+                    items
+                        .iter()
+                        .map(|item| {
+                            run(|| {
+                                let size = seen.len();
+                                seen.set(item.prop("name"), size);
+                                Some(Value::from(size))
+                            })
+                        })
+                        .collect::<Value>()
+                }),
+            ),
+    )
 }

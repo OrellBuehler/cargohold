@@ -16,7 +16,7 @@ pub fn calculate_totals(
     country: Option<&Value>,
     discount: Option<&Value>,
 ) -> Option<Value> {
-    let country = country.defined_or("CH");
+    let country = country.given_or("CH");
     let rate = tax_rates().prop(&country.to_text()).defined_or(8.1);
     let subtotal = run(|| {
         let mut sum: Option<Value> = Some(json!(0));
@@ -25,7 +25,7 @@ pub fn calculate_totals(
                 Some(add(
                     &sum,
                     item.prop("quantity").to_number()
-                        * item.prop("unitPrice").defined_or(0).to_number(),
+                        * item.prop("unitPrice").given_or(0).to_number(),
                 ))
             });
         }

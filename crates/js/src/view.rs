@@ -310,6 +310,13 @@ pub trait Js {
         }
     }
 
+    fn given_or(&self, other: impl Js) -> Option<Value> {
+        match self.is_undefined() {
+            true => other.to_json(),
+            false => self.to_json(),
+        }
+    }
+
     fn or_null(&self) -> Value {
         self.to_json().unwrap_or_default()
     }
