@@ -73,7 +73,7 @@
     "answer": "1b5b6717",
     "check_key": "11fce5b6",
     "check_origin": "7efb9e10",
-    "check_rooms": "ed33db3a",
+    "check_rooms": "47997ce5",
     "chosen": "417f91e8",
     "first_name": "3659dcdc",
     "no_store": "6be65275",
@@ -99,7 +99,7 @@
   },
   "lib/time.rs": {
     "parse_time": "4d325617",
-    "slots_of": "e85fcb6a",
+    "slots_of": "d68a0e68",
     "start_of_day": "b5bee014",
     "weekday_names": "2b7db09d"
   },

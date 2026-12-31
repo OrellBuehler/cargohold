@@ -48,9 +48,9 @@
   },
   "hooks/mod.rs": {},
   "hooks/order.rs": {
-    "assign_number": "b3163e7f",
+    "assign_number": "50f54a9b",
     "check_dates": "72f38aa0",
-    "price_order": "2e5d5f8b",
+    "price_order": "396f356f",
     "reduce_stock": "af3d6df2"
   },
   "jobs.rs": {
@@ -70,7 +70,7 @@
   },
   "utilities/mod.rs": {},
   "utilities/price.rs": {
-    "calculate_totals": "59912f23",
+    "calculate_totals": "790a9ff1",
     "tax_rates": "a185ebd7"
   },
   "utilities/roles.rs": {

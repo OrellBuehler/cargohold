@@ -76,6 +76,21 @@ pub trait Js {
         matches!(self.view(), View::Number(number) if number.is_nan())
     }
 
+    fn kept_number(&self) -> Option<f64> {
+        match self.view() {
+            View::Undefined => None,
+            View::Null => Some(f64::NAN),
+            _ => Some(self.to_number()),
+        }
+    }
+
+    fn missing_as(&self, number: f64) -> View<'_> {
+        match self.view() {
+            View::Undefined => View::Number(number),
+            own => own,
+        }
+    }
+
     fn is_safe_integer(&self) -> bool {
         const LARGEST: f64 = 9_007_199_254_740_991.0;
         self.is_whole() && self.to_number().abs() <= LARGEST

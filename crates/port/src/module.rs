@@ -173,6 +173,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "join_paths",
     "joins_of",
     "jwt_sign",
+    "kept_numbers",
     "keys",
     "kill_transaction",
     "largest",

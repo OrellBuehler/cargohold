@@ -993,7 +993,7 @@ impl<'a> Translator<'_, 'a> {
         {
             return self.reduced_text(list, (result, items), start, text);
         }
-        let start = self.json_option(&start, false)?;
+        let start = self.variable_code(&start, false)?;
         let name = self.name(result.name.as_str());
         self.variables.insert(name.clone());
         self.changed.insert(name.clone());
@@ -1021,19 +1021,17 @@ impl<'a> Translator<'_, 'a> {
         });
         self.mode.throws = throws;
         let code = code?;
-        if source.is_async || can_fail && !waits(&code) {
-            return Ok(Term::new(
-                format!("{{\nlet {name}: Option<Value> = {start};\n{code}\n{name}\n}}"),
-                Kind::Owned,
-            ));
+        let body = format!("{{\nlet {name}: Option<Value> = {start};\n{code}\n{name}\n}}");
+        let code = match source.is_async || can_fail && !waits(&code) {
+            true => body,
+            false if waits(&code) => return stop("waits inside of `reduce`"),
+            false => format!("run(|| {body})"),
+        };
+        let term = self.with_endless(Term::new(code, Kind::Owned), result.symbol_id())?;
+        match term.kind {
+            Kind::Scalar => stop("uses `Infinity` as a value"),
+            _ => Ok(term),
         }
-        if waits(&code) {
-            return stop("waits inside of `reduce`");
-        }
-        Ok(Term::new(
-            format!("run(|| {{\nlet {name}: Option<Value> = {start};\n{code}\n{name}\n}})"),
-            Kind::Owned,
-        ))
     }
 
     fn reduced_text(

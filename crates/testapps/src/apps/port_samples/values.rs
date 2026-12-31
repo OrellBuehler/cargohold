@@ -40,7 +40,7 @@ pub fn values_before_change_2(mut args: BeforeChangeArgs) -> Option<Document> {
             for item in args.data.prop("items").list().into_iter().flatten() {
                 sum = run(|| {
                     Some(add(
-                        &sum,
+                        sum.kept_number(),
                         item.prop("price").to_number()
                             * item.prop("quantity").defined_or(1).to_number(),
                     ))
@@ -48,6 +48,7 @@ pub fn values_before_change_2(mut args: BeforeChangeArgs) -> Option<Document> {
             }
             sum
         })
+        .kept_number()
         .to_number(),
         2,
     );
@@ -587,10 +588,13 @@ pub fn values_before_change_30(mut args: BeforeChangeArgs) -> Option<Document> {
 
 pub fn values_before_change_31(mut args: BeforeChangeArgs) -> Option<Document> {
     fn depth(n: Option<&Value>) -> Option<Value> {
-        if n.to_number() <= 0.0 {
+        if n.kept_number().to_number() <= 0.0 {
             Some(json!(0))
         } else {
-            Some(add(1, depth((n.to_number() - 1.0).to_json().as_ref())))
+            Some(add(
+                1,
+                depth((n.kept_number().to_number() - 1.0).to_json().as_ref()),
+            ))
         }
     }
     args.data.assign("depth", depth(Some(&json!(3))));
@@ -775,7 +779,7 @@ pub fn values_before_change_45(mut args: BeforeChangeArgs) -> Option<Document> {
             continue;
         }
         let value = add(
-            args.data.prop("total"),
+            args.data.prop("total").kept_number(),
             item.prop("price").to_number() * item.prop("quantity").to_number(),
         );
         args.data.assign("total", value);

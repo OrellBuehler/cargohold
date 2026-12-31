@@ -356,6 +356,7 @@ impl<'a> Translator<'_, 'a> {
             return self.call(&chosen);
         }
         self.check_given(call)?;
+        self.check_returned(call)?;
         self.check_search(call)?;
         let term = self.poured(None, |own| {
             own.while_called(call, |own| own.call_result(call))

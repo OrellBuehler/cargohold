@@ -5036,8 +5036,9 @@ fn a_function_calls_itself_only_when_needed() {
          }).truthy_or(place)\n\
          }\n\
          fn is_right(place: Option<&Value>) -> Option<Value> {\n\
-         (match Some(Value::from(place.to_number() > 1.0)) {\n\
-         value if value.is_truthy() => is_left((place.to_number() - 1.0).to_json().as_ref()),\n\
+         (match Some(Value::from(place.kept_number().to_number() > 1.0)) {\n\
+         value if value.is_truthy() => is_left(\
+         (place.kept_number().to_number() - 1.0).to_json().as_ref()),\n\
          value => value,\n\
          }).truthy_or(Value::Null)\n\
          }\n\
@@ -5643,4 +5644,117 @@ fn a_map_or_set_only_changes_its_own_entry_in_a_loop() {
             "changes a list while it loops over it"
         );
     }
+}
+
+#[test]
+fn a_number_that_is_kept_can_be_nan() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const minutesOf = (time) => {
+                const [hour, minute = 0] = time.split(':').map(Number)
+                return isNaN(hour) ? null : hour * 60 + minute
+            }
+            const rule = ({ data }) => {
+                data.minutes = minutesOf(data.time)
+                data.sizes = data.sizes.map((size) => parseInt(size)).filter(Number.isFinite)
+                data.size = data.sizes[0] + data.other
+                return data
+            }"
+        ),
+        "fn minutes_of(time: Option<&Value>) -> Option<Value> {\n\
+         let source = time.split(\":\").list().map(|items| items.iter().map(|item| \
+         item.to_number().to_json()).collect::<Value>());\n\
+         let minute = source.prop(1).given_or(0);\n\
+         if source.prop(0).kept_number().to_number().is_nan() { Some(Value::Null) } else { \
+         Some(add(source.prop(0).kept_number().to_number() * 60.0, minute.kept_number())) }\n\
+         }\n\
+         let value = minutes_of(args.data.prop(\"time\"));\n\
+         args.data.assign(\"minutes\", value);\n\
+         let value = args.data.prop(\"sizes\").list().map(|items| items.iter().map(|size| \
+         parse_int(size, 0).to_json()).collect::<Value>()).list().map(|items| \
+         items.iter().filter(|item| \
+         item.kept_number().is_number()).cloned().collect::<Value>());\n\
+         args.data.assign(\"sizes\", value);\n\
+         let value = add(args.data.prop(\"sizes\").prop(0).kept_number(), \
+         args.data.prop(\"other\"));\n\
+         args.data.assign(\"size\", value);\n\
+         Some(args.data)"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                let lowest = Infinity
+                let total = 0
+                for (const { price } of data.items) {
+                    if (price < lowest) lowest = price
+                    total += Number(price)
+                }
+                return { lowest: lowest === Infinity ? null : lowest, isBad: isNaN(total) }
+            }"
+        ),
+        "let mut lowest: Option<Value> = None;\n\
+         let mut total: Option<Value> = Some(json!(0));\n\
+         for item in args.data.prop(\"items\").each().iter() {\n\
+         if item.prop(\"price\").is_below(lowest.missing_as(f64::INFINITY)) {\n\
+         lowest = item.prop(\"price\").cloned();\n\
+         }\n\
+         total = Some(add(total.kept_number(), item.prop(\"price\").to_number()));\n\
+         }\n\
+         Some(Document::new().with(\"lowest\", if \
+         lowest.missing_as(f64::INFINITY).is(f64::INFINITY) { Some(Value::Null) } else { \
+         lowest.missing_as(f64::INFINITY).to_json() }).with(\"isBad\", \
+         total.kept_number().to_number().is_nan()))"
+    );
+    for (lines, expected) in [
+        (
+            "const size = data.name ? Number(data.name) : null; data.isBad = isNaN(size)",
+            "tests a value that can be `NaN` or `null`",
+        ),
+        (
+            "data.isBad = data.names.map(Number).includes(NaN)",
+            "looks for `NaN`",
+        ),
+        (
+            "const range = { low: Infinity }; data.isLow = data.size < range.low",
+            "uses `Infinity` as a value",
+        ),
+    ] {
+        let code = format!("const rule = ({{ data }}) => {{ {lines}; return data }}");
+        assert_eq!(reason(&BEFORE_CHANGE, &code), expected);
+    }
+}
+
+#[test]
+fn an_object_is_not_shared_with_a_later_change() {
+    for lines in [
+        "const drop = (list) => list.pop(); return { items: data.items, last: drop(data.items) }",
+        "const state = { step: 0 }; const next = () => { state.step += 1; return state }
+         const first = next(); next(); return { first, state }",
+    ] {
+        let code = format!("const rule = ({{ data }}) => {{ {lines} }}");
+        assert_eq!(
+            reason(&BEFORE_CHANGE, &code),
+            "changes a value that is also kept elsewhere"
+        );
+    }
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const state = { step: 0 }
+                const next = () => { state.step += 1; return state }
+                return { items: data.items.length, last: data.items.pop(), step: next().step }
+            }"
+        ),
+        "let mut state = document! { \"step\": 0 };\n\
+         Some(Document::new().with(\"items\", \
+         args.data.prop(\"items\").length()).with(\"last\", \
+         args.data.take_last_at(&[\"items\"])).with(\"step\", run(|| {\n\
+         let value = add(state.prop(\"step\"), 1);\n\
+         state.assign(\"step\", value);\n\
+         state.to_json()\n\
+         }).prop(\"step\")))"
+    );
 }

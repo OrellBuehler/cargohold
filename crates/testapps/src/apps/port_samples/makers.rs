@@ -86,10 +86,10 @@ fn sorted_keys(names: Option<&Value>) -> Result<Option<Value>> {
 fn mix(text: Option<&Value>) -> Option<Value> {
     let mut hash: Option<Value> = Some(json!(2166136261_i64));
     for i in 0..text.length().to_number().ceil() as i64 {
-        hash = f64::from(to_int32(&hash) ^ to_int32(text.char_code_at(i))).to_json();
-        hash = imul(hash.to_number(), 16777619.0).to_json();
+        hash = f64::from(to_int32(hash.kept_number()) ^ to_int32(text.char_code_at(i))).to_json();
+        hash = imul(hash.kept_number().to_number(), 16777619.0).to_json();
     }
-    f64::from(to_int32(&hash) as u32).to_json()
+    f64::from(to_int32(hash.kept_number()) as u32).to_json()
 }
 
 pub fn makers_before_change(args: BeforeChangeArgs) -> Option<Document> {

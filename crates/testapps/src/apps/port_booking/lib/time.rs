@@ -50,12 +50,18 @@ pub fn slots_of(
     let mut current = start_of_day(date);
     current = set_hours(
         current,
-        [source.prop(0).to_number(), source.prop(1).to_number()],
+        [
+            source.prop(0).kept_number().to_number(),
+            source.prop(1).kept_number().to_number(),
+        ],
     );
     let mut end = start_of_day(date);
     end = set_hours(
         end,
-        [source_2.prop(0).to_number(), source_2.prop(1).to_number()],
+        [
+            source_2.prop(0).kept_number().to_number(),
+            source_2.prop(1).kept_number().to_number(),
+        ],
     );
     while current < end {
         slots.append(iso_date(current));

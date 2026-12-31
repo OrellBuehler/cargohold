@@ -28,6 +28,7 @@ pub mod makers;
 pub mod memory;
 pub mod moments;
 pub mod moves;
+pub mod numbers;
 pub mod order;
 pub mod packages;
 pub mod payload_config;

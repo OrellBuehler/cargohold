@@ -58,7 +58,11 @@ fn factorial(n: Option<&Value>) -> Option<Value> {
     if n.to_number() <= 1.0 {
         return Some(json!(1));
     }
-    (n.to_number() * factorial((n.to_number() - 1.0).to_json().as_ref()).to_number()).to_json()
+    (n.to_number()
+        * factorial((n.to_number() - 1.0).to_json().as_ref())
+            .kept_number()
+            .to_number())
+    .to_json()
 }
 
 fn find_block(nodes: Option<&Value>, type_: Option<&Value>) -> Option<Value> {
@@ -106,17 +110,17 @@ fn outline_all(nodes: Option<&Value>, level: Option<&Value>) -> Option<Value> {
 }
 
 fn is_even(n: Option<&Value>) -> Option<Value> {
-    if n.is(0) {
+    if n.kept_number().is(0) {
         return Some(Value::from(true));
     }
-    is_odd((n.to_number() - 1.0).to_json().as_ref())
+    is_odd((n.kept_number().to_number() - 1.0).to_json().as_ref())
 }
 
 fn is_odd(n: Option<&Value>) -> Option<Value> {
-    if n.is(0) {
+    if n.kept_number().is(0) {
         return Some(Value::from(false));
     }
-    is_even((n.to_number() - 1.0).to_json().as_ref())
+    is_even((n.kept_number().to_number() - 1.0).to_json().as_ref())
 }
 
 fn check_node(node: Option<&Value>, depth: Option<&Value>) -> Result<Option<Value>> {
@@ -285,10 +289,13 @@ fn change_all(
 
 pub fn recursion_before_change(mut args: BeforeChangeArgs) -> Option<Document> {
     fn depth(n: Option<&Value>) -> Option<Value> {
-        if n.to_number() <= 0.0 {
+        if n.kept_number().to_number() <= 0.0 {
             Some(json!(0))
         } else {
-            Some(add(1, depth((n.to_number() - 1.0).to_json().as_ref())))
+            Some(add(
+                1,
+                depth((n.kept_number().to_number() - 1.0).to_json().as_ref()),
+            ))
         }
     }
     args.data.assign("depth", depth(Some(&json!(3))));

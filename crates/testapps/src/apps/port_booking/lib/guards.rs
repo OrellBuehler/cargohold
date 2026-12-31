@@ -46,15 +46,15 @@ pub async fn check_rooms(req: &Req, max: Option<&Value>) -> Result<Option<Respon
         .cms
         .count(Count::new("rooms").override_access(true).req(req))
         .await?;
-    if (source.total_docs as f64) <= max.to_number() {
+    if (source.total_docs as f64) <= max.kept_number().to_number() {
         return Ok(None);
     }
     Ok(Some(
         text_response(
             StatusCode::TOO_MANY_REQUESTS,
-            format!("More than {}", max.to_text()),
+            format!("More than {}", max.kept_number().to_text()),
         )
-        .with_header("X-Checked", max.to_text())?,
+        .with_header("X-Checked", max.kept_number().to_text())?,
     ))
 }
 

@@ -197,15 +197,17 @@ pub fn everyday_before_change_14(mut args: BeforeChangeArgs) -> Option<Document>
                     return sum;
                 }
                 Some(add(
-                    &sum,
+                    sum.kept_number(),
                     item.prop("price").to_number() * quantity.to_number(),
                 ))
             });
         }
         sum
     });
-    args.data
-        .assign("total", ((total.to_number() * 100.0) + 0.5).floor() / 100.0);
+    args.data.assign(
+        "total",
+        ((total.kept_number().to_number() * 100.0) + 0.5).floor() / 100.0,
+    );
     Some(args.data)
 }
 

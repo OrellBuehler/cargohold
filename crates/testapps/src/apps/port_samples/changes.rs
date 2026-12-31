@@ -71,7 +71,7 @@ pub fn changes_before_change_3(mut args: BeforeChangeArgs) -> Option<Document> {
         .zip(0i64..)
     {
         price = Some(add(
-            &price,
+            price.kept_number(),
             item.prop("price").to_number() * ((index as f64) + 1.0),
         ));
     }

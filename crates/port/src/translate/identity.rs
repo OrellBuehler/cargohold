@@ -182,6 +182,9 @@ impl<'a> Translator<'_, 'a> {
         if !SEARCHING.contains(&callee.property.name.as_str()) {
             return Ok(());
         }
+        if self.is_global(item) && self.snippet(item) == "`NaN`" {
+            return stop("looks for `NaN`");
+        }
         let list = &callee.object;
         self.check_same((list, item), |copies, own| {
             let (root, path) = copies.origin(own, 0)?;

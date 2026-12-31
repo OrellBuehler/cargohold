@@ -41,7 +41,7 @@ pub async fn assign_number(args: BeforeValidateArgs) -> Result<Option<Document>>
         format!(
             "{}-{}",
             year.to_text(),
-            next.to_text().pad_start(5, "0").to_text()
+            next.kept_number().to_text().pad_start(5, "0").to_text()
         ),
     )))
 }
@@ -92,7 +92,7 @@ pub async fn price_order(args: BeforeChangeArgs) -> Result<Option<Document>> {
         args.data.prop("country"),
         args.data.prop("discount"),
     );
-    if totals.prop("total").to_number() < 0.0 {
+    if totals.prop("total").kept_number().to_number() < 0.0 {
         return Err(
             Error::api("A total cannot be negative", StatusCode::BAD_REQUEST)
                 .with_name("PriceError"),

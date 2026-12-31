@@ -1,9 +1,13 @@
-use cargohold::Collection;
+use cargohold::{
+    Collection, Document, Value,
+    js::{Assign, Js},
+    json,
+};
 
 use crate::apps::port_samples::{
     addresses, before, callers, changes, codes, copies, counters, country, everyday, failures,
-    given, growing, integers, kept, known, later, lists, makers, moments, moves, order, packages,
-    recursion, schemas, services, shared, stored, texts, values, waiting,
+    given, growing, integers, kept, known, later, lists, makers, moments, moves, numbers, order,
+    packages, recursion, schemas, services, shared, stored, texts, values, waiting,
 };
 
 pub fn collections() -> Vec<Collection> {
@@ -30,6 +34,7 @@ pub fn collections() -> Vec<Collection> {
         later(),
         lists(),
         order(),
+        numbers_collection(),
         packages(),
         recursion(),
         schemas(),
@@ -452,6 +457,34 @@ fn order() -> Collection {
         .before_change(order::order_before_change_2)
         .before_change(order::order_before_change_3)
         .before_change(order::order_before_change_4)
+}
+
+fn numbers_collection() -> Collection {
+    Collection::new("numbers")
+        .before_change(|_| {
+            Some(
+                Document::new().with(
+                    "minutes",
+                    json!(["12:30", "ab:cd", "7", "7:", "25:10"])
+                        .list()
+                        .map(|items| {
+                            items
+                                .iter()
+                                .map(|item| numbers::minutes_of(Some(item)))
+                                .collect::<Value>()
+                        }),
+                ),
+            )
+        })
+        .before_change(numbers::numbers_before_change_2)
+        .before_change(numbers::numbers_before_change_3)
+        .before_change(numbers::numbers_before_change_4)
+        .before_change(numbers::numbers_before_change_5)
+        .before_change(numbers::numbers_before_change_6)
+        .before_change(numbers::numbers_before_change_7)
+        .before_change(numbers::numbers_before_change_8)
+        .before_change(numbers::numbers_before_change_9)
+        .before_change(numbers::numbers_before_change_10)
 }
 
 fn packages() -> Collection {

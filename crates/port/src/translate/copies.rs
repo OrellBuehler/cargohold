@@ -1,5 +1,5 @@
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::{HashMap, HashSet},
     rc::Rc,
 };
@@ -9,8 +9,8 @@ use oxc::{
         AstKind,
         ast::{
             Argument, ArrayExpressionElement, AssignmentOperator, AssignmentTarget, BindingPattern,
-            CallExpression, Expression, ForStatementLeft, LogicalOperator, ObjectPropertyKind,
-            UnaryOperator,
+            CallExpression, Expression, ForStatementLeft, IdentifierReference, LogicalOperator,
+            ObjectPropertyKind, UnaryOperator,
         },
     },
     semantic::{NodeId, Semantic, SymbolId},
@@ -53,12 +53,13 @@ pub const VISITING: &[&str] = &[
     "map",
     "some",
 ];
+const MAX_COUNT_STEPS: usize = 500;
 const MAX_STEPS: usize = 12;
 const PAIRS: &str = "[pairs]";
 
 pub type Given = (usize, Vec<Step>);
 pub type Losses = HashMap<(FileId, u32), Rc<Vec<Given>>>;
-type Name = (FileId, SymbolId);
+pub type Name = (FileId, SymbolId);
 
 #[derive(Clone, Debug)]
 enum Missed {
@@ -93,30 +94,30 @@ impl Missed {
 }
 
 #[derive(Clone, Copy)]
-struct At {
-    node: NodeId,
-    start: u32,
-    end: u32,
+pub struct At {
+    pub node: NodeId,
+    pub start: u32,
+    pub end: u32,
 }
 
 pub struct Change {
     pub path: Vec<Step>,
-    at: At,
+    pub at: At,
     through: Vec<Name>,
 }
 
-struct Store<'t, 'a> {
-    path: Vec<Step>,
-    value: &'t Expression<'a>,
-    is_all: bool,
-    node: NodeId,
+pub struct Store<'t, 'a> {
+    pub path: Vec<Step>,
+    pub value: &'t Expression<'a>,
+    pub is_all: bool,
+    pub node: NodeId,
 }
 
 #[derive(Default)]
 pub struct Uses<'t, 'a> {
     pub changes: Vec<Change>,
     pub reads: Vec<Vec<Step>>,
-    stores: Vec<Store<'t, 'a>>,
+    pub stores: Vec<Store<'t, 'a>>,
     through: Vec<Name>,
     steps: usize,
 }
@@ -130,16 +131,25 @@ enum Reading {
 
 #[derive(Default)]
 pub struct Search {
+    pub open: RefCell<HashSet<(Name, Vec<Step>)>>,
+    steps: Cell<usize>,
     target: Option<(Name, Vec<Step>)>,
     through: Vec<Name>,
     seen: RefCell<HashSet<(Name, Vec<Step>)>>,
 }
 
+impl Search {
+    pub fn can_go_on(&self) -> bool {
+        self.steps.set(self.steps.get() + 1);
+        self.steps.get() < MAX_COUNT_STEPS
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct Copies<'s, 't, 'a> {
-    project: &'t Project<'a>,
-    file: FileId,
-    search: &'s Search,
+    pub project: &'t Project<'a>,
+    pub file: FileId,
+    pub search: &'s Search,
 }
 
 fn is_like(one: &Step, two: &Step) -> bool {
@@ -150,7 +160,7 @@ pub fn starts_like(path: &[Step], start: &[Step]) -> bool {
     start.len() <= path.len() && start.iter().zip(path).all(|(one, two)| is_like(one, two))
 }
 
-fn after(first: Step, path: &[Step]) -> Vec<Step> {
+pub fn after(first: Step, path: &[Step]) -> Vec<Step> {
     [&[first], path].concat()
 }
 
@@ -240,12 +250,20 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
         scoping.get_reference(name.reference_id()).symbol_id()
     }
 
+    pub fn is_unknown(&self, name: &IdentifierReference<'_>) -> bool {
+        let scoping = self.semantic().scoping();
+        scoping
+            .get_reference(name.reference_id())
+            .symbol_id()
+            .is_none()
+    }
+
     fn text(&self, span: Span) -> String {
         let text = span.source_text(self.project.files[self.file].source);
         text.replace("?.", ".").replace('!', "")
     }
 
-    fn at(&self, node: NodeId) -> At {
+    pub fn at(&self, node: NodeId) -> At {
         let span = self.semantic().nodes().kind(node).span();
         At {
             node,
@@ -254,7 +272,7 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
         }
     }
 
-    fn at_end(&self, node: NodeId) -> At {
+    pub fn at_end(&self, node: NodeId) -> At {
         let own = self.at(node);
         At {
             start: own.end,
@@ -262,7 +280,7 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
         }
     }
 
-    fn called(&self, callee: &Expression<'a>) -> Option<(Self, Source<'a>)> {
+    pub fn called(&self, callee: &Expression<'a>) -> Option<(Self, Source<'a>)> {
         let symbol = self.symbol(callee)?;
         let Resolved::Local(file, symbol) = self.project.resolve(self.file, symbol) else {
             return None;
@@ -271,7 +289,7 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
         Some((Self { file, ..*self }, source))
     }
 
-    fn function_in(&self, argument: &Expression<'a>) -> Option<(Self, Source<'a>)> {
+    pub fn function_in(&self, argument: &Expression<'a>) -> Option<(Self, Source<'a>)> {
         let node = match argument.get_inner_expression() {
             Expression::ArrowFunctionExpression(arrow) => arrow.node_id(),
             Expression::FunctionExpression(function) => function.node_id(),
@@ -844,7 +862,7 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
         })
     }
 
-    fn node_of(&self, source: &Source<'a>) -> NodeId {
+    pub fn node_of(&self, source: &Source<'a>) -> NodeId {
         let parameters = source.parameters.node_id();
         self.semantic().nodes().parent_id(parameters)
     }
@@ -877,17 +895,27 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
         }
     }
 
-    fn parameter_of(&self, source: &Source<'a>, symbol: SymbolId) -> Option<(usize, Vec<Step>)> {
+    pub fn parameter_of(
+        &self,
+        source: &Source<'a>,
+        symbol: SymbolId,
+    ) -> Option<(usize, Vec<Step>)> {
         let mut patterns = source.patterns().into_iter().enumerate();
         patterns.find_map(|(at, pattern)| Some((at, path_in(pattern, symbol)?.0)))
     }
 
     fn missed_in_returns(&self, source: &Source<'a>, path: &[Step], steps: usize) -> Missed {
-        let function = self.node_of(source);
-        let end = self.at_end(function);
+        let end = self.at_end(self.node_of(source));
+        Missed::any(self.returned(source), |value| {
+            self.missed(value, path, end, steps)
+        })
+    }
+
+    pub fn returned(&self, source: &Source<'a>) -> Vec<&'t Expression<'a>> {
         if let Body::Value(value) = source.body {
-            return self.missed(value, path, end, steps);
+            return vec![value];
         }
+        let function = self.node_of(source);
         let nodes = self.semantic().nodes();
         let values = nodes.iter().filter_map(|node| match node.kind() {
             AstKind::ReturnStatement(last)
@@ -898,7 +926,7 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
             }
             _ => None,
         });
-        Missed::any(values, |value| self.missed(value, path, end, steps))
+        values.collect()
     }
 
     fn missed_store(&self, store: &Store<'t, 'a>, path: &[Step], at: At, steps: usize) -> Missed {
@@ -1239,7 +1267,7 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
         }
     }
 
-    fn repeats(&self, node: NodeId, at: At) -> bool {
+    pub fn repeats(&self, node: NodeId, at: At) -> bool {
         let nodes = self.semantic().nodes();
         nodes.ancestor_ids(node).any(|id| {
             let span = nodes.kind(id).span();
@@ -1681,6 +1709,70 @@ impl<'a> Translator<'_, 'a> {
         let node = call.node_id();
         let missed = copies.lost_by_call(node, call);
         self.stop_if(&copies, missed, || copies.is_handed_back(node, 0))
+    }
+
+    pub fn check_parts(&self, parts: &[&Expression<'a>]) -> Result<()> {
+        let search = Search::default();
+        let copies = Copies::new(self.project, self.file, &search);
+        let end = parts.last().map_or(0, |own| own.span().end);
+        for (at, value) in parts.iter().enumerate() {
+            let is_plain = |own: &&Expression<'a>| {
+                matches!(own.get_inner_expression(), Expression::Identifier(_))
+                    || json::literal(own).is_some()
+            };
+            if parts[at + 1..].iter().all(is_plain) {
+                break;
+            }
+            let start = value.span().end;
+            if let Some((symbol, path)) = copies.place(value)
+                && copies.uses(symbol).changes.iter().any(|own| {
+                    let is_later = start <= own.at.start && own.at.end <= end;
+                    is_later && path.len() < own.path.len() && starts_like(&own.path, &path)
+                })
+            {
+                return stop(KEPT);
+            }
+        }
+        Ok(())
+    }
+
+    pub fn check_returned(&self, call: &CallExpression<'a>) -> Result<()> {
+        let search = Search::default();
+        let copies = Copies::new(self.project, self.file, &search);
+        let semantic = copies.semantic();
+        let nodes = semantic.nodes();
+        let node = copies.unwrapped(call.node_id());
+        let is_read_at_once = matches!(
+            nodes.parent_kind(node),
+            AstKind::ComputedMemberExpression(_)
+                | AstKind::ExpressionStatement(_)
+                | AstKind::StaticMemberExpression(_)
+        );
+        let Some(symbol) = copies.symbol(&call.callee).filter(|_| !is_read_at_once) else {
+            return Ok(());
+        };
+        let Some(source) = function_of(self.project, self.file, symbol) else {
+            return Ok(());
+        };
+        let is_repeated = semantic.symbol_references(symbol).count() > 1
+            || nodes.ancestor_ids(node).any(|own| copies.is_repeated(own));
+        let is_inside = |span: Span| source.span.contains_inclusive(span);
+        let is_shared = |value: &&Expression<'a>| {
+            copies.place(value).is_some_and(|(own, path)| {
+                let declared = semantic.scoping().symbol_declaration(own);
+                !is_inside(nodes.kind(declared).span())
+                    && copies.function_around(declared).is_some()
+                    && copies.uses(own).changes.iter().any(|change| {
+                        is_inside(nodes.kind(change.at.node).span())
+                            && path.len() < change.path.len()
+                            && starts_like(&change.path, &path)
+                    })
+            })
+        };
+        match is_repeated && copies.returned(&source).iter().any(is_shared) {
+            true => stop(KEPT),
+            false => Ok(()),
+        }
     }
 
     fn stop_if(
