@@ -1,6 +1,7 @@
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { postgresAdapter } from '@payloadcms/db-postgres'
+import { redirectsPlugin } from '@payloadcms/plugin-redirects'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { buildConfig } from 'payload'
 import { AuditLog, Events, News, Teams, Users } from './collections'
@@ -11,6 +12,7 @@ import { search } from './endpoints/members'
 import { Notice } from './globals/notice'
 import { cleanUp, noteGood, remindMembers, report } from './jobs'
 import { rememberError } from './lib/faults'
+import { namesIn } from './plugins'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -34,6 +36,7 @@ export default buildConfig({
     workflows: [report],
   },
   localization: { defaultLocale: 'de', fallback: true, locales: ['de', 'en'] },
+  plugins: [redirectsPlugin({ collections: ['news'] }), namesIn('goods', 'redirects')],
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
 })

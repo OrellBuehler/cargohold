@@ -1,10 +1,12 @@
 use std::env;
 
 use cargohold::{
-    AdminConfig, AutoRun, AutoRunCron, Config, Endpoint, JobAccess, Jobs, Localization, Req,
-    Schedule, Task, TypescriptConfig, Workflow, email,
+    AdminConfig, AutoRun, AutoRunCron, Config, Endpoint, JobAccess, Jobs, Localization, Plugin,
+    Req, Schedule, Task, TypescriptConfig, Workflow, email,
     js::{Header, Js},
-    number, postgres,
+    number,
+    plugins::redirects::{RedirectsOptions, redirects_plugin},
+    postgres,
     richtext::lexical,
     text,
 };
@@ -16,6 +18,7 @@ use crate::apps::port_club::{
     globals::notice,
     jobs,
     lib::faults,
+    plugins,
 };
 
 pub fn config(config: Config) -> Config {
@@ -71,6 +74,10 @@ pub fn config(config: Config) -> Config {
                     .input_schema([email("to").required()])]),
         )
         .localization(Localization::new(vec!["de".into(), "en".into()], "de").fallback(true))
+        .plugin(redirects_plugin(
+            RedirectsOptions::new().collections(["news"]),
+        ))
+        .plugin(Plugin::new(plugins::plugin))
         .secret(env::var("PAYLOAD_SECRET").unwrap_or_default())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
 }

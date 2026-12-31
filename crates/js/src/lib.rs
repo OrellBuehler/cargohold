@@ -68,7 +68,7 @@ pub use error::{
     Class, ErrorPart, WithParts, error_from, field_error, field_errors, status_code, validity,
 };
 pub use fetch::{Fetch, Fetched, fetch};
-pub use fields::{OfKind, change_field};
+pub use fields::{OfKind, change_collection, change_field};
 pub use form::{FormData, FormEntry, read_form};
 pub use header::{
     Header, add_response_header, add_response_headers, generate_cookie, headers,
