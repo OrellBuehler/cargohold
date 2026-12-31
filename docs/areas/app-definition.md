@@ -29,7 +29,7 @@ Choices:
 - `payload-types.ts` ignores what no config of Payload's tests uses: `extends`, `tsEnumNames` and references to web addresses in an app's own schemas.
 - Generated Rust types leave out what the config does not describe, so a document with more fields loses them on the way through a struct. `None` means "not there", and `to_document` leaves it out. To set a field to null, use a `Document`.
 - `generate:importmap`, `generate:db-schema`, `run` and `build` of Payload's CLI have no counterpart in an app: there is no import map and no Drizzle schema, scripts are commands of the app, and the panel comes with Cargohold.
-- `cargohold new` takes files from this repository into the program (`Cargo.lock`, the toolchain and the dependency rules), so apps start with the versions tested here.
+- `cargohold new` takes files from this repository into the program (`Cargo.lock`, the toolchain and the dependency rules), so apps start with the versions tested here. `cargo update --workspace` adds the Cargohold crates to `Cargo.lock`. Without a network that fails, and the command says so.
 - `created_by()` and `updated_by()` replace `getAuthorshipFields`. `folder_field` and `tag_field` replace `createFolderField` and `createTagField`.
 
 ## Work, in this order
