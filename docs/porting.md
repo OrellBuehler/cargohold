@@ -19,7 +19,7 @@ What does not carry over: community plugins, own database adapters, imports from
 
 `npx @payloadcms/codemod upgrade` installs version 4 and changes most of the code. Payload's [guide](https://github.com/payloadcms/payload/blob/main/docs/migration-guide/v4.mdx) has the rest, also in which order the database has to be migrated. Start the upgraded app on a copy of the database before you port it.
 
-The guide leaves out three things: the publish status, locks and folders.
+The guide leaves out four things: the publish status, locks, folders and the depth of the user.
 
 **Publish status.** In version 4 a document has a status for each language when its collection or global has translated fields. The migrations of the guide make all these documents drafts, so they go offline. The predefined migration `localize-status`, created after `row-ids` and before the ordinary migration, keeps the status of each version. But it still makes a published document a draft when there is a newer draft of it, or in languages without a translation, and it fails when a global has drafts and translated fields.
 
@@ -89,6 +89,14 @@ export const Media: CollectionConfig = {
 ```
 
 If the old config had its own `slug` or `fieldName` for folders, use those, and without `collectionSpecific` there leave it out here too. In version 3 only users of the admin panel could read and change folders. Give the new collection access rules when the app has other users as well.
+
+**The depth of the user.** Version 3 loaded the relationships of `req.user` with the default depth. Version 4 sets `auth.depth` to 0 when the app does not set it, although the guide says that it has no default. So a role in its own collection is only an id in `req.user`, and a check such as `req.user.role?.name === 'editor'` says no without an error. Set the depth in the collection of the users:
+
+```ts
+auth: { depth: 1 },
+```
+
+To check it, compare the answers of `/api/access` for a user with a role before and after the upgrade.
 
 ## 1. Convert the config
 

@@ -238,6 +238,67 @@ fn compact(value: &Value) -> String {
     }
 }
 
+pub fn without_texts(code: &str) -> String {
+    let mut output = String::with_capacity(code.len());
+    let mut at = 0;
+    while let Some(letter) = code[at..].chars().next() {
+        let rest = &code[at..];
+        let length = match letter {
+            '/' if rest.starts_with("//") => rest.find('\n').unwrap_or(rest.len()),
+            '/' if rest.starts_with("/*") => rest.find("*/").map_or(rest.len(), |end| end + 2),
+            '"' => text_length(rest),
+            '\'' if rest[1..].starts_with('\\') => {
+                let end = rest.char_indices().skip(3).find(|(_, own)| *own == '\'');
+                end.map_or(rest.len(), |(end, _)| end + 1)
+            }
+            '\'' if rest.chars().nth(2) == Some('\'') => {
+                rest.chars().take(3).map(char::len_utf8).sum()
+            }
+            letter if letter.is_alphanumeric() || letter == '_' => {
+                let is_part = |own: char| own.is_alphanumeric() || own == '_';
+                let word = &rest[..rest.find(|own| !is_part(own)).unwrap_or(rest.len())];
+                let after = &rest[word.len()..];
+                let marks = after.len() - after.trim_start_matches('#').len();
+                let is_raw = matches!(word, "r" | "br" | "cr") && after[marks..].starts_with('"');
+                if !is_raw {
+                    output.push_str(word);
+                    at += word.len();
+                    continue;
+                }
+                let start = word.len() + marks + 1;
+                let end = format!("\"{}", "#".repeat(marks));
+                rest[start..]
+                    .find(&end)
+                    .map_or(rest.len(), |length| start + length + end.len())
+            }
+            letter => {
+                output.push(letter);
+                at += letter.len_utf8();
+                continue;
+            }
+        };
+        output.extend(
+            rest[..length]
+                .chars()
+                .map(|own| if own == '\n' { own } else { ' ' }),
+        );
+        at += length;
+    }
+    output
+}
+
+fn text_length(code: &str) -> usize {
+    let mut letters = code.char_indices().skip(1);
+    while let Some((at, letter)) = letters.next() {
+        match letter {
+            '"' => return at + 1,
+            '\\' => _ = letters.next(),
+            _ => {}
+        }
+    }
+    code.len()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Token<'t> {
     pub text: &'t str,
