@@ -878,6 +878,8 @@ const compareJobsCollection = async (choose) => {
 
 const isOfficial = (plugin) => plugin.slug?.startsWith('@payloadcms/')
 
+const changedAfter = new Map()
+
 const isChosen = (plugin) =>
   [...choices.values()].some(({ no, yes }) => [no, yes].flat().includes(plugin))
 
@@ -901,25 +903,71 @@ const keepPlaces = (before, after) => {
   }
 }
 
+const addedBy = async (plugin, config) => {
+  const copy = deepCopy({ collections: config.collections ?? [], globals: config.globals ?? [] })
+  const known = copy.collections.map(({ slug }) => slug)
+  try {
+    const made = await plugin({ ...deepCopy(config), ...copy })
+    const others = made.collections.filter(({ slug }) => known.includes(slug))
+    return {
+      added: made.collections.filter(({ slug }) => !known.includes(slug)),
+      isApart: isSame(others, config.collections ?? []) && isSame(made.globals, config.globals ?? []),
+    }
+  } catch {
+    return { added: [], isApart: false }
+  }
+}
+
+const changedBy = (plugin, before, after) => {
+  const changedCollections = before.flatMap((old) => {
+    const own = after.find(({ slug }) => slug === old.slug)
+    const change = own && changesOf(old, own)
+    return own && isSame(old, own) ? [] : [{ slug: old.slug, change }]
+  })
+  if (changedCollections.length > 0) {
+    changedAfter.set(plugin, Object.assign(() => {}, { changedCollections, order: plugin.order, plugin }))
+  }
+}
+
 const withPlugins = async (original) => {
   if (!Array.isArray(original?.plugins)) {
     return { config: original, plugins: [] }
   }
   const sorted = [...original.plugins].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-  const kept = sorted.filter(isOfficial)
+  const kept = sorted.filter((plugin) => isOfficial(plugin) || isChosen(plugin))
+  const last = sorted.findLastIndex((plugin) => !kept.includes(plugin))
   let config = original
+  let added = []
+  const whole = () => ({ ...config, collections: [...(config.collections ?? []), ...added] })
+  const after = []
   const plugins = []
-  for (const plugin of sorted.filter((plugin) => !kept.includes(plugin))) {
-    if (isChosen(plugin)) {
-      kept.push(plugin)
+  for (const plugin of sorted.slice(0, last + 1)) {
+    if (kept.includes(plugin)) {
+      if (isOfficial(plugin)) {
+        const own = await addedBy(plugin, whole())
+        added.push(...own.added)
+        if (!own.isApart) {
+          after.push(nameOf(plugin))
+        }
+      }
       continue
     }
-    const after = sorted.slice(0, sorted.indexOf(plugin)).filter(isOfficial).map(nameOf)
     try {
       const before = { ...config }
-      config = await plugin(config)
+      const [own, old] = [added, deepCopy(added)]
+      for (const { fields } of own) {
+        fields.forEach((field, at) => defaultFields.set(field, [at, fields.length]))
+      }
+      const isOwn = ({ slug }) => own.some((other) => other.slug === slug)
+      const made = await plugin(own.length > 0 ? whole() : config)
+      added = made.collections?.filter(isOwn) ?? []
+      changedBy(plugin, old, added)
+      config =
+        own.length > 0
+          ? { ...made, collections: made.collections?.filter((collection) => !isOwn(collection)) }
+          : made
       keepPlaces(before, config)
-      plugins.push({ after, name: nameOf(plugin) })
+      plugins.push({ after: [...after], name: nameOf(plugin) })
     } catch (error) {
       kept.push(plugin)
       plugins.push({ error: String(error?.message ?? error), name: nameOf(plugin) })
@@ -929,7 +977,12 @@ const withPlugins = async (original) => {
     return { config: original, plugins }
   }
   return {
-    config: { ...config, plugins: original.plugins.filter((plugin) => kept.includes(plugin)) },
+    config: {
+      ...config,
+      plugins: original.plugins
+        .map((plugin) => (kept.includes(plugin) ? plugin : changedAfter.get(plugin)))
+        .filter(Boolean),
+    },
     plugins,
   }
 }

@@ -347,6 +347,14 @@ await step('goods on shelves', {
   method: 'POST',
   path: '/goods/on-shelves',
 })
+const redirect = { from: '/old', to: { type: 'reference', reference: { relationTo: 'news', value: 1 } } }
+await step('redirect', { as: 'admin', body: redirect, method: 'POST', path: '/redirects?depth=0' })
+await step('same redirect', { as: 'admin', body: redirect, method: 'POST', path: '/redirects' })
+await step('redirect without login', { body: { from: '/a' }, method: 'POST', path: '/redirects' })
+await step('change redirect', { as: 'coach', body: { from: '/older', madeBy: 3 }, method: 'PATCH', path: '/redirects/1?depth=0' })
+await step('redirects', { path: '/redirects?where[changedBy][equals]=2&depth=1' })
+await step('access to redirects', { path: '/redirects/access' })
+await table('redirects', 'select id, "from", to_type, made_by_id, changed_by_id from redirects order by id')
 await step('audit log', { as: 'admin', path: '/audit-log?sort=id&limit=0&depth=0' })
 await step('logout', { as: 'admin', method: 'POST', path: '/users/logout' })
 await run(`insert into payload_jobs (input, workflow_slug, task_slug, queue) values

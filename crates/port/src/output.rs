@@ -423,7 +423,7 @@ fn report(emitted: &Emitted) -> String {
                 "- `{name}` in `{file}` ran while porting, what it adds is part of the config\n"
             ),
             (None, false) => format!(
-                "- `{name}` in `{file}` ran while porting, what it adds is part of the config, but it did not see what `{}` adds\n",
+                "- `{name}` in `{file}` ran while porting, what it adds is part of the config, but it did not see what `{}` changes in the app's own collections\n",
                 plugin.after.join("`, `")
             ),
         });

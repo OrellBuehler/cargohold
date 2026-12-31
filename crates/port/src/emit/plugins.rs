@@ -91,6 +91,15 @@ impl<'e> Emitter<'e, '_> {
             let found = properties.iter().find(|(own, _)| own == name);
             found.map(|(_, value)| value)
         };
+        if let Some(changed) = property("changedCollections") {
+            let own = property("plugin").unwrap_or(item);
+            let function = self.changed_collections(scope, changed, own)?;
+            let order = property("order").and_then(Value::as_i64).unwrap_or(0);
+            return Some(match order {
+                0 => format!("Plugin::new({function})"),
+                order => format!("Plugin::new({function}).order({order})"),
+            });
+        }
         let official = property("slug")
             .and_then(Value::as_str)
             .and_then(|slug| PLUGINS.iter().find(|plugin| plugin.slug == slug));
@@ -261,26 +270,72 @@ impl<'e> Emitter<'e, '_> {
         let own_slug = self.graph.text(set, "slug");
         let entity = snake(own_slug.unwrap_or(slug));
         let mut scope = self.scope_at(scope, item);
-        scope.entity = Some(entity.clone());
+        let name = match name.is_empty() || name == prop.key {
+            true => format!("{entity}_overrides"),
+            false => snake(name),
+        };
+        scope.entity = Some(entity);
+        let function = self.collection_change(&scope, change, &name)?;
+        self.overrides.insert(index, function.clone());
+        Some(function)
+    }
+
+    fn collection_change(
+        &mut self,
+        scope: &Scope,
+        change: &'e Value,
+        name: &str,
+    ) -> Option<String> {
         self.notes.push(Vec::new());
-        let mut patch = self.patch(&scope, change, COLLECTION_SHAPE.props, "collection");
+        let mut patch = self.patch(scope, change, COLLECTION_SHAPE.props, "collection");
         self.walk(
-            &scope,
+            scope,
             change,
             "collection.fields",
             "",
             &mut patch.statements,
         );
-        self.listed(&scope, change, "collection.fields", "field", &mut patch);
+        self.listed(scope, change, "collection.fields", "field", &mut patch);
         let notes = self.notes.pop().unwrap_or_default();
-        let name = match name.is_empty() || name == prop.key {
-            true => format!("{entity}_overrides"),
-            false => snake(name),
-        };
         let kind = ("collection", "Collection");
-        let function = self.changing_function(&scope, &name, notes, kind, &patch)?;
-        self.overrides.insert(index, function.clone());
-        Some(function)
+        self.changing_function(scope, name, notes, kind, &patch)
+    }
+
+    fn changed_collections(
+        &mut self,
+        scope: &Scope,
+        changed: &'e Value,
+        plugin: &'e Value,
+    ) -> Option<String> {
+        let mut scope = self.scope_at(scope, plugin);
+        let mut patch = Patch::default();
+        for item in self.graph.array(changed).unwrap_or_default() {
+            let slug = self.graph.text(item, "slug")?;
+            let entity = snake(slug);
+            let slug = quote(slug);
+            let Some(change) = self.graph.get(item, "change") else {
+                patch.statements.push(format!(
+                    "config.collections.retain(|own| own.slug != {slug});"
+                ));
+                continue;
+            };
+            let name = format!("{entity}_changes");
+            scope.entity = Some(entity);
+            if let Some(function) = self.collection_change(&scope, change, &name) {
+                patch.statements.push(format!(
+                    "change_collection(&mut config, {slug}, {function});"
+                ));
+            }
+        }
+        scope.entity = None;
+        let name = match self.graph.item(plugin) {
+            Item::Node(_, node) => match &node.kind {
+                NodeKind::Function { name, .. } if !name.is_empty() => snake(name),
+                _ => "plugin".into(),
+            },
+            _ => "plugin".into(),
+        };
+        self.changing_function(&scope, &name, Vec::new(), ("config", "Config"), &patch)
     }
 
     fn changed_fields(

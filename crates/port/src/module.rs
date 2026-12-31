@@ -100,6 +100,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "capture_exception",
     "capture_message",
     "capture_value",
+    "change_collection",
     "change_field",
     "clear_timer",
     "clz32",

@@ -1,4 +1,8 @@
-use std::{fs, path::Path, process::ExitCode};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
 
 use cargohold_contracts::{Error, Result};
 use cargohold_port::{
@@ -88,6 +92,26 @@ pub(crate) fn ported_files(name: &str, checkout: Option<&Path>, ported: &Ported)
     Ok(files)
 }
 
+fn copy_missing(from: &Path, to: &Path, skipped: &[PathBuf]) -> Result<usize> {
+    let mut copied = 0;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let (from, to) = (entry.path(), to.join(entry.file_name()));
+        if entry.file_type()?.is_dir() {
+            if !skipped.contains(&from) {
+                copied += copy_missing(&from, &to, skipped)?;
+            }
+        } else if from.is_file() && !fs::exists(&to)? {
+            if let Some(parent) = to.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::copy(&from, &to)?;
+            copied += 1;
+        }
+    }
+    Ok(copied)
+}
+
 pub(crate) fn port_app(arguments: &[String]) -> Result<ExitCode> {
     let mut paths = Vec::new();
     let mut configs = Vec::new();
@@ -134,6 +158,18 @@ pub(crate) fn port_app(arguments: &[String]) -> Result<ExitCode> {
     }
     for item in &ported.written.kept {
         println!("Kept your change: {item}");
+    }
+    let public = original.join("public");
+    if public.is_dir() {
+        let uploads: Vec<_> = ported
+            .uploads
+            .iter()
+            .map(|own| original.join(own))
+            .collect();
+        let copied = copy_missing(&public, &folder.join("public"), &uploads)?;
+        if copied > 0 {
+            println!("Copied {copied} files of the folder public.");
+        }
     }
     let counts = &ported.counts;
     println!(
@@ -187,6 +223,7 @@ mod tests {
         let ported = Ported {
             config: "payload_config::config".into(),
             database: Some(database.into()),
+            uploads: Vec::new(),
             written: Written {
                 files: 1,
                 kept: Vec::new(),
@@ -220,6 +257,26 @@ mod tests {
         assert!(!file(&files, "docker-compose.yml").is_empty());
         let sources = files.iter().filter(|(path, _)| path.starts_with("src/"));
         assert_eq!(sources.count(), 1);
+    }
+
+    #[test]
+    fn public_files_are_copied_once() {
+        let folder = std::env::temp_dir().join(format!("cargohold-copy-{}", std::process::id()));
+        let (from, to) = (folder.join("from"), folder.join("to"));
+        for path in ["logo.svg", "icons/a.png", "media/upload.jpg"] {
+            let path = from.join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, "original").unwrap();
+        }
+        fs::create_dir_all(&to).unwrap();
+        fs::write(to.join("logo.svg"), "changed").unwrap();
+        let skipped = [from.join("media")];
+        assert_eq!(copy_missing(&from, &to, &skipped).unwrap(), 1);
+        assert_eq!(copy_missing(&from, &to, &skipped).unwrap(), 0);
+        assert_eq!(fs::read(to.join("logo.svg")).unwrap(), b"changed");
+        assert_eq!(fs::read(to.join("icons/a.png")).unwrap(), b"original");
+        assert!(!to.join("media").exists());
+        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

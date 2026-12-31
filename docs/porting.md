@@ -98,6 +98,8 @@ cargohold port ../my-app my-app
 
 This starts the original config once, reads its source, and creates an app. Its folder `src/app` has one Rust file for each original file, and `src/app/port-report.md` lists what is left. `--config <file>` names the config if the tool does not find it.
 
+The folder `public` is copied, without the uploads in it. The server sends its files like Next.js does, so `public/favicon.ico` is at `/favicon.ico`. The program looks for the folder where it is started.
+
 The values of `.env` are not copied, because `cargohold dev` changes the tables of the database it finds there. Copy them yourself, with the address of the copied database.
 
 The tool can run again after a change in the original. It keeps every function that you changed.

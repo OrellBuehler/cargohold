@@ -1,6 +1,7 @@
 use cargohold::{
     BeforeChangeArgs, BeforeOperationArgs, Collection, CollectionVersions, Document, Error,
-    HookOperation, Operation, OperationArgs, ReadHookArgs, Result, ValidateArgs, Validity, Value,
+    FieldAdmin, HookOperation, Operation, OperationArgs, ReadHookArgs, Result, ValidateArgs,
+    Validity, Value,
     http::StatusCode,
     js::{
         Assign, AssignShared, DefaultValidators, Header, Js, OperationParts, Prop, sql, validity,
@@ -11,6 +12,7 @@ use cargohold::{
 use crate::apps::port_club::{
     endpoints::{notes, shelves, shop, stock},
     lib::db,
+    plugins,
 };
 
 pub fn numbers_collection() -> Collection {
@@ -63,6 +65,9 @@ pub fn goods() -> Collection {
                 .max_length(5)
                 .validate(|args: ValidateArgs| validity(args.valid_text(&args.value))),
         )
+        .field(relationship("madeBy", "users").admin(FieldAdmin::new().read_only(true)))
+        .field(relationship("changedBy", "users").admin(FieldAdmin::new().read_only(true)))
+        .before_change(plugins::signed)
 }
 
 fn name_validate(args: ValidateArgs) -> Validity {

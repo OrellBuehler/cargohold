@@ -1,8 +1,10 @@
+use std::mem;
+
 use cargohold_contracts::{
-    ArrayField, BlocksField, CheckboxField, CodeField, CollapsibleField, DateField, EmailField,
-    Field, FieldBuilder, FieldKind, GroupField, JoinField, JsonField, NumberField, PointField,
-    RadioField, RelationshipField, RichTextField, RowField, SelectField, SlugField, TabField,
-    TabsField, TextField, TextareaField, UiField, UploadField,
+    ArrayField, BlocksField, CheckboxField, CodeField, CollapsibleField, Collection, Config,
+    DateField, EmailField, Field, FieldBuilder, FieldKind, GroupField, JoinField, JsonField,
+    NumberField, PointField, RadioField, RelationshipField, RichTextField, RowField, SelectField,
+    SlugField, TabField, TabsField, TextField, TextareaField, UiField, UploadField,
 };
 
 pub trait OfKind: Into<FieldKind> {
@@ -47,6 +49,17 @@ kinds! {
     Textarea(TextareaField)
     Ui(UiField)
     Upload(UploadField)
+}
+
+pub fn change_collection(
+    config: &mut Config,
+    slug: &str,
+    change: impl FnOnce(Collection) -> Collection,
+) {
+    let mut collections = config.collections.iter_mut();
+    if let Some(own) = collections.find(|own| own.slug == slug) {
+        *own = change(mem::take(own));
+    }
 }
 
 pub fn change_field<K: OfKind>(

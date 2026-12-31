@@ -13,7 +13,7 @@
     "users": "f00ef970"
   },
   "collections/shop.rs": {
-    "goods": "99fbb3f1",
+    "goods": "545f87f9",
     "name_validate": "7aac5eeb",
     "numbers_collection": "37927099",
     "orders": "fc452435",
@@ -191,6 +191,11 @@
     "tag": "30ccbe16"
   },
   "payload_config.rs": {
-    "config": "40600b8c"
+    "config": "33d0d375"
+  },
+  "plugins.rs": {
+    "plugin": "59050c31",
+    "redirects_changes": "d04f1beb",
+    "signed": "2f72e1d0"
   }
 }

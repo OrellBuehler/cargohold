@@ -12,3 +12,4 @@ pub mod hooks;
 pub mod jobs;
 pub mod lib;
 pub mod payload_config;
+pub mod plugins;
