@@ -4,11 +4,11 @@ use oxc::{
     ast::{
         AstKind,
         ast::{
-            ArrowFunctionBody, BindingPattern, CallExpression, Expression, ObjectPropertyKind,
-            UnaryOperator,
+            ArrowFunctionBody, BindingPattern, CallExpression, Expression, IdentifierReference,
+            ObjectPropertyKind, UnaryOperator,
         },
     },
-    semantic::SymbolId,
+    semantic::{Semantic, SymbolId},
     span::{GetSpan, Span},
 };
 
@@ -41,6 +41,50 @@ impl Term {
     }
 }
 
+pub struct Deed {
+    span: Span,
+    acts: bool,
+    changes: bool,
+}
+
+pub fn deeds(semantic: &Semantic<'_>) -> Vec<Deed> {
+    let is_known = |name: &IdentifierReference<'_>| {
+        let reference = semantic.scoping().get_reference(name.reference_id());
+        reference.symbol_id().is_some()
+    };
+    let mut deeds = Vec::new();
+    for node in semantic.nodes().iter() {
+        let (acts, changes) = match node.kind() {
+            AstKind::AssignmentExpression(_)
+            | AstKind::AwaitExpression(_)
+            | AstKind::UpdateExpression(_) => (true, true),
+            AstKind::CallExpression(call) => {
+                let changes = match part(&call.callee) {
+                    Some(Part::Static(callee)) => {
+                        let method = callee.property.name.as_str();
+                        is_storing(method) || ["assign", "clear", "delete"].contains(&method)
+                    }
+                    _ => matches!(call.callee.get_inner_expression(), Expression::Identifier(own)
+                        if is_known(own)),
+                };
+                (true, changes)
+            }
+            AstKind::NewExpression(_) | AstKind::TaggedTemplateExpression(_) => (true, false),
+            AstKind::UnaryExpression(unary) if unary.operator == UnaryOperator::Delete => {
+                (true, true)
+            }
+            _ => continue,
+        };
+        deeds.push(Deed {
+            span: node.kind().span(),
+            acts,
+            changes,
+        });
+    }
+    deeds.sort_by_key(|own| own.span.start);
+    deeds
+}
+
 impl<'a> Translator<'_, 'a> {
     pub fn acts(&self, term: &Term) -> bool {
         const STEPS: [&str; 8] = [
@@ -61,50 +105,24 @@ impl<'a> Translator<'_, 'a> {
                 || self.functions.values().any(|own| calls(&own.name)))
     }
 
-    fn has_changes(&self, is_inside: impl Fn(Span) -> bool) -> bool {
-        let nodes = self.project.files[self.file].semantic.nodes();
-        nodes.iter().any(|node| {
-            let changes = match node.kind() {
-                AstKind::AssignmentExpression(_)
-                | AstKind::AwaitExpression(_)
-                | AstKind::UpdateExpression(_) => true,
-                AstKind::CallExpression(call) => match part(&call.callee) {
-                    Some(Part::Static(callee)) => {
-                        let method = callee.property.name.as_str();
-                        is_storing(method) || ["assign", "clear", "delete"].contains(&method)
-                    }
-                    _ => matches!(call.callee.get_inner_expression(), Expression::Identifier(own)
-                        if self.symbol(own).is_some()),
-                },
-                AstKind::UnaryExpression(unary) => unary.operator == UnaryOperator::Delete,
-                _ => false,
-            };
-            changes && is_inside(node.kind().span())
-        })
+    fn deeds_in(&self, span: Span) -> impl Iterator<Item = &Deed> {
+        let deeds = &self.project.files[self.file].deeds;
+        let from = deeds.partition_point(|own| own.span.start < span.start);
+        let near = deeds[from..].iter();
+        near.take_while(move |own| own.span.start < span.end)
+            .filter(move |own| own.span.end <= span.end)
+    }
+
+    fn has_changes(&self, span: Span) -> bool {
+        self.deeds_in(span).any(|own| own.changes)
     }
 
     pub fn may_act(&self, expression: &Expression<'a>) -> bool {
         let own = expression.get_inner_expression();
-        if matches!(
+        !matches!(
             own,
             Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_)
-        ) {
-            return false;
-        }
-        let nodes = self.project.files[self.file].semantic.nodes();
-        nodes.iter().any(|node| {
-            let acts = match node.kind() {
-                AstKind::AssignmentExpression(_)
-                | AstKind::AwaitExpression(_)
-                | AstKind::CallExpression(_)
-                | AstKind::NewExpression(_)
-                | AstKind::TaggedTemplateExpression(_)
-                | AstKind::UpdateExpression(_) => true,
-                AstKind::UnaryExpression(unary) => unary.operator == UnaryOperator::Delete,
-                _ => false,
-            };
-            acts && own.span().contains_inclusive(node.kind().span())
-        })
+        ) && self.deeds_in(own.span()).any(|own| own.acts)
     }
 
     pub fn is_unused(&self, pattern: &BindingPattern<'a>) -> bool {
@@ -271,8 +289,7 @@ impl<'a> Translator<'_, 'a> {
             AstKind::Function(own) => own.body.as_ref().map(|body| body.span),
             _ => None,
         });
-        body.is_some_and(|body| self.has_changes(|span| body.contains_inclusive(span)))
-            && !self.is_used_at_once(pattern)
+        body.is_some_and(|body| self.has_changes(body)) && !self.is_used_at_once(pattern)
     }
 
     pub fn is_used_at_once(&self, pattern: &BindingPattern<'a>) -> bool {
@@ -288,7 +305,8 @@ impl<'a> Translator<'_, 'a> {
         let used = nodes.get_node(reference.node_id()).kind().span();
         let has = |span: Span| span.contains_inclusive(used);
         let is_after_steps = |own: Span| {
-            self.has_changes(|span| own.contains_inclusive(span) && span.end <= used.start)
+            self.deeds_in(own)
+                .any(|own| own.changes && own.span.end <= used.start)
         };
         for kind in nodes.ancestor_kinds(reference.node_id()) {
             let is_first = match kind {

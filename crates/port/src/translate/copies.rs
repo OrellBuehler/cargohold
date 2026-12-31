@@ -106,18 +106,20 @@ pub struct Change {
     through: Vec<Name>,
 }
 
-pub struct Store<'t, 'a> {
+pub struct Store<'a> {
     pub path: Vec<Step>,
-    pub value: &'t Expression<'a>,
+    pub value: &'a Expression<'a>,
     pub is_all: bool,
     pub node: NodeId,
 }
 
+pub type AllUses<'a> = HashMap<Name, Rc<Uses<'a>>>;
+
 #[derive(Default)]
-pub struct Uses<'t, 'a> {
+pub struct Uses<'a> {
     pub changes: Vec<Change>,
     pub reads: Vec<Vec<Step>>,
-    pub stores: Vec<Store<'t, 'a>>,
+    pub stores: Vec<Store<'a>>,
     through: Vec<Name>,
     steps: usize,
 }
@@ -328,13 +330,19 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
         node
     }
 
-    pub fn uses(&self, symbol: SymbolId) -> Uses<'t, 'a> {
+    pub fn uses(&self, symbol: SymbolId) -> Rc<Uses<'a>> {
+        let name = (self.file, symbol);
+        if let Some(known) = self.project.uses.borrow().get(&name) {
+            return known.clone();
+        }
         let mut uses = Uses::default();
         self.uses_of(symbol, &[], false, &mut uses);
+        let uses = Rc::new(uses);
+        self.project.uses.borrow_mut().insert(name, uses.clone());
         uses
     }
 
-    fn uses_of(&self, symbol: SymbolId, path: &[Step], is_copy: bool, uses: &mut Uses<'t, 'a>) {
+    fn uses_of(&self, symbol: SymbolId, path: &[Step], is_copy: bool, uses: &mut Uses<'a>) {
         let name = (self.file, symbol);
         if uses.steps > MAX_STEPS || uses.through.contains(&name) {
             return;
@@ -354,7 +362,7 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
         pattern: &BindingPattern<'a>,
         path: &[Step],
         is_copy: bool,
-        uses: &mut Uses<'t, 'a>,
+        uses: &mut Uses<'a>,
     ) {
         let is_pair = matches!(pattern, BindingPattern::ArrayPattern(_));
         for name in pattern.get_binding_identifiers() {
@@ -379,7 +387,7 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
         }
     }
 
-    fn is_map(&self, uses: &Uses<'t, 'a>) -> bool {
+    fn is_map(&self, uses: &Uses<'a>) -> bool {
         let first = uses.through.first();
         first.is_some_and(|(file, symbol)| *file == self.file && self.is_made(*symbol, &["Map"]))
     }
@@ -396,7 +404,7 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
         node: NodeId,
         (other, pattern): (&Self, &BindingPattern<'a>),
         path: &[Step],
-        uses: &mut Uses<'t, 'a>,
+        uses: &mut Uses<'a>,
     ) {
         let at = self.at(node);
         let pattern_at = pattern.span();
@@ -420,7 +428,7 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
         node: NodeId,
         (call, at): (&CallExpression<'a>, usize),
         path: &[Step],
-        uses: &mut Uses<'t, 'a>,
+        uses: &mut Uses<'a>,
     ) {
         if let Some((other, source)) = argument(call, 0).and_then(|own| self.function_in(own))
             && let Some(pattern) = source.patterns().get(at)
@@ -430,7 +438,7 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
         }
     }
 
-    fn follow(&self, node: NodeId, path: &[Step], is_copy: bool, uses: &mut Uses<'t, 'a>) {
+    fn follow(&self, node: NodeId, path: &[Step], is_copy: bool, uses: &mut Uses<'a>) {
         let nodes = self.semantic().nodes();
         let node = self.unwrapped(node);
         let own = nodes.kind(node).span();
@@ -481,10 +489,10 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
     fn follow_argument(
         &self,
         node: NodeId,
-        call: &'t CallExpression<'a>,
+        call: &'a CallExpression<'a>,
         own: Span,
         (path, is_copy): (&[Step], bool),
-        uses: &mut Uses<'t, 'a>,
+        uses: &mut Uses<'a>,
     ) {
         let mut arguments = call.arguments.iter();
         let Some(at) = arguments.position(|argument| argument.span() == own) else {
@@ -521,11 +529,11 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
         }
     }
 
-    fn follow_pairs(&self, node: NodeId, path: &[Step], uses: &mut Uses<'t, 'a>) {
+    fn follow_pairs(&self, node: NodeId, path: &[Step], uses: &mut Uses<'a>) {
         self.follow(node, &before(path, Step::Key(PAIRS.into())), true, uses);
     }
 
-    fn change(&self, node: NodeId, path: Vec<Step>, is_copy: bool, uses: &mut Uses<'t, 'a>) {
+    fn change(&self, node: NodeId, path: Vec<Step>, is_copy: bool, uses: &mut Uses<'a>) {
         if !is_copy {
             uses.changes.push(Change {
                 path,
@@ -540,7 +548,7 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
         member: NodeId,
         key: Step,
         (path, is_copy): (&[Step], bool),
-        uses: &mut Uses<'t, 'a>,
+        uses: &mut Uses<'a>,
     ) {
         let nodes = self.semantic().nodes();
         let node = self.unwrapped(member);
@@ -587,9 +595,9 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
     fn follow_method(
         &self,
         node: NodeId,
-        (call, method): (&'t CallExpression<'a>, &str),
+        (call, method): (&'a CallExpression<'a>, &str),
         (path, is_copy): (&[Step], bool),
-        uses: &mut Uses<'t, 'a>,
+        uses: &mut Uses<'a>,
     ) {
         let item = before(path, Step::Any);
         let is_growing = GROWING.contains(&method);
@@ -870,8 +878,8 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
                 return Missed::No;
             };
             let node = other.node_of(&source);
-            let stores = other.uses(all.symbol_id()).stores;
-            Missed::any(&stores, |own| {
+            let uses = other.uses(all.symbol_id());
+            Missed::any(&uses.stores, |own| {
                 let missed = other.missed_store(own, path, other.at_end(node), steps);
                 other.missed_outside(&source, missed, item)
             })
@@ -922,12 +930,23 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
 
     fn missed_in_returns(&self, source: &Source<'a>, path: &[Step], steps: usize) -> Missed {
         let end = self.at_end(self.node_of(source));
-        Missed::any(self.returned(source), |value| {
+        Missed::any(self.returned(source).iter(), |value| {
             self.missed(value, path, end, steps)
         })
     }
 
-    pub fn returned(&self, source: &Source<'a>) -> Vec<&'t Expression<'a>> {
+    pub fn returned(&self, source: &Source<'a>) -> Rc<Vec<&'a Expression<'a>>> {
+        let place = (self.file, source.span.start);
+        if let Some(known) = self.project.returned.borrow().get(&place) {
+            return known.clone();
+        }
+        let returned = Rc::new(self.returned_by(source));
+        let mut all = self.project.returned.borrow_mut();
+        all.insert(place, returned.clone());
+        returned
+    }
+
+    fn returned_by(&self, source: &Source<'a>) -> Vec<&'a Expression<'a>> {
         if let Body::Value(value) = source.body {
             return vec![value];
         }
@@ -945,7 +964,22 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
         values.collect()
     }
 
-    fn missed_store(&self, store: &Store<'t, 'a>, path: &[Step], at: At, steps: usize) -> Missed {
+    pub fn tested(
+        &self,
+        node: NodeId,
+        name: &'static str,
+        test: impl FnOnce(&Self) -> bool,
+    ) -> bool {
+        let place = (self.file, node, name);
+        let known = self.project.tested.borrow().get(&place).copied();
+        known.unwrap_or_else(|| {
+            let found = test(self);
+            self.project.tested.borrow_mut().insert(place, found);
+            found
+        })
+    }
+
+    fn missed_store(&self, store: &Store<'a>, path: &[Step], at: At, steps: usize) -> Missed {
         let left = store.path.len() + usize::from(store.is_all);
         if path.len() <= left || !starts_like(path, &store.path) {
             return Missed::No;
@@ -1101,7 +1135,8 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
             }
         });
         let writes: Vec<_> = writes.filter(|(node, ..)| is_before(*node)).collect();
-        let stores = self.uses(symbol).stores.into_iter();
+        let uses = self.uses(symbol);
+        let stores = uses.stores.iter();
         let stores: Vec<_> = stores.filter(|own| is_before(own.node)).collect();
         let is_assignment = |node: NodeId| {
             matches!(nodes.kind(node), AstKind::AssignmentExpression(own)
@@ -1537,8 +1572,8 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
         self.sources_of(symbol, &mut sources);
         let mut sources = sources[1..].iter().filter(|own| !is_moved(**own));
         sources.any(|source| {
-            let changes = self.uses(*source).changes.into_iter();
-            let mut changes = changes.filter(|own| {
+            let uses = self.uses(*source);
+            let mut changes = uses.changes.iter().filter(|own| {
                 own.at.start >= declared && !own.through.contains(&(self.file, symbol))
             });
             changes.any(|change| {
@@ -1596,8 +1631,8 @@ impl<'s, 't, 'a> Copies<'s, 't, 'a> {
                 && declared.span() != source.span
                 && self.is_own_copy(symbol)
             {
-                for change in self.uses(symbol).changes {
-                    note(lost_by(self.project, self.file, symbol, &change));
+                for change in &self.uses(symbol).changes {
+                    note(lost_by(self.project, self.file, symbol, change));
                 }
             }
         }
@@ -1699,8 +1734,8 @@ impl<'a> Translator<'_, 'a> {
             let mut references = copies.semantic().symbol_references(symbol);
             references.any(|own| copies.is_handed_back(own.node_id(), 0))
         };
-        for change in copies.uses(symbol).changes {
-            let missed = lost_by(self.project, self.file, symbol, &change);
+        for change in &copies.uses(symbol).changes {
+            let missed = lost_by(self.project, self.file, symbol, change);
             self.stop_if(&copies, missed, is_handed_back)?;
         }
         Ok(())
@@ -1709,8 +1744,7 @@ impl<'a> Translator<'_, 'a> {
     pub fn check_bound(&self, symbol: SymbolId) -> Result<()> {
         let search = Search::default();
         let copies = Copies::new(self.project, self.file, &search);
-        let changes = copies.uses(symbol).changes;
-        let missed = Missed::any(&changes, |own| {
+        let missed = Missed::any(&copies.uses(symbol).changes, |own| {
             copies.missed_holders(symbol, &own.path, own.at, 0)
         });
         match missed {

@@ -92,13 +92,14 @@ use crate::{
 };
 pub use calls::VALIDATORS;
 use changes::Target;
-pub use copies::Losses;
+pub use copies::{AllUses, Losses};
 pub use counts::Counts;
 use dates::is_fixed_date;
 pub use definitions::Definitions;
 use definitions::Functions;
 use functions::Given;
 pub use functions::{HELPER, Helper};
+pub use lost::{Deed, deeds};
 use made::Made;
 use members::{
     ADDRESS, CMS, COLLECTION_CONFIG, COLLECTION_IN, COLLECTION_PARTS, CONFIG, DATABASE, FETCHED,
@@ -2120,6 +2121,10 @@ impl<'t, 'a> Translator<'t, 'a> {
                 let link = self.request_url(&address)?;
                 self.member(&link, key)
             }
+            Kind::Request if key == "method" => match self.request_method(term) {
+                Some(method) => Ok(method),
+                None => find(REQUEST),
+            },
             Kind::Request => find(REQUEST),
             Kind::Cms if key == "secret" => Ok(Term::new(
                 format!("payload_secret(&{})", term.code),

@@ -1,11 +1,14 @@
 use std::sync::Arc;
 
 use cargohold_contracts::{
-    Cms, Context, Document, Req, RequestOptions, Result, TransactionId, User, Value, db::DbContext,
+    Api, Cms, Context, Document, Req, RequestOptions, Result, TransactionId, User, Value,
+    WITHOUT_HEADERS, db::DbContext,
 };
 use http::Method;
 
 use crate::Js;
+
+const COPIED: &str = "copied";
 
 pub async fn init_transaction(req: &mut Req) -> Result<bool> {
     if req.transaction.is_some() {
@@ -63,6 +66,7 @@ pub fn db_context(req: Option<&Req>) -> DbContext {
 
 pub fn request_in(cms: &Cms, id: Option<&TransactionId>) -> Req {
     let req = cms.request(RequestOptions::default());
+    req.marks.set(WITHOUT_HEADERS, true);
     req.with(|parts| parts.transaction = id.cloned())
 }
 
@@ -71,11 +75,31 @@ pub fn request_with(req: &Req, id: Option<&TransactionId>) -> Req {
 }
 
 pub fn request_copy(req: &Req) -> Req {
+    let marks = Context::default();
+    marks.set(COPIED, true);
+    let keeps_headers = is_plain(req) && has_headers(req);
+    if !keeps_headers {
+        marks.set(WITHOUT_HEADERS, true);
+    }
     req.with(|parts| {
-        parts.headers = Arc::default();
+        if !keeps_headers {
+            parts.headers = Arc::default();
+        }
         parts.method = Method::GET;
-        parts.marks = Context::default();
+        parts.marks = marks;
     })
+}
+
+fn is_plain(req: &Req) -> bool {
+    req.api == Api::Local || req.marks.get(COPIED).is_some()
+}
+
+pub fn has_headers(req: &Req) -> bool {
+    !req.headers.is_empty() || req.marks.get(WITHOUT_HEADERS).is_none()
+}
+
+pub fn method_of(req: &Req) -> Option<&str> {
+    (!is_plain(req)).then(|| req.method.as_str())
 }
 
 pub fn context_of(values: Document) -> Context {

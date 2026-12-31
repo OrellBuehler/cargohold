@@ -2,7 +2,9 @@ use cargohold::{
     Access, AccessArgs, AfterChangeArgs, Api, BeforeChangeArgs, BeforeValidateArgs, Block,
     Collection, CollectionAdmin, CollectionVersions, Drafts, FieldHookArgs, FilterOptions,
     FilterOptionsArgs, Label, SchedulePublish, SelectOption, Where, blocks, checkbox, document,
-    field, js::Js, radio, relationship, select, text, textarea, unnamed_group,
+    field,
+    js::{Js, method_of},
+    radio, relationship, select, text, textarea, unnamed_group,
 };
 
 use crate::apps::versions::draft_hook_calls::record_draft_hook;
@@ -76,7 +78,7 @@ pub fn draft_posts() -> Collection {
         .field(
             relationship("relationWithFilterOptions", "draft-posts")
                 .filter_options(FilterOptions::function(|args: FilterOptionsArgs| {
-                    args.req.api != Api::Rest || args.req.method.as_str() == "POST"
+                    args.req.api != Api::Rest || method_of(&args.req).is("POST")
                 }))
                 .has_many(true),
         )

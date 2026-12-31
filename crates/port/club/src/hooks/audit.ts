@@ -74,10 +74,16 @@ export const keepUsedTeams: CollectionBeforeDeleteHook = async ({ id, req }) => 
   }
 }
 
+const sourceOf = (req: PayloadRequest) => {
+  const { headers } = req as { headers?: Headers }
+  if (!headers || typeof headers.get !== 'function') return `copied ${req.method}`
+  return `sent with ${req.method}`
+}
+
 const note = async (req: PayloadRequest, action: string, slug: string, title: unknown) => {
   await req.payload.create({
     collection: 'audit-log',
-    data: { action, changes: [{ title }], slug, user: req.user?.id != null ? req.user.id : null },
+    data: { action, changes: [{ title }], ip: sourceOf(req), slug, user: req.user?.id != null ? req.user.id : null },
     req,
     overrideAccess: true,
   })

@@ -5829,3 +5829,51 @@ fn a_missing_item_is_not_null() {
         );
     }
 }
+
+#[test]
+fn a_copied_request_can_be_without_headers() {
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            "const sourceOf = (req: PayloadRequest) => {
+                const headers = (req as { headers?: unknown }).headers
+                if (!headers || typeof (headers as Headers).get !== 'function') return 'system'
+                return headers.get('x-from') ?? 'api'
+            }
+            const rule = async ({ req, value }) => {
+                const signedIn = { ...req, user: value } as PayloadRequest
+                await req.payload.create({ collection: 'logs', data: { source: sourceOf(signedIn) }, req })
+                return value
+            }"
+        ),
+        "fn source_of(req: &Req) -> Option<Value> {\n\
+         if !has_headers(req) {\n\
+         return Some(Value::from(\"system\"));\n\
+         }\n\
+         req.headers.header(\"x-from\").defined_or(\"api\")\n\
+         }\n\
+         let signed_in = request_copy(&args.req).with(|parts| {\n\
+         parts.user = user_of(&args.value);\n\
+         });\n\
+         args.req.cms.create(Create::new(\"logs\", Document::new().with(\"source\", \
+         source_of(&signed_in))).req(&args.req)).await?;\n\
+         Ok(args.value)"
+    );
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            "const rule = async ({ req }) => {
+                const own = { ...req, user: null }
+                const same = (req) => typeof req.headers?.get === 'function' && req.headers !== undefined
+                return { a: !!req.headers, b: same(own), c: same(req), d: own.headers && own.headers.get('a'), e: own.method === 'POST' }
+            }"
+        ),
+        "let own = request_copy(&args.req).with(|parts| {\n\
+         parts.user = None;\n\
+         });\n\
+         Some(Value::from(Document::new().with(\"a\", true).with(\"b\", has_headers(&own) && \
+         has_headers(&own)).with(\"c\", true).with(\"d\", if has_headers(&own) { \
+         own.headers.header(\"a\").to_json() } else { None }).with(\"e\", \
+         method_of(&own).is(\"POST\"))))"
+    );
+}

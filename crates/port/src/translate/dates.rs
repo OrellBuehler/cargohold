@@ -131,7 +131,7 @@ impl<'a> Project<'a> {
     pub fn date_given(
         &self,
         file: FileId,
-        given: &FormalParameter<'a>,
+        given: &'a FormalParameter<'a>,
         key: Option<&str>,
     ) -> Option<Kind> {
         let own = &given.type_annotation.as_ref()?.type_annotation;
