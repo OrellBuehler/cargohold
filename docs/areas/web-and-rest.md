@@ -20,6 +20,7 @@ Serves Payload's REST API with the same paths, status codes, headers and bodies.
 ### The server
 
 - `Server::default().tls(Tls::from_files("site.crt", "site.key")?).serve(listener, handler, shutdown)`. Without `tls` it speaks plain HTTP, for use behind a proxy that sends `X-Forwarded-Proto`. Only HTTP/1.1, as in Next.js. A new certificate needs a restart.
+- A request without `X-Forwarded-For`, `-Host`, `-Port` or `-Proto` gets them from its connection, as from `next start`, so hooks and rules see the address of the visitor without a proxy too. A header that is there stays, so a visitor can make one up when no proxy replaces it, as with Payload.
 - Limits, with Node's values: 60 seconds for the headers and between two requests, 300 seconds for the whole request. On stop, running requests get 10 seconds. A JSON body can have 64 MiB, or the `request_size_limit` of uploads if that is larger.
 - An answer that comes before the whole body was read, such as 413, still reaches the client: the server reads on for up to 30 seconds and 256 MiB.
 - Logs are events of `tracing`. `log_to_stderr()` from [Monitoring](monitoring.md) prints them. `LOG_LEVEL` is `info` unless set, and `DISABLE_LOGGING=true` turns it off, as in Payload. Errors are logged with the level from `logging_levels`.
