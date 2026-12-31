@@ -3,16 +3,17 @@ pub mod input_schema;
 use cargohold::{
     Access, AccessArgs, Api, Auth, BeforeChangeArgs, BeforeValidateArgs, Block, Collection,
     CollectionVersions, CompoundIndex, Document, Drafts, Error, FieldAccessArgs, FieldHookArgs,
-    FieldHookOutput, FieldOperation, GraphqlCollection, Locale, LoginWithUsername, Operation,
-    Result, Upload, ValidateArgs, Validity, Value, array, blocks, checkbox, field, join, json,
-    point, relationship, rich_text,
+    FieldOperation, GraphqlCollection, Locale, LoginWithUsername, Operation, Result, Upload,
+    ValidateArgs, Validity, Value, array, blocks, checkbox, field, join,
+    js::{Append, Assign, Js},
+    json, point, relationship, rich_text,
     richtext::{blocks_feature, lexical},
     select, text,
 };
 use cargohold_fields::created_by;
 use http::Method;
 
-use crate::apps::validate::{shared, shared::is_on, write_safety};
+use crate::apps::validate::{events, shared, shared::is_on, write_safety};
 
 fn nested_field_validate_block() -> Block {
     Block::new("nestedFieldValidateBlock").field(
@@ -22,34 +23,32 @@ fn nested_field_validate_block() -> Block {
     )
 }
 
-// Not ported yet: validate/collections.ts:51
-//
-// ({ context, operation, req, value }) => {
-//   recordHook({
-//     context,
-//     hook: 'nestedBlockFieldBeforeChange',
-//     operation,
-//     requestOperation: req.operation,
-//   })
-//   return value
-// }
-fn value_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("validate/collections.ts:51"))
+fn value_before_change(args: FieldHookArgs) -> Option<Value> {
+    let mut hook_events = events::lock_hook_events();
+    hook_events.append(
+        Document::new()
+            .with("context", args.req.context.to_document())
+            .with("hook", "nestedBlockFieldBeforeChange")
+            .with("operation", args.operation)
+            .with("requestOperation", args.req.operation),
+    );
+    args.value
 }
 
-// Not ported yet: validate/collections.ts:62
-//
-// (value, { operation, req }) => {
-//   recordHook({
-//     context: req.context,
-//     hook: 'nestedBlockFieldValidate',
-//     operation,
-//     requestOperation: req.operation,
-//   })
-//   return typeof value === 'string' && value.length > 0 ? true : 'Value is required'
-// }
-fn value_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented("validate/collections.ts:62"))
+fn value_validate(args: ValidateArgs) -> Validity {
+    let mut hook_events = events::lock_hook_events();
+    hook_events.append(
+        Document::new()
+            .with("context", args.req.context.to_document())
+            .with("hook", "nestedBlockFieldValidate")
+            .with("operation", args.operation)
+            .with("requestOperation", args.req.operation),
+    );
+    if args.value.type_of() == "string" && args.value.length().to_number() > 0.0 {
+        Validity::Valid
+    } else {
+        Validity::from("Value is required")
+    }
 }
 
 pub fn validation_collection() -> Collection {

@@ -6,8 +6,11 @@ import { buildConfig } from 'payload'
 import { AuditLog, Events, News, Teams, Users } from './collections'
 import { Goods, Numbers, Orders } from './collections/shop'
 import { feed } from './endpoints/feeds'
+import { fault, health } from './endpoints/health'
 import { search } from './endpoints/members'
+import { Notice } from './globals/notice'
 import { cleanUp, noteGood, remindMembers, report } from './jobs'
+import { rememberError } from './lib/faults'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -17,7 +20,9 @@ export default buildConfig({
   cookiePrefix: 'club',
   db: postgresAdapter({ pool: { connectionString: process.env.DATABASE_URL || '' } }),
   editor: lexicalEditor(),
-  endpoints: [{ handler: feed, method: 'get', path: '/feed.xml' }, search],
+  endpoints: [{ handler: feed, method: 'get', path: '/feed.xml' }, search, health, fault],
+  globals: [Notice],
+  hooks: { afterError: [rememberError] },
   jobs: {
     access: {
       run: ({ req }) =>

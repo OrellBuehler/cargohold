@@ -257,7 +257,9 @@ impl<'a> Translator<'_, 'a> {
                 return Ok(Some(Term::new(code, Kind::Undefined)));
             }
             ("close" | "flush", _) => return Ok(Some(Term::constant(true.into()))),
-            ("captureException" | "captureMessage", [first, rest @ ..]) if rest.len() < 2 => {
+            ("captureException" | "captureMessage", [first, rest @ ..])
+                if rest.len() < 2 && rest.iter().all(|own| self.function_at(own).is_none()) =>
+            {
                 (*first, rest)
             }
             _ => return Ok(None),
@@ -270,18 +272,27 @@ impl<'a> Translator<'_, 'a> {
                 let term = self.value(first)?;
                 match term.kind {
                     Kind::Error | Kind::Failure => format!("&{}", term.code),
+                    Kind::Constant | Kind::Json | Kind::Owned | Kind::Scalar | Kind::Text => {
+                        let value = self.by_reference(&term)?;
+                        let context = self.sentry_context(rest)?;
+                        let code = format!("capture_value({value}, {context})");
+                        return Ok(Some(Term::new(code, Kind::Text)));
+                    }
                     _ => return stop("sends an unknown error to Sentry"),
                 }
             }
             _ => self.passed_value(first)?,
         };
-        let context = match rest.first() {
-            Some(context) if self.function_at(context).is_some() => return Ok(None),
-            Some(context) => self.passed_value(context)?,
-            None => "Value::Null".into(),
-        };
+        let context = self.sentry_context(rest)?;
         let code = format!("{}({first}, {context})", snake(name));
         Ok(Some(Term::new(code, Kind::Text)))
+    }
+
+    fn sentry_context(&mut self, rest: &[&Expression<'a>]) -> Result<String> {
+        match rest.first() {
+            Some(context) => self.passed_value(context),
+            None => Ok("Value::Null".into()),
+        }
     }
 
     pub fn passed_value(&mut self, expression: &Expression<'a>) -> Result<String> {

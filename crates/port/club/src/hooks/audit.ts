@@ -1,7 +1,9 @@
 import type {
   CollectionAfterChangeHook,
   CollectionAfterDeleteHook,
+  CollectionAfterLoginHook,
   CollectionBeforeDeleteHook,
+  PayloadRequest,
 } from 'payload'
 import { APIError } from 'payload'
 
@@ -70,4 +72,29 @@ export const keepUsedTeams: CollectionBeforeDeleteHook = async ({ id, req }) => 
     ].filter(Boolean)
     throw new APIError(`This team is still used by ${parts.join(' and ')}.`, 409)
   }
+}
+
+const note = async (req: PayloadRequest, action: string, slug: string, title: unknown) => {
+  await req.payload.create({
+    collection: 'audit-log',
+    data: { action, changes: [{ title }], slug, user: req.user?.id != null ? req.user.id : null },
+    req,
+    overrideAccess: true,
+  })
+}
+
+export const auditLogin: CollectionAfterLoginHook = async ({ collection, req, user }) => {
+  const signedIn = { ...req, user: { ...user, collection: collection.slug } } as PayloadRequest
+  await note(signedIn, 'login', collection.slug, user.email)
+  return user
+}
+
+export const auditShape: CollectionAfterChangeHook = async ({ collection, doc, operation, req }) => {
+  if (operation !== 'create') return doc
+  const title = collection.admin?.useAsTitle
+  const people = collection.flattenedFields
+    .filter((field) => field.type === 'relationship')
+    .map((field) => field.name)
+  await note(req, 'shape', collection.slug, `${title ? doc[title] : doc.id} without ${people.join(' and ')}`)
+  return doc
 }

@@ -132,7 +132,7 @@ impl<'a> Project<'a> {
             .collect()
     }
 
-    fn around(&self, file: FileId, node: NodeId) -> (NodeId, NodeId) {
+    pub fn around(&self, file: FileId, node: NodeId) -> (NodeId, NodeId) {
         let nodes = self.files[file].semantic.nodes();
         let (mut node, mut outer) = (node, nodes.parent_id(node));
         while matches!(

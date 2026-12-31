@@ -97,6 +97,11 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | ``await req.payload.db.drizzle.execute(sql`SELECT … WHERE "id" = ${id}`)`` | `req.cms.drizzle().execute(sql(r#"SELECT … WHERE "id" = $1"#, [id])).await?`, [see below](#sql) |
 | `catch (error) { if (error.cause?.code === '23505') … }`, `typeof error === 'object'` | `error.part("cause").prop("code").is("23505")`, `error.part(…)` reads what JavaScript sees on the error |
 | `args.where = { and: [args.where, own] }`, `return { ...args, draft: false }` before an operation | `args.args.set_arg("where", …)?`, `args.args.with_arg("draft", false)?` |
+| `{ ...req, user }`, `{ ...req, context: { ...req.context, quiet: true } }` as the request of another call | `request_copy(&req).with(\|parts\| parts.user = …)` |
+| `const seen = new WeakSet()` at the top of a file, `seen.add(req)`, `seen.has(req)`, also a `WeakMap` | `req.marks.set("src/hooks/posts#seen", true)`, `req.marks.get(…)`, which lives as long as the request |
+| `let current = error; while (…) current = current.cause`, `Sentry.captureException(error.cause ?? error)` | `error.error_value()`, the error as a value with its name, message, cause and own properties, `capture_value(&found, …)` |
+| `payload.db.findGlobal({ slug, req })`, `payload.db.updateOne({ … })`, which skip hooks and access | `cms.db.find_global(&db_context(Some(&req)), FindGlobal::new(slug)).await?` |
+| `await payload.kv.get('last')`, `if (!payload.db.tables[slug]) …` | `cms.kv.get("last").await?`, `table_exists(&cms, slug).await?` |
 | `req.context[key]`, `` req.context[`count:${name}`] = 1 `` | `req.context.get(&key)`, `req.context.assign(&key, 1)` |
 | `path.basename(file)`, `path.join('a', name)` of `node:path` | `basename(file, …)?`, `join_paths([…])?` |
 | `Sentry.captureException(error, { tags, extra })`, `Sentry.addBreadcrumb({ message })` | `capture_exception(&error, …)`, `add_breadcrumb(…)`, which [the feature `sentry`](../../docs/monitoring.md) sends |
@@ -214,6 +219,7 @@ A function that calls a package without a counterpart, or that waits in the midd
 These stay by hand too:
 
 - errors that are kept in a list or an object, `AggregateError`, and `error.errno`
+- a `WeakMap` or `WeakSet` whose keys are not requests
 - the forms of `fs` with a callback, streams, and a `Buffer` that is kept in memory, a list or an object
 - `BigInt` with more than 128 bits, which ends with a `RangeError` in Rust, and lists of `BigInt`s
 - a list that gets shorter while a loop goes over it
@@ -249,7 +255,7 @@ let source = db
     .await?;
 ```
 
-A query in the session of a request belongs to its transaction. The rows have the types that the original gets, such as a text for a `numeric` and for a count. An error has the same message, and its `cause` the database's `code`, `constraint`, `detail` and `table`. Queries that Drizzle builds from tables, such as `db.select().from(posts)`, stay by hand.
+A query in the session of a request belongs to its transaction. The rows have the types that the original gets, such as a text for a `numeric` and for a count. An error has the same message, and its `cause` the database's `code`, `constraint`, `detail` and `table`. A piece of SQL at the top of a file, also one that a helper makes, such as `const isFixed = isOneOf(['a', 'b'])`, becomes a function that gives it. Queries that Drizzle builds from tables, such as `db.select().from(posts)`, stay by hand.
 
 ### Transactions
 

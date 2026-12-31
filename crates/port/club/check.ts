@@ -320,6 +320,33 @@ await step('jobs without login', { path: '/payload-jobs/run' })
 await step('jobs with a secret', { headers: { authorization: 'Bearer cron' }, path: '/payload-jobs/run' })
 await step('preview', { as: 'admin', path: '/news/1/preview' })
 await step('unknown path', { path: '/unknown' })
+await step('empty notice', { path: '/globals/notice' })
+await step('notice', { as: 'admin', body: { _status: 'published', text: 'Open', title: 'Hallo' }, method: 'POST', path: '/globals/notice' })
+await step('notice in English', { as: 'admin', body: { _status: 'published', title: 'Hello' }, method: 'POST', path: '/globals/notice?locale=en' })
+await step('draft of the notice', { as: 'admin', body: { _status: 'draft', text: 'Closed', title: 'Entwurf' }, method: 'POST', path: '/globals/notice?draft=true' })
+await step('notice as a guest', { as: 'guest', method: 'POST', body: { text: 'No' }, path: '/globals/notice' })
+for (const as of [undefined, 'guest', 'admin']) {
+  await step(`notice for ${as}`, { as, path: '/globals/notice' })
+  await step(`draft of the notice for ${as}`, { as, path: '/globals/notice?draft=true' })
+  await step(`English draft of the notice for ${as}`, { as, path: '/globals/notice?draft=true&locale=en' })
+}
+await step('health', { path: '/health' })
+await step('fault', { path: '/fault?value=x' })
+await step('no fault', { path: '/fault?value=1' })
+await step('thrown fault', { path: '/fault?value=x&throw=1' })
+await step('health after a fault', { path: '/health?clear=1' })
+await step('health again', { path: '/health' })
+await step('free goods', { path: '/goods/free' })
+await step('some free goods', { path: '/goods/free?after=1' })
+await step('goods on shelves', {
+  body: {
+    firsts: [null, 1, 2, 9],
+    items: [{ id: 1, shelf: 1 }, { id: 2, shelf: 3 }, { id: 3, shelf: null }, { id: 4, shelf: 4 }],
+    shelves: [{ id: 3, parent: 2 }, { id: 2, parent: 1 }, { id: 1, parent: null }, { id: 4, parent: null }],
+  },
+  method: 'POST',
+  path: '/goods/on-shelves',
+})
 await step('audit log', { as: 'admin', path: '/audit-log?sort=id&limit=0&depth=0' })
 await step('logout', { as: 'admin', method: 'POST', path: '/users/logout' })
 await run(`insert into payload_jobs (input, workflow_slug, task_slug, queue) values

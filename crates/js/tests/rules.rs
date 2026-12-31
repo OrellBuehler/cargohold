@@ -5,13 +5,13 @@ use cargohold_contracts::{
 };
 use cargohold_js::{
     Append, Assign, AssignShared, Collator, ErrorPart, Found, Header, Js, Map, Pattern, Prop,
-    Query, Set, Take, Url, When, add, byte_at, byte_list, byte_part, bytes_of, clz32, date_text,
-    entries, field_errors, from_entries, fround, get_date, get_day, get_full_year, get_hours,
-    get_timezone_offset, get_utc_hours, imul, in_radix, iso_date, join_bytes, join_lists, keys,
-    largest, list_of, local_time, numbers, parse_float, parse_int, pattern, random, random_uuid,
-    recode, run, run_async, set_date, set_full_year, set_hours, set_month, set_utc_hours, settled,
-    sleep, smallest, status_code, stringify, sum_of, text_of, time_of, to_fixed, to_int32,
-    try_sort_documents, utc_time, values, without,
+    Query, Set, Take, Url, When, add, byte_at, byte_list, byte_part, bytes_of, clz32, context_of,
+    date_text, entries, field_errors, from_entries, fround, get_date, get_day, get_full_year,
+    get_hours, get_timezone_offset, get_utc_hours, imul, in_radix, iso_date, join_bytes,
+    join_lists, keys, largest, list_of, local_time, numbers, parse_float, parse_int, pattern,
+    random, random_uuid, recode, run, run_async, set_date, set_full_year, set_hours, set_month,
+    set_utc_hours, settled, sleep, smallest, status_code, stringify, sum_of, text_of, time_of,
+    to_fixed, to_int32, try_sort_documents, user_of, utc_time, values, without,
 };
 use http::{HeaderMap, HeaderValue};
 
@@ -680,6 +680,31 @@ fn errors_and_statuses_are_made_from_values() {
     assert!(failed.prop("reason").prop("message").is("No"));
     let options: Vec<SelectOption> = list_of(json!(["a", { "label": "B", "value": "b" }, 1]));
     assert_eq!(options.len(), 2);
+}
+
+#[test]
+fn an_error_can_be_a_value() {
+    let mut error = Error::internal("Not saved").with_name("Error");
+    error.source = Some(Box::new(std::io::Error::other("no space")));
+    let plain = error.error_value();
+    assert!(plain.prop("name").is("Error") && plain.prop("message").is("Not saved"));
+    assert!(plain.prop("cause").is_undefined() && plain.prop("status").is_undefined());
+    error.name = "FileUploadError".into();
+    let failed = error.error_value();
+    assert!(failed.prop("cause").prop("message").is("no space"));
+    let missing = Error::api("Not here", http::StatusCode::NOT_FOUND).error_value();
+    assert!(missing.prop("status").is(404) && missing.prop("isPublic").is(true));
+    assert!(missing.prop("nothing").is_undefined());
+    assert_eq!(None::<Error>.error_value(), None);
+}
+
+#[test]
+fn parts_of_a_request_are_made_from_values() {
+    let context = context_of(document! { "quiet": true });
+    assert_eq!(context.get("quiet"), Some(json!(true)));
+    let user = user_of(json!({ "id": 3, "collection": "users" }));
+    assert!(user.prop("id").is(3));
+    assert!(user_of(Value::Null).is_none());
 }
 
 #[test]

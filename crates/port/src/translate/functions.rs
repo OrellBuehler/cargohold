@@ -43,7 +43,8 @@ use crate::{
     rust::snake,
 };
 
-const MARK: char = '\u{1}';
+pub const MARK: char = '\u{1}';
+pub const CIRCLE: char = '\u{6}';
 const MAX_ATTEMPTS: usize = 4;
 const MIN_LINES: usize = 4;
 const VERSIONS: u32 = 4;
@@ -583,6 +584,10 @@ impl<'a> Translator<'_, 'a> {
             return stop(format!("calls {}", self.snippet(callee)));
         };
         self.same_request(given)?;
+        let given = &match self.calls_itself(file, &source) {
+            true => given.iter().map(|own| self.error_view(own)).collect(),
+            false => given.to_vec(),
+        };
         let start = source.span.start;
         let mut versions = (start..start + VERSIONS).map(|at| (file, at));
         let key = versions.find(|key| match self.functions.get(key) {
@@ -692,10 +697,12 @@ impl<'a> Translator<'_, 'a> {
             });
         }
         all.extend(arguments);
-        let mark = if is_inside && !is_in_circle {
-            format!("{MARK}")
-        } else {
-            String::new()
+        let mark = match is_inside && !is_in_circle {
+            true => format!("{MARK}"),
+            false if is_in_circle || self.leads_back(&function, &mut HashSet::new()) => {
+                format!("{CIRCLE}")
+            }
+            false => String::new(),
         };
         let code = format!("{}({mark}{})", function.name, all.join(", "));
         let kind = match function.output {
@@ -822,6 +829,18 @@ impl<'a> Translator<'_, 'a> {
             Kind::Promise => Given::Promise,
             _ => Given::Json,
         }
+    }
+
+    fn leads_back(&self, function: &Function, seen: &mut HashSet<Key>) -> bool {
+        function.body.split(HELPER).skip(1).any(|rest| {
+            let key = rest.split('(').next().and_then(|own| own.split_once('_'));
+            let key = key.and_then(|(file, at)| Some((file.parse().ok()?, at.parse().ok()?)));
+            key.is_some_and(|key| {
+                let is_new = seen.insert(key);
+                let called = self.functions.get(&key).filter(|_| is_new);
+                called.is_some_and(|own| own.code.is_empty() || self.leads_back(own, seen))
+            })
+        })
     }
 
     fn lent_to_change(&mut self, term: &Term) -> String {
@@ -1480,7 +1499,7 @@ impl<'a> Translator<'_, 'a> {
         for name in shared {
             code = passed(&code, name);
         }
-        let mut code = without_taken(code.replace(OWN, ""));
+        let mut code = without_taken(code.replace([CIRCLE, OWN], ""));
         for own in outer.iter().filter(|own| own.is_changed && !own.is_state) {
             let lines =
                 code.split('\n')

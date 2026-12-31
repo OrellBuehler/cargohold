@@ -14,14 +14,14 @@ use crate::{
     rust::{json as json_code, quote, snake},
 };
 
-struct Method {
-    name: &'static str,
-    args: &'static str,
-    takes: &'static [&'static str],
-    result: Kind,
+pub struct Method {
+    pub name: &'static str,
+    pub args: &'static str,
+    pub takes: &'static [&'static str],
+    pub result: Kind,
 }
 
-const fn method(
+pub const fn method(
     name: &'static str,
     args: &'static str,
     takes: &'static [&'static str],
@@ -532,7 +532,7 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn id(&mut self, term: &Term) -> Result<String> {
+    pub fn id(&mut self, term: &Term) -> Result<String> {
         match (term.kind, &term.constant) {
             (Kind::Constant, Value::String(text)) => Ok(quote(text)),
             (Kind::Constant, Value::Number(number)) if number.is_i64() => {

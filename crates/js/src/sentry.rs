@@ -68,6 +68,51 @@ pub fn capture_exception(error: &impl ErrorPart, context: impl Js) -> String {
     send(Some(&error.name), &text, context, "error")
 }
 
+fn object_text(found: &Value) -> String {
+    let message = found.prop("message").string();
+    if let Some(name) = found.prop("name").string() {
+        return match message {
+            Some(message) => format!("'{name}' captured as exception with message '{message}'"),
+            None => format!("'{name}' captured as exception"),
+        };
+    }
+    message.unwrap_or_else(|| {
+        let mut keys: Vec<_> = found
+            .as_object()
+            .into_iter()
+            .flat_map(Document::keys)
+            .collect();
+        keys.sort();
+        let keys: Vec<_> = keys.into_iter().map(String::as_str).collect();
+        let keys = match keys.is_empty() {
+            true => "[object has no keys]".into(),
+            false => keys.join(", "),
+        };
+        format!("Object captured as exception with keys: {keys}")
+    })
+}
+
+pub fn capture_value(found: impl Js, context: impl Js) -> String {
+    let context = parts_of(context);
+    let found = found.to_json();
+    let (name, message) = (found.prop("name").string(), found.prop("message").string());
+    let (Some(name), Some(mut text)) = (name, message) else {
+        let text = match &found {
+            Some(own @ Value::Object(_)) => object_text(own),
+            _ => found.to_text(),
+        };
+        return send(Some("Error"), &text, context, "error");
+    };
+    let mut cause = found.prop("cause");
+    while let Some(message) = cause.prop("message").string() {
+        if !text.contains(&message) {
+            text = format!("{text}: {message}");
+        }
+        cause = cause.prop("cause");
+    }
+    send(Some(&name), &text, context, "error")
+}
+
 pub fn add_breadcrumb(breadcrumb: impl Js) {
     let breadcrumb = breadcrumb.to_json().unwrap_or_default();
     let text = breadcrumb.prop("message").string().unwrap_or_default();
@@ -79,5 +124,31 @@ pub fn capture_message(message: impl Js, context: impl Js) -> String {
     match context.string() {
         Some(level) => send(None, &message, Document::new(), &level),
         None => send(None, &message, parts_of(context), "info"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use cargohold_contracts::json;
+
+    use super::*;
+
+    #[test]
+    fn objects_have_a_title_like_in_sentry() {
+        let title = |found: Value| object_text(&found);
+        assert_eq!(
+            title(json!({ "name": "A", "message": "b" })),
+            "'A' captured as exception with message 'b'"
+        );
+        assert_eq!(title(json!({ "name": "A" })), "'A' captured as exception");
+        assert_eq!(title(json!({ "message": "b", "code": 1 })), "b");
+        assert_eq!(
+            title(json!({ "code": 1, "area": "a" })),
+            "Object captured as exception with keys: area, code"
+        );
+        assert_eq!(
+            title(json!({})),
+            "Object captured as exception with keys: [object has no keys]"
+        );
     }
 }

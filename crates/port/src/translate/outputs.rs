@@ -175,8 +175,13 @@ impl Output {
 
 impl<'a> Translator<'_, 'a> {
     pub fn leaf(&self, code: impl Into<String>) -> String {
+        let code = code.into();
+        let code = match bare(&code) {
+            own if own.starts_with("if ") || own.starts_with("match ") => own,
+            _ => &code,
+        };
         match self.mode.throws {
-            true => as_result(&code.into()),
+            true => as_result(code),
             false => code.into(),
         }
     }
@@ -312,7 +317,7 @@ impl<'a> Translator<'_, 'a> {
                 let no = self.output(&conditional.alternate, output)?;
                 return Ok(format!(
                     "if {} {{ {yes} }} else {{ {no} }}",
-                    test.into_code()
+                    test.into_test()
                 ));
             }
             Expression::LogicalExpression(logical)
@@ -331,7 +336,7 @@ impl<'a> Translator<'_, 'a> {
                 let no = self.nothing(output)?;
                 return Ok(format!(
                     "if {} {{ {yes} }} else {{ {no} }}",
-                    test.into_code()
+                    test.into_test()
                 ));
             }
             Expression::LogicalExpression(logical)
@@ -345,7 +350,7 @@ impl<'a> Translator<'_, 'a> {
                 return Ok(match test.as_constant() {
                     Some(true) => yes,
                     Some(false) => no,
-                    None => format!("if {} {{ {yes} }} else {{ {no} }}", test.into_code()),
+                    None => format!("if {} {{ {yes} }} else {{ {no} }}", test.into_test()),
                 });
             }
             Expression::ObjectExpression(object)

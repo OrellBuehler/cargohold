@@ -4792,3 +4792,435 @@ fn a_place_is_not_a_part_of_another_place() {
          Some(Document::new().with(\"pages\", &pages))"
     );
 }
+
+#[test]
+fn a_copy_of_a_request_has_its_own_user() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const write = async (req, action) => {
+                await req.payload.create({ collection: 'log', data: { action, by: req.user?.id ?? null }, req })
+            }
+            const rule = async (req) => {
+                const { user } = await req.json()
+                await write({ ...req, user: { ...user, collection: 'users' } }, 'login')
+                const quiet = { ...req, context: { ...req.context, quiet: true }, locale: 'de' }
+                await write(quiet, 'again')
+                return Response.json({})
+            }"
+        ),
+        "let source = read_json(&req).await?;\n\
+         {\n\
+         let req_2 = request_copy(&req).with(|parts| {\n\
+         parts.user = \
+         Some(Document::new().with_all(source.prop(\"user\")).with(\"collection\", \
+         \"users\").into());\n\
+         });\n\
+         req_2.cms.create(Create::new(\"log\", Document::new().with(\"action\", \
+         \"login\").with(\"by\", \
+         req_2.user.prop(\"id\").defined_or(Value::Null))).req(&req_2)).await?;\n\
+         }\n\
+         let quiet = request_copy(&req).with(|parts| {\n\
+         parts.context = context_of(req.context.to_document().with(\"quiet\", true));\n\
+         parts.locale = Some(\"de\".into());\n\
+         });\n\
+         quiet.cms.create(Create::new(\"log\", Document::new().with(\"action\", \
+         \"again\").with(\"by\", \
+         quiet.user.prop(\"id\").defined_or(Value::Null))).req(&quiet)).await?;\n\
+         json_response(StatusCode::OK, &json!({}))"
+    );
+    assert_eq!(
+        reason(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                const own = { user: null, ...req }
+                await req.payload.create({ collection: 'log', data: {}, req: own })
+                return Response.json({})
+            }"
+        ),
+        "computes the request"
+    );
+}
+
+#[test]
+fn values_are_kept_for_a_request() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const seen = new WeakSet()
+            const totals = new WeakMap()
+            const rule = async (req) => {
+                if (seen.has(req)) return Response.json({ total: totals.get(req) ?? 0 })
+                seen.add(req)
+                const live = await req.payload.db.findGlobal({ slug: 'shop', locale: req.locale, req })
+                const { docs, totalDocs } = await req.payload.db.find({
+                    collection: 'posts', where: { open: { equals: true } }, limit: 5, req,
+                })
+                totals.set(req, totalDocs)
+                await req.payload.db.updateOne({ collection: 'posts', id: docs[0].id, data: { open: false }, req })
+                return Response.json({ live })
+            }"
+        ),
+        "if req.marks.get(\"rule#seen\").is_some() {\n\
+         return json_response(StatusCode::OK, &Document::new().with(\"total\", \
+         req.marks.get(\"rule#totals\").defined_or(0)));\n\
+         }\n\
+         req.marks.set(\"rule#seen\", true);\n\
+         let live = req.cms.db.find_global(&db_context(Some(&req)), \
+         cargohold::db::FindGlobal::new(\"shop\").when_some(req.locale.string(), |query, own| \
+         query.locale(own))).await?;\n\
+         let source = req.cms.db.find(&db_context(Some(&req)), \
+         cargohold::db::Find::new(\"posts\").filter(field(\"open\").equals(true)).limit(5)).await?;\n\
+         req.marks.set(\"rule#totals\", source.info.total_docs);\n\
+         req.cms.db.update_one(&db_context(Some(&req)), \
+         cargohold::db::UpdateOne::new(\"posts\", document! { \"open\": false \
+         }).id(source.docs.first().prop(\"id\").to_id())).await?;\n\
+         json_response(StatusCode::OK, &Document::new().with(\"live\", &live))"
+    );
+    assert_eq!(
+        reason(
+            &ENDPOINT,
+            "const names = new WeakMap()
+            const rule = async (req) => {
+                const { user } = await req.json()
+                names.set(user, user.name)
+                return Response.json({})
+            }"
+        ),
+        "keeps values for something else than a request"
+    );
+}
+
+#[test]
+fn an_error_is_read_like_a_value() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import * as Sentry from '@sentry/nextjs'
+            const rootOf = (error) => {
+                let current = error
+                while (current && !current.code) current = current.cause
+                return current
+            }
+            const important = (error) => {
+                if (error.status < 500) return undefined
+                return error.name === 'SaveError' ? error.cause ?? error : error
+            }
+            const rule = async (req) => {
+                try {
+                    await req.payload.delete({ collection: 'posts', id: 1 })
+                } catch (error) {
+                    const found = important(error)
+                    if (found !== undefined) Sentry.captureException(found, { tags: { area: 'posts' } })
+                    return Response.json({ code: rootOf(error)?.code ?? null })
+                }
+                return Response.json({})
+            }"
+        ),
+        "if let Err(error) = run_async(async {\n\
+         req.cms.delete_by_id(DeleteById::new(\"posts\", 1_i64)).await?;\n\
+         Ok(())\n\
+         }).await {\n\
+         let found = run(|| {\n\
+         if error.status.as_u16() < 500 {\n\
+         return None;\n\
+         }\n\
+         if error.name == \"SaveError\" { \
+         error.part(\"cause\").defined_or(error.error_value()) } else { error.error_value() }\n\
+         });\n\
+         if !found.is_undefined() {\n\
+         capture_value(&found, json!({ \"tags\": { \"area\": \"posts\" } }));\n\
+         }\n\
+         return json_response(StatusCode::OK, &Document::new().with(\"code\", run(|| {\n\
+         let mut current: Option<Value> = error.error_value();\n\
+         while current.is_truthy() && !current.prop(\"code\").is_truthy() {\n\
+         current = current.prop(\"cause\").cloned();\n\
+         }\n\
+         current\n\
+         }).prop(\"code\").defined_or(Value::Null)));\n\
+         }\n\
+         json_response(StatusCode::OK, &json!({}))"
+    );
+}
+
+#[test]
+fn causes_of_an_error_are_followed() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const lastOf = (error) => {
+                let current = error
+                do {
+                    const { cause: next, code } = current
+                    if (code) return code
+                    current = next
+                } while (current)
+                return null
+            }
+            const namesOf = (error) => (error ? [error.name, ...namesOf(error.cause)] : [])
+            const rule = async (req) => {
+                try {
+                    await req.payload.delete({ collection: 'posts', id: 1 })
+                } catch (error) {
+                    if (!lastOf(error)) throw error
+                    return Response.json({ names: namesOf(error) })
+                }
+                return Response.json({})
+            }"
+        ),
+        "fn names_of(error: Option<&Value>) -> Option<Value> {\n\
+         if error.is_truthy() { Some(join_lists([Some(json!([error.prop(\"name\").cloned()])), \
+         names_of(error.prop(\"cause\"))])) } else { Some(json!([])) }\n\
+         }\n\
+         if let Err(error) = run_async(async {\n\
+         req.cms.delete_by_id(DeleteById::new(\"posts\", 1_i64)).await?;\n\
+         Ok(())\n\
+         }).await {\n\
+         if !run(|| {\n\
+         let mut current: Option<Value> = error.error_value();\n\
+         loop {\n\
+         let source = current.clone();\n\
+         if source.prop(\"code\").is_truthy() {\n\
+         return source.prop(\"code\").cloned();\n\
+         }\n\
+         current = source.prop(\"cause\").cloned();\n\
+         if !current.is_truthy() {\n\
+         break;\n\
+         }\n\
+         }\n\
+         Some(Value::Null)\n\
+         }).is_truthy() {\n\
+         return Err(error);\n\
+         }\n\
+         return json_response(StatusCode::OK, &Document::new().with(\"names\", \
+         names_of(error.error_value().as_ref())));\n\
+         }\n\
+         json_response(StatusCode::OK, &json!({}))"
+    );
+}
+
+#[test]
+fn a_function_calls_itself_only_when_needed() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const next = { b: 'a', c: 'b' }
+            const known = { a: 1 }
+            const find = (key) => known[key] ?? find(next[key])
+            const isLeft = (place) => place > 1 && isRight(place - 1) || place
+            const isRight = (place) => place > 1 && isLeft(place - 1) || null
+            const rule = ({ data }) => {
+                data.found = find(data.key)
+                data.side = isLeft(data.place)
+                return data
+            }"
+        ),
+        "fn find(key: Option<&Value>) -> Option<Value> {\n\
+         match json!({ \"a\": 1 }).prop(&key.to_text()).cloned() {\n\
+         value if !value.is_nullish() => value,\n\
+         _ => find(json!({ \"b\": \"a\", \"c\": \"b\" \
+         }).prop(&key.to_text()).cloned().as_ref()),\n\
+         }\n\
+         }\n\
+         fn is_left(place: Option<&Value>) -> Option<Value> {\n\
+         (match Some(Value::from(place.to_number() > 1.0)) {\n\
+         value if value.is_truthy() => is_right((place.to_number() - 1.0).to_json().as_ref()),\n\
+         value => value,\n\
+         }).truthy_or(place)\n\
+         }\n\
+         fn is_right(place: Option<&Value>) -> Option<Value> {\n\
+         (match Some(Value::from(place.to_number() > 1.0)) {\n\
+         value if value.is_truthy() => is_left((place.to_number() - 1.0).to_json().as_ref()),\n\
+         value => value,\n\
+         }).truthy_or(Value::Null)\n\
+         }\n\
+         let value = find(args.data.prop(\"key\"));\n\
+         args.data.assign(\"found\", value);\n\
+         let value = is_left(args.data.prop(\"place\"));\n\
+         args.data.assign(\"side\", value);\n\
+         Some(args.data)"
+    );
+}
+
+#[test]
+fn a_log_has_its_own_functions() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const logFor = (payload, area) => {
+                const at = (level) => (parts, text) => payload.logger[level]({ area, ...parts }, text)
+                return { info: at('info'), warn: at('warn') }
+            }
+            const rule = async (req) => {
+                const log = logFor(req.payload, 'shop')
+                log.info({ count: 2 }, 'opened')
+                logFor(req.payload, 'cart').warn({}, 'empty')
+                return Response.json({})
+            }"
+        ),
+        "log::info(format!(\"{} opened\", log::text(Document::new().with(\"area\", \
+         \"shop\").with_all(json!({ \"count\": 2 })))));\n\
+         log::warn(format!(\"{} empty\", log::text(Document::new().with(\"area\", \
+         \"cart\").with_all(json!({})))));\n\
+         json_response(StatusCode::OK, &json!({}))"
+    );
+}
+
+#[test]
+fn tables_and_kept_values_of_the_database_are_read() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                const { payload } = req
+                const { tables } = payload.db
+                const names = []
+                for (const { slug } of payload.config.collections) {
+                    if (tables && !tables[slug]) continue
+                    names.push(slug)
+                }
+                const last = await payload.kv.get('last')
+                await payload.kv.set('last', { names })
+                if (await payload.kv.has('old')) await payload.kv.delete('old')
+                return Response.json({ last: last?.names ?? null })
+            }"
+        ),
+        "let mut names: Option<Value> = Some(json!([]));\n\
+         for item in listed_collections(&req.cms.config).each().iter() {\n\
+         if !table_exists(&req.cms, item.prop(\"slug\")).await? {\n\
+         continue;\n\
+         }\n\
+         names.append(item.prop(\"slug\"));\n\
+         }\n\
+         let last = req.cms.kv.get(\"last\").await?.defined_or(Value::Null);\n\
+         req.cms.kv.set(\"last\", Value::from(Document::new().with(\"names\", \
+         &names))).await?;\n\
+         if req.cms.kv.has(\"old\").await? {\n\
+         req.cms.kv.delete(\"old\").await?;\n\
+         }\n\
+         json_response(StatusCode::OK, &Document::new().with(\"last\", \
+         last.prop(\"names\").defined_or(Value::Null)))"
+    );
+}
+
+#[test]
+fn a_set_can_be_missing() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const around = (groups, first) => {
+                const ids = new Set([first])
+                for (const { id, parent } of groups) if (ids.has(parent)) ids.add(id)
+                return ids
+            }
+            const rule = async (req) => {
+                const { first, groups, items } = await req.json()
+                const inside = first != null ? around(groups, first) : null
+                return Response.json(items.filter((item) => !inside || inside.has(item.group)))
+            }"
+        ),
+        "fn around(groups: Option<&Value>, first: Option<&Value>) -> Set {\n\
+         let mut ids = Set::new(json!([first.cloned()]));\n\
+         for item in groups.each().iter() {\n\
+         if ids.contains(item.prop(\"parent\")) {\n\
+         ids.add(item.prop(\"id\"));\n\
+         }\n\
+         }\n\
+         ids\n\
+         }\n\
+         let source = read_json(&req).await?;\n\
+         let inside = if !source.prop(\"first\").is_nullish() { \
+         Some(around(source.prop(\"groups\"), source.prop(\"first\"))) } else { None };\n\
+         json_response(StatusCode::OK, &source.prop(\"items\").list().map(|items| \
+         items.iter().filter(|item| inside.is_none() || inside.as_ref().is_some_and(|own| \
+         own.contains(item.prop(\"group\")))).cloned().collect::<Value>()))"
+    );
+}
+
+#[test]
+fn parts_of_a_query_are_shared() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { sql } from '@payloadcms/db-postgres'
+            const NEVER = '9999-12-31'
+            const isOneOf = (names) =>
+                names.length ? sql`p.\"name\" IN (${sql.join(names.map((name) => sql`${name}`), sql`, `)})` : sql`false`
+            const isFixed = isOneOf(['a', 'b'])
+            const isOver = sql`p.until < ${sql.raw(`'${NEVER}'`)} AND NOT ${isFixed}`
+            const rule = async (req) => {
+                await req.payload.db.drizzle.execute(
+                    sql`DELETE FROM posts p WHERE ${isOver} OR (${isFixed} AND p.id = ${req.query.id})`,
+                )
+                return Response.json({})
+            }"
+        ),
+        "fn is_fixed() -> Sql {\n\
+         sql(\"p.\\\"name\\\" IN (\", []).then(sql_list(list_of(json!([\"a\", \
+         \"b\"])).into_iter().map(|item: Value| sql(\"$1\", [item.to_json()])), &sql(\", \", \
+         []))).then(sql(\")\", []))\n\
+         }\n\
+         fn is_over() -> Sql {\n\
+         sql(\"p.until < \", []).then(sql(\"'9999-12-31'\", [])).then(sql(\" AND NOT \", \
+         [])).then(is_fixed())\n\
+         }\n\
+         req.cms.drizzle().execute(sql(\"DELETE FROM posts p WHERE \", \
+         []).then(is_over()).then(sql(\" OR (\", [])).then(is_fixed()).then(sql(\" AND p.id = \
+         $1)\", [req.query.prop(\"id\").cloned()]))).await?;\n\
+         json_response(StatusCode::OK, &json!({}))"
+    );
+}
+
+#[test]
+fn work_in_the_background_is_given_an_object() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const runLater = (payload, args) => {
+                const { key } = args
+                void payload.jobs.run({ limit: 1 }).catch((error) => {
+                    payload.logger.warn({ error, key }, 'failed')
+                })
+            }
+            const rule = async (req) => {
+                runLater(req.payload, { key: 'a', task: 'send' })
+                return Response.json({})
+            }"
+        ),
+        "{\n\
+         let cms = req.cms.clone();\n\
+         in_background(async move {\n\
+         if let Err(error) = cms.run(RunJobs::new().limit(1)).await {\n\
+         log::warn(format!(\"{} failed\", log::text(Document::new().with(\"error\", \
+         error.error_text()).with(\"key\", \"a\"))));\n\
+         }\n\
+         Ok(())\n\
+         });\n\
+         }\n\
+         json_response(StatusCode::OK, &json!({}))"
+    );
+}
+
+#[test]
+fn numbers_of_items_are_compared() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const idOf = (value) => (value && typeof value === 'object' ? value.id : value)
+            const rule = ({ data, originalDoc }) => {
+                const items = data.items ?? []
+                const kept = items.filter((item) => idOf(item.product) !== originalDoc.id)
+                return kept.length !== items.length ? { ...data, items: kept } : data
+            }"
+        ),
+        "fn id_of(value: Option<&Value>) -> Option<Value> {\n\
+         if value.is_truthy() && value.type_of() == \"object\" { value.prop(\"id\").cloned() } \
+         else { value.cloned() }\n\
+         }\n\
+         let items = args.data.prop(\"items\").defined_or(json!([]));\n\
+         let kept = items.list().map(|items| items.iter().filter(|item| \
+         !id_of(item.prop(\"product\")).is(args.original_doc.prop(\"id\"))).cloned().collect::<Value>());\n\
+         if !kept.length().is(items.length()) { Some(args.data.with(\"items\", &kept)) } else \
+         { Some(args.data) }"
+    );
+}

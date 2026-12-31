@@ -3863,8 +3863,8 @@
     "validation_where_collection": "f5a7f96e",
     "validation_where_items_before_validate": "c7e63450",
     "validation_where_items_update_access": "241e6249",
-    "value_before_change": "d43f2116",
-    "value_validate": "2377ec01"
+    "value_before_change": "8b16597b",
+    "value_validate": "a6f3dfc7"
   },
   "validate/config.rs": {
     "config": "d5a964b4",
@@ -3872,6 +3872,9 @@
     "validation_uploads": "6a2dfe4d",
     "validation_write_guard_probe_handler": "5ecb5604",
     "validation_write_targets": "d89eb017"
+  },
+  "validate/events.rs": {
+    "lock_hook_events": "48400955"
   },
   "validate/globals.rs": {
     "after_read_value_after_read": "12d4adf4",

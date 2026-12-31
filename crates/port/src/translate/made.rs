@@ -4,8 +4,10 @@ use oxc::ast::ast::{
 use oxc::semantic::SymbolId;
 
 use super::{
-    Body, Kind, Local, Part, Result, Source, Term, Translator, calls::single,
-    functions::function_of, part, source_of, stop,
+    Body, Kind, Local, Part, Result, Source, Term, Translator,
+    calls::{MAX_DEPTH, single},
+    functions::function_of,
+    part, source_of, stop,
 };
 use crate::{json, project::FileId};
 
@@ -42,6 +44,13 @@ fn result_after<'a>(body: Body<'a>) -> Option<(&'a [Statement<'a>], &'a Expressi
     is_plain.then_some((steps, last.argument.as_ref()?))
 }
 
+struct Found<'e, 'a> {
+    call: &'e CallExpression<'a>,
+    inner: Vec<&'a CallExpression<'a>>,
+    file: FileId,
+    source: Source<'a>,
+}
+
 impl<'a> Translator<'_, 'a> {
     fn maker<'e>(
         &self,
@@ -68,7 +77,26 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn function_in(&self, file: FileId, value: &Expression<'a>) -> Option<Source<'a>> {
+    fn function_through(
+        &self,
+        file: FileId,
+        value: &'a Expression<'a>,
+        steps: usize,
+    ) -> Option<(Vec<&'a CallExpression<'a>>, FileId, Source<'a>)> {
+        let Some(Part::Call(call)) = part(value) else {
+            return Some((Vec::new(), file, self.written_in(file, value)?));
+        };
+        let source = self.written_in(file, &call.callee)?;
+        if source.is_async || steps > MAX_DEPTH {
+            return None;
+        }
+        let result = result_after(source.body)?.1;
+        let (mut inner, file, source) = self.function_through(file, result, steps + 1)?;
+        inner.insert(0, call);
+        Some((inner, file, source))
+    }
+
+    fn written_in(&self, file: FileId, value: &Expression<'a>) -> Option<Source<'a>> {
         let semantic = &self.project.files[file].semantic;
         if let Expression::Identifier(name) = value.get_inner_expression() {
             let symbol = semantic.scoping().get_reference(name.reference_id());
@@ -84,7 +112,7 @@ impl<'a> Translator<'_, 'a> {
 
     fn result_of(&mut self, call: &CallExpression<'a>) -> Option<(FileId, &'a Expression<'a>)> {
         let (file, source) = match self.made_function(&call.callee) {
-            Some((_, file, source)) => (file, source),
+            Some(made) => (made.file, made.source),
             None => self.function_called(&call.callee)?,
         };
         if source.is_async {
@@ -93,10 +121,7 @@ impl<'a> Translator<'_, 'a> {
         Some((file, result_after(source.body)?.1.get_inner_expression()))
     }
 
-    fn made_function<'e>(
-        &mut self,
-        callee: &'e Expression<'a>,
-    ) -> Option<(&'e CallExpression<'a>, FileId, Source<'a>)>
+    fn made_function<'e>(&mut self, callee: &'e Expression<'a>) -> Option<Found<'e, 'a>>
     where
         'a: 'e,
     {
@@ -107,7 +132,13 @@ impl<'a> Translator<'_, 'a> {
             (Expression::ObjectExpression(object), Some(key)) => property(object, &key)?,
             _ => return None,
         };
-        Some((call, file, self.function_in(file, value)?))
+        let (inner, file, source) = self.function_through(file, value, 0)?;
+        Some(Found {
+            call,
+            inner,
+            file,
+            source,
+        })
     }
 
     pub fn is_made(&mut self, callee: &Expression<'a>) -> bool {
@@ -115,16 +146,35 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn made_by(&mut self, callee: &Expression<'a>) -> Result<(Self, Source<'a>)> {
-        let Some((call, _, source)) = self.made_function(callee) else {
-            return stop(format!("calls {}", self.snippet(callee)));
+        let callee_text = self.snippet(callee);
+        let unknown = || stop(format!("calls {callee_text}"));
+        let Some(made) = self.made_function(callee) else {
+            return unknown();
         };
+        let mut inner = self.after_steps(made.call)?;
+        for call in made.inner {
+            let Some(mut outer) = inner else {
+                return unknown();
+            };
+            inner = outer.after_steps(call)?.map(|own| Self {
+                is_nested: own.is_nested && outer.is_nested,
+                ..own
+            });
+        }
+        match inner {
+            Some(inner) => Ok((inner, made.source)),
+            None => unknown(),
+        }
+    }
+
+    fn after_steps(&mut self, call: &CallExpression<'a>) -> Result<Option<Self>> {
         let (mut inner, maker) = self.prepared(call)?;
         if let Some((steps @ [_, ..], _)) = result_after(maker.body)
             && !inner.statements(steps, None, None)?.is_empty()
         {
-            return stop(format!("calls {}", self.snippet(callee)));
+            return Ok(None);
         }
-        Ok((inner, source))
+        Ok(Some(inner))
     }
 
     fn is_steady(&mut self, value: &Expression<'a>) -> bool {
@@ -165,11 +215,11 @@ impl<'a> Translator<'_, 'a> {
         let mut names: Vec<(SymbolId, String, Option<String>)> = Vec::new();
         match (pattern, body) {
             (BindingPattern::BindingIdentifier(name), body) => {
-                let is_function = self.function_in(file, body).is_some();
+                let is_function = self.function_through(file, body, 0).is_some();
                 let has_function = matches!(body, Expression::ObjectExpression(object)
                     if object.properties.iter().any(|property| matches!(property,
                         ObjectPropertyKind::ObjectProperty(own)
-                            if self.function_in(file, &own.value).is_some())));
+                            if self.function_through(file, &own.value, 0).is_some())));
                 if !is_function && !has_function {
                     return false;
                 }
@@ -184,7 +234,7 @@ impl<'a> Translator<'_, 'a> {
                     };
                     let value = property(object, &key);
                     if value
-                        .and_then(|value| self.function_in(file, value))
+                        .and_then(|value| self.function_through(file, value, 0))
                         .is_none()
                     {
                         return false;

@@ -107,6 +107,7 @@ pub fn users() -> Collection {
         .after_change(hooks_members::welcome)
         .after_delete(audit::audit_delete)
         .after_login(hooks_members::remember_login)
+        .after_login(audit::audit_login)
         .after_read(hooks_members::hide_for_others)
         .before_change(hooks_members::member_number)
         .before_change(hooks_members::locate)
@@ -120,6 +121,7 @@ pub fn teams() -> Collection {
         .field(relationship("coaches", "users").has_many(true))
         .field(relationship("members", "users").has_many(true))
         .after_change(audit::audit)
+        .after_change(audit::audit_shape)
         .before_delete(audit::keep_used_teams)
 }
 

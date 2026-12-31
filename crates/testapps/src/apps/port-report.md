@@ -10,9 +10,9 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 402 |
 | Fields | 5649 |
 | Endpoints | 35 |
-| Functions | 1378 of 1570 |
-| Others that are written by hand | 179 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1284 of 1395 |
+| Functions | 1389 of 1570 |
+| Others that are written by hand | 170 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1291 of 1395 |
 
 ## Left to do
 
@@ -26,7 +26,7 @@ Written by `cargohold-port`, do not edit.
 - 3 times: is reached over the S3 API outside of Workers, set `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`
 - 3 times: is written in SQL
 - 1 times: needs an adapter of your own
-- 26 times: needs to be written by hand
+- 24 times: needs to be written by hand
 - 7 times: runs when the app starts, which is not ported
 - 8 times: was decided by an environment variable while porting
 
@@ -37,7 +37,6 @@ Written by `cargohold-port`, do not edit.
 | comes from a package | 4 | 4 |
 | takes `ImageNameArgs` | 2 | 2 |
 | takes `PostProcessArgs` | 2 | 2 |
-| uses `args.req.context` as a value | 2 | 2 |
 | takes `WithMetadataArgs` | 1 | 1 |
 | uses `req.cms.config` as a value | 1 | 1 |
 | calls `assertClientUploadAllowed` | 1 | 0 |
@@ -305,11 +304,6 @@ Written by `cargohold-port`, do not edit.
 
 - `generate_image_name` needs to be written by hand because it takes `ImageNameArgs`, `uploads/config.ts:300`
 - `with_metadata` needs to be written by hand because it takes `WithMetadataArgs`, `uploads/config.ts:149`
-
-### validate/collections
-
-- `value_before_change` needs to be written by hand because it calls `recordHook`, which uses `args.req.context` as a value, `validate/collections.ts:51`
-- `value_validate` needs to be written by hand because it calls `recordHook`, which uses `args.req.context` as a value, `validate/collections.ts:62`
 
 ### versions/config
 

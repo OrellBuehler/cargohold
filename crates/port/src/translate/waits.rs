@@ -188,17 +188,23 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn log(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
-        let Some(Part::Static(callee)) = part(&call.callee) else {
-            return Ok(None);
+        let object = match part(&call.callee) {
+            Some(Part::Static(callee)) => &callee.object,
+            Some(Part::Computed(callee)) => &callee.object,
+            _ => return Ok(None),
         };
-        let is_console =
-            self.is_global(&callee.object) && self.snippet(&callee.object) == "`console`";
-        let is_logger = !self.is_global(&callee.object)
-            && matches!(self.value(&callee.object), Ok(term) if term.kind == Kind::Logger);
+        let is_console = self.is_global(object) && self.snippet(object) == "`console`";
+        let is_logger = !self.is_global(object)
+            && matches!(self.value(object), Ok(term) if term.kind == Kind::Logger);
         if !is_console && !is_logger {
             return Ok(None);
         }
-        let level = match callee.property.name.as_str() {
+        let level = match part(&call.callee) {
+            Some(Part::Static(callee)) => callee.property.name.as_str().into(),
+            Some(Part::Computed(callee)) => self.value(&callee.expression)?.constant,
+            _ => return Ok(None),
+        };
+        let level = match level.as_str().unwrap_or_default() {
             "log" | "info" => "info",
             "error" | "fatal" => "error",
             "warn" => "warn",

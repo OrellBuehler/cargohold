@@ -42,6 +42,8 @@ pub fn whole(kind: Kind) -> Option<Kind> {
         Kind::Date | Kind::MaybeDate(_) => Some(Kind::Date),
         Kind::Link | Kind::MaybeLink => Some(Kind::Link),
         Kind::Drizzle | Kind::MaybeDrizzle => Some(Kind::Drizzle),
+        Kind::Map | Kind::MaybeMap => Some(Kind::Map),
+        Kind::MaybeSet | Kind::Set => Some(Kind::Set),
         Kind::Sql | Kind::MaybeSql => Some(Kind::Sql),
         Kind::MaybeTransaction | Kind::Transaction => Some(Kind::Transaction),
         _ => None,
@@ -59,6 +61,8 @@ fn maybe(kind: Kind, terms: &[&Term]) -> Kind {
             }
         }
         Kind::Link => Kind::MaybeLink,
+        Kind::Map => Kind::MaybeMap,
+        Kind::Set => Kind::MaybeSet,
         Kind::Sql => Kind::MaybeSql,
         Kind::Transaction => Kind::MaybeTransaction,
         _ => Kind::MaybeDrizzle,
@@ -89,11 +93,17 @@ pub fn optional(term: &Term) -> Option<String> {
         Kind::MaybeDate(_)
         | Kind::MaybeDrizzle
         | Kind::MaybeLink
+        | Kind::MaybeMap
+        | Kind::MaybeSet
         | Kind::MaybeSql
         | Kind::MaybeTransaction => Some(owned(term)),
-        Kind::Date | Kind::Drizzle | Kind::Link | Kind::Sql | Kind::Transaction => {
-            Some(format!("Some({})", owned(term)))
-        }
+        Kind::Date
+        | Kind::Drizzle
+        | Kind::Link
+        | Kind::Map
+        | Kind::Set
+        | Kind::Sql
+        | Kind::Transaction => Some(format!("Some({})", owned(term))),
         _ => None,
     }
 }

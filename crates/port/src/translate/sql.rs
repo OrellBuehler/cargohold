@@ -10,13 +10,16 @@ use super::{
     HELPER, Kind, Local, Part, Result, Term, Translator, big_ints,
     callbacks::only_expressions,
     calls::single,
-    functions::Function,
+    functions::{Function, function_of},
     maybe::{optional, owned, whole},
-    part, stop,
+    part, states, stop,
     transactions::{is_transaction, lent},
     values::{Property, bare},
 };
-use crate::{project::FileId, rust::quote};
+use crate::{
+    project::{FileId, Resolved},
+    rust::quote,
+};
 
 pub fn session_of(test: &str, yes: &Term, no: &Term) -> Option<Term> {
     let id = test.strip_suffix(".is_some()")?;
@@ -281,13 +284,33 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
+    fn is_sql_made_in(&self, file: FileId, expression: &Expression<'a>) -> bool {
+        let Some(Part::Call(call)) = part(expression) else {
+            return false;
+        };
+        let Expression::Identifier(callee) = call.callee.get_inner_expression() else {
+            return false;
+        };
+        let scoping = self.project.files[file].semantic.scoping();
+        let symbol = scoping.get_reference(callee.reference_id()).symbol_id();
+        let Some(Resolved::Local(file, symbol)) = symbol.map(|own| self.project.resolve(file, own))
+        else {
+            return false;
+        };
+        let source = function_of(self.project, file, symbol);
+        source.is_some_and(|source| {
+            let text = source.span.source_text(self.project.files[file].source);
+            !source.is_async && (text.contains("sql`") || text.contains("sql."))
+        })
+    }
+
     pub fn sql_constant(
         &mut self,
         file: FileId,
         name: &str,
         init: &'a Expression<'a>,
     ) -> Result<Option<Term>> {
-        if !self.is_sql_part_in(file, init) {
+        if !self.is_sql_part_in(file, init) && !self.is_sql_made_in(file, init) {
             return Ok(None);
         }
         let key = (file, init.span().start);
@@ -297,9 +320,13 @@ impl<'a> Translator<'_, 'a> {
             if term.kind != Kind::Sql {
                 return Ok(None);
             }
+            let helpers = self.helpers(&term.code);
+            if states::has_state(&term.code) || !self.states_of(&term.code, &helpers).is_empty() {
+                return stop("uses a value which changes");
+            }
             self.functions.insert(
                 key,
-                Function::constant(&own, name, &term.code, "Sql").into(),
+                Function::constant(&own, name, bare(&term.code), "Sql").into(),
             );
         }
         Ok(Some(Term::new(format!("{own}()"), Kind::Sql)))

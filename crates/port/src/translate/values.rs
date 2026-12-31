@@ -14,6 +14,7 @@ use super::{
     changes::is_field_data,
     conditions::Condition,
     dates::{certain, is_date},
+    functions::{CIRCLE, MARK},
     intl::intl_name,
     is_empty_object, is_whole, limits,
     lost::NOTHING,
@@ -64,7 +65,9 @@ const OPERATORS: &[&str] = &[
 ];
 
 pub fn is_only_for_need(code: &str) -> bool {
-    waits(code) || [")?", "&mut "].iter().any(|part| code.contains(part))
+    waits(code)
+        || code.contains([CIRCLE, MARK])
+        || [")?", "&mut "].iter().any(|part| code.contains(part))
 }
 
 impl<'a> Translator<'_, 'a> {
@@ -92,6 +95,7 @@ impl<'a> Translator<'_, 'a> {
         }
         let value = self.value_of(expression);
         let value = value.map_err(|stop| self.placed(stop, expression));
+        let value = value.map(|term| self.viewed(term, expression));
         if self.chosen.is_none() && (self.tries > 0 || value.is_err()) {
             self.tried.insert(place, value.clone());
         }
@@ -294,6 +298,7 @@ impl<'a> Translator<'_, 'a> {
     fn spread_of(&mut self, expression: &Expression<'a>) -> Result<Term> {
         let term = self.object_of(expression)?;
         Ok(match term.kind {
+            Kind::Context => Term::new(format!("{}.to_document()", term.code), Kind::Document),
             Kind::Fields(OPERATION_RESULT) => Term::place(DOC, Kind::Optional),
             _ => term,
         })
@@ -348,6 +353,11 @@ impl<'a> Translator<'_, 'a> {
             };
         }
         match (key.kind, &key.constant) {
+            _ if object.kind == Kind::Tables => {
+                let name = self.by_reference(key)?;
+                let code = format!("table_exists(&{}, {name})", object.code);
+                Ok(Term::new(code, Kind::Table))
+            }
             _ if object.kind == Kind::Collections => {
                 let slug = self.by_reference(key)?;
                 let slug = match key.kind {
@@ -581,7 +591,12 @@ impl<'a> Translator<'_, 'a> {
         }
         if matches!(
             left.kind,
-            Kind::MaybeDate(_) | Kind::MaybeDrizzle | Kind::MaybeSql | Kind::MaybeTransaction
+            Kind::MaybeDate(_)
+                | Kind::MaybeDrizzle
+                | Kind::MaybeMap
+                | Kind::MaybeSet
+                | Kind::MaybeSql
+                | Kind::MaybeTransaction
         ) && logical.operator != LogicalOperator::And
         {
             let right = self.value(&logical.right)?;
@@ -606,6 +621,7 @@ impl<'a> Translator<'_, 'a> {
                 | Kind::Document
                 | Kind::Object
                 | Kind::Cms
+                | Kind::Database
                 | Kind::Drizzle
                 | Kind::Fetched
                 | Kind::Raw
@@ -1100,10 +1116,14 @@ impl<'a> Translator<'_, 'a> {
             | Kind::I18n
             | Kind::InlineTask
             | Kind::Jobs
+            | Kind::KeyValues
             | Kind::Localization
             | Kind::Logger
             | Kind::Map
+            | Kind::Marks
             | Kind::MaybeDrizzle
+            | Kind::MaybeMap
+            | Kind::MaybeSet
             | Kind::MaybeSql
             | Kind::MaybeTransaction
             | Kind::McpItems
@@ -1121,6 +1141,8 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Sql
             | Kind::SqlParts
             | Kind::Stripe
+            | Kind::Table
+            | Kind::Tables
             | Kind::Tasks
             | Kind::Transaction
             | Kind::Translate => stop(format!("uses `{}` as a value", term.code)),
@@ -1209,7 +1231,10 @@ impl<'a> Translator<'_, 'a> {
             Kind::Text
                 if term.is_place && term.code.ends_with(".message")
                     || is_kept && !is_copy
-                    || term.is_place && term.code.contains(".cms.") =>
+                    || term.is_place
+                        && [".cms.", ".collection.", ".global."]
+                            .iter()
+                            .any(|part| term.code.contains(part)) =>
             {
                 format!("Some(Value::from({}.clone()))", term.code)
             }

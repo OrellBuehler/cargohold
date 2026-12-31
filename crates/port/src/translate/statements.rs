@@ -155,7 +155,7 @@ impl<'a> Translator<'_, 'a> {
                     if is_left_out && !self.may_act(&statement.test) {
                         continue;
                     }
-                    let mut code = format!("if {} {{\n{yes_code}\n}}", test.into_code());
+                    let mut code = format!("if {} {{\n{yes_code}\n}}", test.into_test());
                     if let Some(no) = no {
                         let no_code = self.statements(no, output, own_tail)?;
                         code.push_str(&match no {
@@ -352,7 +352,7 @@ impl<'a> Translator<'_, 'a> {
                     if body.contains("continue") {
                         return stop("continues a `do` loop");
                     }
-                    let test = self.condition(&statement.test)?.negate().into_code();
+                    let test = self.condition(&statement.test)?.negate().into_test();
                     lines.push(format!("loop {{\n{body}\nif {test} {{\nbreak;\n}}\n}}"));
                 }
                 Statement::ForOfStatement(statement) => lines.push(self.for_of(statement, output)?),
@@ -366,7 +366,7 @@ impl<'a> Translator<'_, 'a> {
                     let test = self.condition(&statement.test)?;
                     let body = self.looped(branch(&statement.body), output)?;
                     if test.as_constant().is_none() && waits(&body) && has_state(test.code()) {
-                        let test = self.condition(&statement.test)?.negate().into_code();
+                        let test = self.condition(&statement.test)?.negate().into_test();
                         lines.push(format!("loop {{\nif {test} {{\nbreak;\n}}\n{body}\n}}"));
                         continue;
                     }
@@ -894,6 +894,9 @@ impl<'a> Translator<'_, 'a> {
         }
         if self.snippet(&call.callee) == "`Object.assign`" && self.is_global_member(&call.callee) {
             return self.assign_all(call).map(Some);
+        }
+        if let Some(code) = self.mark_change(call)? {
+            return Ok(Some(code));
         }
         if let Some(code) = self.collection_change(call)? {
             return Ok(Some(code));

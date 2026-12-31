@@ -442,7 +442,9 @@ impl<'a> Translator<'_, 'a> {
             return Ok(());
         }
         let is_own_request = term.kind == Kind::Request && !term.is_place && !is_reassigned;
-        if term.kind == Kind::Error || is_own_request {
+        let is_error = term.kind == Kind::Error
+            && !(is_reassigned && term.known == Value::Bool(true) && self.takes_a_part(symbol));
+        if is_error || is_own_request {
             let name = self.name(identifier.name.as_str());
             lines.push(format!("let {name} = {};", term.code));
             let term = Term::place(name, term.kind);
@@ -521,7 +523,12 @@ impl<'a> Translator<'_, 'a> {
             self.locals.insert(symbol, Local::Term(term));
             return Ok(());
         }
-        if !is_reassigned && matches!(term.kind, Kind::Hash | Kind::Map | Kind::Set) {
+        if !is_reassigned
+            && matches!(
+                term.kind,
+                Kind::Hash | Kind::Map | Kind::MaybeMap | Kind::MaybeSet | Kind::Set
+            )
+        {
             let term = match term.is_place {
                 true => term,
                 false => self.declare_as(identifier.name.as_str(), term, lines),
@@ -643,6 +650,45 @@ impl<'a> Translator<'_, 'a> {
                     _ => false,
                 }
             })
+    }
+
+    fn takes_a_part(&self, symbol: SymbolId) -> bool {
+        let semantic = &self.project.files[self.file].semantic;
+        let mut changes = semantic
+            .symbol_references(symbol)
+            .filter(|reference| reference.is_write());
+        changes.any(|reference| {
+            matches!(semantic.nodes().parent_kind(reference.node_id()),
+                AstKind::AssignmentExpression(own) if self.is_a_part(&own.right, 0))
+        })
+    }
+
+    fn is_a_part(&self, value: &Expression<'a>, depth: usize) -> bool {
+        if let Some(Part::Static(own)) = part(value) {
+            return own.property.name != "reason";
+        }
+        match value.get_inner_expression() {
+            Expression::ConditionalExpression(own) => {
+                self.is_a_part(&own.consequent, depth) || self.is_a_part(&own.alternate, depth)
+            }
+            Expression::LogicalExpression(own) => {
+                self.is_a_part(&own.left, depth) || self.is_a_part(&own.right, depth)
+            }
+            Expression::Identifier(name) if depth < MAX_STEPS => {
+                let semantic = &self.project.files[self.file].semantic;
+                let Some(symbol) = self.symbol(name) else {
+                    return false;
+                };
+                match semantic.symbol_declaration(symbol).kind() {
+                    AstKind::VariableDeclarator(own) => match &own.id {
+                        BindingPattern::ObjectPattern(_) => true,
+                        _ => (own.init.as_ref()).is_some_and(|own| self.is_a_part(own, depth + 1)),
+                    },
+                    _ => false,
+                }
+            }
+            _ => false,
+        }
     }
 
     fn keep_failure(&mut self, place: Term, error: &Expression<'a>) -> Result<String> {
@@ -1079,7 +1125,11 @@ impl<'a> Translator<'_, 'a> {
         }
         let kind = match request {
             Some(_) => Some(Kind::Request),
-            None => (root.len() == term.code.len()).then_some(term.kind),
+            None if root.len() == term.code.len() => Some(term.kind),
+            None => {
+                let is_lent = |own: &Local| matches!(own, Local::Term(own) if own.kind == Kind::Json && own.code == root);
+                self.locals.values().any(is_lent).then_some(Kind::Json)
+            }
         };
         let is_copied = matches!(
             term.kind,

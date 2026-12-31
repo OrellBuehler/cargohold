@@ -84,6 +84,9 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `path.basename(file)`, `path.extname(file)`, `path.join('a', name)` | `basename(file, None::<String>)?`, `extname(file)?`, `join_paths(["a".string(), name.string()])?` |
 | `args.where`, `args.draft = true`, `{ ...args, limit: 1 }` before an operation | `args.args.arg("where")`, `args.args.set_arg("draft", true)?`, `args.args.with_arg("limit", 1)?` |
 | `Sentry.captureException(error, { tags })`, `Sentry.addBreadcrumb({ message })` | `capture_exception(&error, json!({ "tags": tags }))`, `add_breadcrumb(json!({ "message": message }))` |
+| `Sentry.captureException(error.cause ?? error)`, an error as a value | `capture_value(&error.part("cause").defined_or(error.error_value()), json!({}))` |
+| `{ ...req, user }` | `request_copy(&req).with(\|parts\| parts.user = user_of(user))` |
+| `payload.db.findOne({ collection, where, req })` | `req.cms.db.find_one(&db_context(Some(&req)), FindOne::new(collection)…).await?` |
 | `text(value, options)` of `payload/shared` | `args.valid_text(value)`, which gives `true` or the message |
 | `new Response(csv, { headers: { 'Content-Type': 'text/csv' } })`, `new Response(await answer.arrayBuffer())` | `text_response(StatusCode::OK, csv).with_header("Content-Type", "text/csv")`, `bytes_response(StatusCode::OK, answer.bytes())` |
 | `new Headers({ a: 'b' })`, `req.responseHeaders.set('a', 'b')` | `headers(json!({ "a": "b" }))?`, `set_response_header(&req, "a", "b")?` |

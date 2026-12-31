@@ -605,6 +605,16 @@ impl<'a> Translator<'_, 'a> {
             }
             (Kind::Cms, "sendEmail", Some(message)) => self.send_email(&object, message),
             (Kind::Cms | Kind::Jobs, _, _) => self.local_api(&object, method, call),
+            (Kind::KeyValues, _, _)
+                if let Some(term) = self.key_value_call(&object, method, call)? =>
+            {
+                Ok(term)
+            }
+            (Kind::Database, _, _)
+                if let Some(term) = self.database_call(&object, method, call)? =>
+            {
+                Ok(term)
+            }
             (Kind::Tasks, slug, _) => self.run_task(&object, slug, call),
             (Kind::McpItems, "filter", Some(test)) => self.some_mcp_items(&object, test),
             (Kind::Data, "flatMap" | "map", Some(callback)) => self.list(&object, method, callback),

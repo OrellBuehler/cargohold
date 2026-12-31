@@ -245,10 +245,10 @@ impl<'a> Translator<'_, 'a> {
                     }
                     lines.push_str(&match (&*changes[0], &*changes[1]) {
                         ("", "") => continue,
-                        (yes, "") => format!("if {} {{\n{yes}}}\n", test.into_code()),
-                        ("", no) => format!("if {} {{\n{no}}}\n", test.negate().into_code()),
+                        (yes, "") => format!("if {} {{\n{yes}}}\n", test.into_test()),
+                        ("", no) => format!("if {} {{\n{no}}}\n", test.negate().into_test()),
                         (yes, no) => {
-                            format!("if {} {{\n{yes}}} else {{\n{no}}}\n", test.into_code())
+                            format!("if {} {{\n{yes}}} else {{\n{no}}}\n", test.into_test())
                         }
                     });
                     continue;
